@@ -11,6 +11,8 @@ import { PRODUCT_FIELDS, SHOP_FIELDS, type Product, type Shop } from "@/lib/quer
 import { formatMMK } from "@/lib/domain/rules";
 import { EmptyState, LoadingGrid, MediaImg, Section } from "@/components/site/bits";
 import { ChatWithShop } from "@/components/site/chat";
+import { Button } from "@/components/ui/button";
+import { addressLabel } from "@/components/site/address-label";
 import { ProductCard, useAddToCart, useTownshipName } from "@/components/site/cards";
 
 export const Route = createFileRoute("/shops/$slug")({
@@ -64,85 +66,101 @@ function ShopPage() {
   return (
     <div className="py-5">
       {dialog}
-      <div className="overflow-hidden rounded-3xl border border-border/60 bg-card">
-        <div className="aspect-[3/1] max-h-64 w-full bg-muted md:aspect-[4/1]">
+      <div className="min-w-0 border-b bg-surface">
+        <div className="relative aspect-[3/1] max-h-64 w-full overflow-hidden rounded-2xl bg-muted md:aspect-[4/1]">
           <MediaImg path={s.cover_url} alt={s.name} className="size-full" eager />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-linear-to-t from-scrim/25 to-transparent"
+          />
         </div>
-        <div className="flex flex-col gap-4 p-5 md:flex-row md:items-start">
-          <div className="-mt-14 size-20 shrink-0 overflow-hidden rounded-xl border-4 border-card bg-card">
+        <div className="flex min-w-0 flex-col gap-4 px-4 pb-5 pt-4 md:flex-row md:items-start md:px-5">
+          <div className="relative -mt-10 size-20 shrink-0 overflow-hidden rounded-full border-4 border-card bg-card">
             <MediaImg path={s.logo_url} alt="" className="size-full" />
           </div>
-          <div className="flex-1 space-y-2">
-            <h1 className="font-display text-xl font-semibold leading-relaxed md:text-2xl">
+          <div className="min-w-0 flex-1 space-y-2">
+            <h1 className="break-words font-display text-xl font-semibold leading-relaxed md:text-2xl">
               {s.name}
             </h1>
             {s.description && (
-              <p className="whitespace-pre-line text-sm text-muted-foreground">{s.description}</p>
+              <p className="max-w-prose whitespace-pre-line break-words text-sm text-muted-foreground">
+                {s.description}
+              </p>
             )}
-            <ChatWithShop shopId={s.id} shopName={s.name} />
+            <div className="flex flex-wrap gap-2 text-xs leading-relaxed">
+              {s.township_id && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
+                  <MapPin className="size-3.5 shrink-0" />
+                  {tw(s.township_id)}
+                </span>
+              )}
+              {s.offers_delivery && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-primary">
+                  <Bike className="size-3.5 shrink-0" />
+                  {t("shop.delivery")}
+                </span>
+              )}
+              {s.offers_pickup && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-primary">
+                  <Store className="size-3.5 shrink-0" />
+                  {t("shop.pickup")}
+                </span>
+              )}
+            </div>
+            <ChatWithShop shopId={s.id} shopName={s.name} className="rounded-xl" />
           </div>
         </div>
-        <dl className="grid gap-3 border-t p-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid min-w-0 gap-3 border-t px-4 py-4 text-sm leading-relaxed sm:grid-cols-2 lg:grid-cols-3 md:px-5">
           {(s.township_id || s.address) && (
-            <div className="flex gap-2">
+            <div className="flex min-w-0 gap-2">
               <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
               <div>
                 <dt className="sr-only">{t("shop.address")}</dt>
-                <dd>{[s.address, tw(s.township_id)].filter(Boolean).join(", ")}</dd>
+                <dd className="break-words">{addressLabel(s.address, tw(s.township_id))}</dd>
               </div>
             </div>
           )}
           {s.opening_hours && (
-            <div className="flex gap-2">
+            <div className="flex min-w-0 gap-2">
               <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
               <dd>{s.opening_hours}</dd>
             </div>
           )}
           {s.phone && (
-            <div className="flex gap-2">
+            <div className="flex min-w-0 gap-2">
               <Phone className="mt-0.5 size-4 shrink-0 text-primary" />
               <dd>
-                <a href={`tel:${s.phone}`} className="hover:underline">
+                <a
+                  href={`tel:${s.phone}`}
+                  className="inline-flex min-h-11 items-center tabular-nums hover:underline"
+                >
                   {s.phone}
                 </a>
               </dd>
             </div>
           )}
-          <div className="flex flex-col gap-1">
-            {s.offers_delivery && (
-              <span className="flex gap-2">
-                <Bike className="size-4 text-primary" />
-                {t("shop.delivery")}
-              </span>
-            )}
-            {s.offers_pickup && (
-              <span className="flex gap-2">
-                <Store className="size-4 text-primary" />
-                {t("shop.pickup")}
-              </span>
-            )}
-            {s.delivery_note && (
-              <span className="text-xs text-muted-foreground">{s.delivery_note}</span>
-            )}
-          </div>
+          {s.delivery_note && (
+            <div className="text-xs leading-relaxed text-muted-foreground">{s.delivery_note}</div>
+          )}
         </dl>
       </div>
       <Section title={t("shop.products")}>
         {(cats.data ?? []).length > 0 && (
           <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
-            {[{ id: null as string | null, name: t("shop.all") }, ...cats.data!].map((c) => (
-              <button
+            {[{ id: null as string | null, name: t("shop.all") }, ...(cats.data ?? [])].map((c) => (
+              <Button
+                variant="ghost"
                 key={c.id ?? "all"}
                 onClick={() => setCat(c.id)}
                 className={cn(
-                  "inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm",
+                  "inline-flex min-h-11 shrink-0 items-center rounded-xl border px-4 text-sm",
                   cat === c.id
                     ? "border-primary bg-primary text-primary-foreground"
                     : "bg-card hover:border-primary/40",
                 )}
               >
                 {c.name}
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -152,8 +170,8 @@ function ShopPage() {
           <EmptyState text={t("shop.no_products")} />
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {products
-              .data!.filter((p) => !cat || p.shop_category_id === cat)
+            {(products.data ?? [])
+              .filter((p) => !cat || p.shop_category_id === cat)
               .map((p) => (
                 <ProductCard key={p.id} p={p} onAdd={add} />
               ))}

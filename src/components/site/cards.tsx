@@ -77,16 +77,16 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
   const off = discountPercent(p);
   const out = p.stock <= 0;
   return (
-    <div className="group lift zoom-img flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card">
+    <div className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline bg-surface transition-colors hover:border-primary/30">
       <Link
         to="/p/$id"
         params={{ id: p.id }}
-        className="relative block aspect-square overflow-hidden bg-muted"
+        className="relative block aspect-square overflow-hidden border-b border-hairline bg-surface p-2"
       >
-        <MediaImg path={p.images[0]} alt={p.name} className="size-full" />
+        <MediaImg path={p.images[0]} alt={p.name} className="size-full bg-surface object-contain" />
         <HeartButton productId={p.id} className="absolute right-2 top-2" />
         {off > 0 && (
-          <span className="absolute left-2 top-2 rounded-md bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
+          <span className="absolute left-2 top-2 rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
             -{off}%
           </span>
         )}
@@ -95,7 +95,7 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
         <Link
           to="/p/$id"
           params={{ id: p.id }}
-          className="line-clamp-2 min-h-[2.9em] text-sm font-medium leading-[1.45] hover:text-primary"
+          className="line-clamp-2 min-h-[2.75rem] text-sm font-medium leading-relaxed hover:text-primary"
         >
           {p.name}
         </Link>
@@ -111,12 +111,18 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
             {formatMMK(effectivePrice(p), lang)}
           </span>
           {off > 0 && (
-            <span className="text-xs text-muted-foreground line-through">
+            <span className="text-xs text-muted-foreground tabular-nums line-through">
               {formatMMK(p.price, lang)}
             </span>
           )}
         </div>
-        <span className={`text-[11px] ${out ? "text-destructive" : "text-success"}`}>
+        <span
+          className={`mt-1 inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] leading-relaxed ${out ? "bg-muted text-muted-foreground" : "bg-primary-soft text-primary"}`}
+        >
+          <span
+            aria-hidden
+            className={`size-1.5 shrink-0 rounded-full ${out ? "bg-muted-foreground" : "bg-success"}`}
+          />
           {out ? t("product.out_of_stock") : t("product.in_stock")}
         </span>
         <Button
@@ -124,7 +130,7 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
           variant={out ? "secondary" : "default"}
           disabled={out}
           onClick={() => onAdd(p)}
-          className="mt-2 h-auto min-h-11 whitespace-normal rounded-full py-1.5 transition-colors"
+          className="mt-2 h-auto min-h-11 whitespace-normal rounded-xl py-1.5 transition-colors"
         >
           {out ? t("product.out_of_stock") : t("product.add_to_cart")}
         </Button>
@@ -133,25 +139,31 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
   );
 }
 
-export function ShopCard({ s }: { s: Shop }) {
+export function ShopCard({ s, spotlight = false }: { s: Shop; spotlight?: boolean }) {
   const { t } = useApp();
   const tw = useTownshipName();
   return (
     <Link
       to="/shops/$slug"
       params={{ slug: s.slug }}
-      className="group lift zoom-img flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card"
+      className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline bg-surface transition-colors hover:border-primary/30 ${spotlight ? "sm:flex-row" : ""}`}
     >
-      <div className="relative aspect-[16/9] bg-sage">
+      <div
+        className={`relative aspect-[16/9] bg-muted ${spotlight ? "sm:aspect-auto sm:w-1/3 sm:min-h-44 sm:shrink-0" : ""}`}
+      >
         <div className="size-full overflow-hidden">
           <MediaImg path={s.cover_url} alt={s.name} className="size-full" />
         </div>
-        <div className="absolute -bottom-7 left-4 size-14 overflow-hidden rounded-full border-[3px] border-card bg-card shadow-soft">
+        <div
+          className={`absolute -bottom-7 left-4 size-14 overflow-hidden rounded-full border-[3px] border-card bg-card ${spotlight ? "sm:bottom-3" : ""}`}
+        >
           <MediaImg path={s.logo_url} alt="" className="size-full" />
         </div>
       </div>
-      <div className="flex flex-1 flex-col gap-1 px-4 pb-4 pt-9">
-        <h3 className="line-clamp-1 font-display text-base font-semibold group-hover:text-primary">
+      <div
+        className={`flex min-w-0 flex-1 flex-col gap-1 px-4 pb-4 pt-9 ${spotlight ? "sm:py-4" : ""}`}
+      >
+        <h3 className="line-clamp-2 font-display text-base font-semibold group-hover:text-primary">
           {s.name}
         </h3>
         {s.township_id && <p className="text-xs text-muted-foreground">{tw(s.township_id)}</p>}

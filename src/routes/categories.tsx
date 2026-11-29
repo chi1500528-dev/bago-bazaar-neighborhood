@@ -37,48 +37,51 @@ function Categories() {
   return (
     <div className="py-6">
       <h1 className="mb-5 text-xl font-bold">{t("nav.categories")}</h1>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 items-stretch gap-3 md:grid-cols-3 lg:grid-cols-4">
         {top.map((c) => {
+          const image = categoryImage(c.slug);
           const subs = all.filter((s) => s.parent_id === c.id);
           return (
             <div
               key={c.id}
-              className="lift min-w-0 rounded-2xl border border-border/60 bg-card p-4"
+              className="flex h-full min-w-0 flex-col rounded-2xl border border-hairline bg-surface p-3"
             >
               <Link
                 to="/c/$slug"
                 params={{ slug: c.slug }}
-                className="zoom-img flex min-h-16 items-center gap-4 hover:text-primary"
+                className="flex min-h-48 min-w-0 flex-col items-center gap-3 text-center hover:text-primary"
               >
-                <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sage text-primary">
-                  {categoryImage(c.slug) ? (
-                    <img
-                      src={categoryImage(c.slug)!}
-                      alt=""
-                      loading="lazy"
-                      className="size-full object-cover"
-                    />
+                <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sage text-primary">
+                  {image ? (
+                    <img src={image} alt="" loading="lazy" className="size-full object-cover" />
                   ) : (
                     <CategoryIcon name={c.icon} className="size-5" />
                   )}
                 </span>
-                <span className="min-w-0 break-words text-base font-semibold leading-relaxed">
+                <span className="min-h-14 w-full min-w-0 break-words text-sm font-semibold leading-relaxed [text-wrap:balance]">
                   {pick(c.name_my, c.name_en)}
                 </span>
               </Link>
-              {subs.length > 0 && (
-                <div className="mt-3 flex min-w-0 flex-wrap gap-1.5">
-                  {subs.map((s) => (
-                    <Link
-                      key={s.id}
-                      to="/c/$slug"
-                      params={{ slug: s.slug }}
-                      className="inline-flex min-h-9 max-w-full items-center break-words [overflow-wrap:anywhere] rounded-full border px-3 text-xs hover:border-primary hover:text-primary"
-                    >
-                      {pick(s.name_my, s.name_en)}
-                    </Link>
-                  ))}
-                </div>
+              {subs.length > 0 ? (
+                <details className="mt-auto min-w-0 border-t">
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-center text-center text-xs font-medium leading-relaxed text-primary">
+                    {t("categories.subcategories")}
+                  </summary>
+                  <div className="flex min-w-0 flex-col">
+                    {subs.map((sub) => (
+                      <Link
+                        key={sub.id}
+                        to="/c/$slug"
+                        params={{ slug: sub.slug }}
+                        className="flex min-h-11 min-w-0 items-center justify-center border-t py-2 text-center text-xs leading-relaxed hover:text-primary"
+                      >
+                        {pick(sub.name_my, sub.name_en)}
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+              ) : (
+                <div className="mt-auto h-11" aria-hidden />
               )}
             </div>
           );

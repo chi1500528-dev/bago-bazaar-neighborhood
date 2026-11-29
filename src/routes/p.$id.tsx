@@ -1,4 +1,4 @@
-import { productQuery, warm } from "@/lib/queries";
+import { categoriesQuery, productQuery, warm } from "@/lib/queries";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -36,11 +36,12 @@ export const Route = createFileRoute("/p/$id")({
 
 function ProductPage() {
   const { id } = Route.useParams();
-  const { t, lang } = useApp();
+  const { t, lang, pick } = useApp();
   const { add, dialog } = useAddToCart();
   const [img, setImg] = useState(0);
   const [qty, setQty] = useState(1);
   const q = useQuery(productQuery(id));
+  const categories = useQuery(categoriesQuery);
   if (q.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   const p = q.data;
@@ -50,6 +51,7 @@ function ProductPage() {
         <EmptyState text={t("product.not_found")} />
       </div>
     );
+  const category = categories.data?.find((category) => category.id === p.category_id);
   const off = discountPercent(p);
   const out = p.stock <= 0;
 
@@ -57,28 +59,60 @@ function ProductPage() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 py-6 md:grid-cols-2 md:gap-10">
       {dialog}
       <div className="min-w-0 space-y-3">
-        <div className="relative aspect-square w-full max-w-full overflow-hidden rounded-2xl border bg-muted">
-          <MediaImg path={p.images[img]} alt={p.name} className="size-full object-contain" eager />
+        <div className="relative aspect-square w-full max-w-full overflow-hidden rounded-2xl border border-hairline bg-surface p-2">
+          <MediaImg
+            path={p.images[img]}
+            alt={p.name}
+            className="size-full bg-surface object-contain"
+            eager
+          />
           <HeartButton productId={p.id} className="absolute right-3 top-3 size-11" />
         </div>
         {p.images.length > 1 && (
           <div className="flex gap-2 overflow-x-auto">
             {p.images.map((im, i) => (
-              <button
+              <Button
+                variant="outline"
                 key={im}
+                aria-label={`${p.name} ${i + 1}`}
+                aria-pressed={i === img}
                 onClick={() => setImg(i)}
                 className={cn(
-                  "size-16 shrink-0 overflow-hidden rounded-md border-2",
+                  "size-16 shrink-0 overflow-hidden rounded-xl border-2 p-1",
                   i === img ? "border-primary" : "border-transparent",
                 )}
               >
                 <MediaImg path={im} alt="" className="size-full" />
-              </button>
+              </Button>
             ))}
           </div>
         )}
       </div>
       <div className="min-w-0 space-y-4">
+        <nav
+          aria-label={t("product.breadcrumb")}
+          className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs leading-relaxed text-muted-foreground"
+        >
+          <Link to="/" className="inline-flex min-h-11 items-center hover:text-primary">
+            {t("nav.home")}
+          </Link>
+          <ChevronRight aria-hidden className="size-3 shrink-0" />
+          {category && (
+            <>
+              <Link
+                to="/c/$slug"
+                params={{ slug: category.slug }}
+                className="inline-flex min-h-11 items-center hover:text-primary"
+              >
+                {pick(category.name_my, category.name_en)}
+              </Link>
+              <ChevronRight aria-hidden className="size-3 shrink-0" />
+            </>
+          )}
+          <span aria-current="page" className="min-w-0 break-words">
+            {p.name}
+          </span>
+        </nav>
         <h1 className="break-words text-xl font-bold md:text-2xl">{p.name}</h1>
         <div className="flex flex-wrap items-baseline gap-3">
           <span className="text-2xl font-bold tabular-nums text-primary">
@@ -86,14 +120,25 @@ function ProductPage() {
           </span>
           {off > 0 && (
             <>
-              <span className="text-muted-foreground line-through">{formatMMK(p.price, lang)}</span>
-              <span className="rounded bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
+              <span className="text-muted-foreground tabular-nums line-through">
+                {formatMMK(p.price, lang)}
+              </span>
+              <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
                 -{off}%
               </span>
             </>
           )}
         </div>
-        <p className={cn("text-sm font-medium", out ? "text-destructive" : "text-success")}>
+        <p
+          className={cn(
+            "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+            out ? "bg-muted text-muted-foreground" : "bg-primary-soft text-primary",
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn("size-1.5 rounded-full", out ? "bg-muted-foreground" : "bg-success")}
+          />
           {out ? t("product.out_of_stock") : t("product.in_stock")}
         </p>
         <Link
@@ -106,9 +151,9 @@ function ProductPage() {
           </span>
           <div className="min-w-0 flex-1 text-sm">
             <span className="block text-xs text-muted-foreground">{t("product.sold_by")}</span>
-            <span className="block truncate font-medium">{p.shops.name}</span>
+            <span className="block break-words font-medium">{p.shops.name}</span>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+          <span className="inline-flex max-w-[35%] shrink-0 items-center gap-1 text-xs font-medium leading-relaxed text-primary">
             {t("product.visit_shop")}
             <ChevronRight className="size-4" />
           </span>
@@ -116,28 +161,30 @@ function ProductPage() {
         {!out && (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm">{t("product.quantity")}</span>
-            <div className="flex items-center rounded-md border">
-              <button
-                className="grid size-11 place-items-center"
+            <div className="flex items-center rounded-xl border bg-surface">
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={() => setQty((x) => Math.max(1, x - 1))}
-                aria-label="-"
+                aria-label={t("pos.decrease")}
               >
                 <Minus className="size-4" />
-              </button>
-              <span className="w-10 text-center font-medium">{qty}</span>
-              <button
-                className="grid size-11 place-items-center"
+              </Button>
+              <span className="w-10 text-center font-medium tabular-nums">{qty}</span>
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={() => setQty((x) => Math.min(p.stock, x + 1))}
-                aria-label="+"
+                aria-label={t("pos.increase")}
               >
                 <Plus className="size-4" />
-              </button>
+              </Button>
             </div>
           </div>
         )}
         <Button
           size="lg"
-          className="hidden md:inline-flex"
+          className="hidden min-h-12 md:inline-flex"
           disabled={out}
           onClick={() => add(p, qty)}
         >
@@ -147,10 +194,10 @@ function ProductPage() {
           shopId={p.shops.id}
           shopName={p.shops.name}
           product={{ id: p.id, name: p.name }}
-          className="hidden md:ml-3 md:inline-flex"
+          className="hidden min-h-12 rounded-xl md:ml-3 md:inline-flex"
         />
         {p.description && (
-          <p className="whitespace-pre-line break-words border-t pt-4 text-sm leading-relaxed">
+          <p className="max-w-prose whitespace-pre-line break-words border-t pt-4 text-sm leading-relaxed">
             {p.description}
           </p>
         )}
