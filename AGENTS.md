@@ -36,3 +36,5 @@
 
 - Merchant navigation defaults to Sell and keeps the existing query-param tabs; mobile checkout shares the desktop controls in a sheet so checkout logic cannot diverge.
 - Fixed phone checkout bars use the shared shell bar dimension tokens, including safe-area insets, so the bottom navigation never overlaps them.
+
+- Shared controls and surfaces use semantic CSS tokens; the single-row phone header swaps its logo/actions for search rather than stacking a second search row.
