@@ -15,6 +15,8 @@ export const Route = createFileRoute("/search")({
   validateSearch: z.object({ q: z.string().optional().catch("") }),
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:url", content: siteUrl("/search") },
       { title: "Search · Bago Market" },
       {

@@ -9,6 +9,8 @@ import { RequireAuth } from "@/components/site/shell";
 export const Route = createFileRoute("/orders/")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "My orders · Bago Market" },
       { name: "description", content: "Track your Bago Market orders." },
       { property: "og:title", content: "My orders · Bago Market" },

@@ -38,3 +38,5 @@
 - Fixed phone checkout bars use the shared shell bar dimension tokens, including safe-area insets, so the bottom navigation never overlaps them.
 
 - Shared controls and surfaces use semantic CSS tokens; the single-row phone header swaps its logo/actions for search rather than stacking a second search row.
+
+- Shop address deduplication is presentation-only in `src/components/site/address-label.ts`; never rewrite the saved merchant address to tidy repeated locality names.

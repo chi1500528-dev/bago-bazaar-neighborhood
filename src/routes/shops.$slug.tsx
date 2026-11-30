@@ -18,6 +18,8 @@ import { ProductCard, useAddToCart, useTownshipName } from "@/components/site/ca
 export const Route = createFileRoute("/shops/$slug")({
   head: ({ params }) => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:url", content: siteUrl(`/shops/${params.slug}`) },
       { title: "Shop · Bago Market" },
       {

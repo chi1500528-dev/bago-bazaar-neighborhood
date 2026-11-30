@@ -5,6 +5,8 @@ import { OrderDetail } from "@/components/site/order-detail";
 export const Route = createFileRoute("/orders/$id")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Order status · Bago Market" },
       { name: "description", content: "Live status of your Bago Market order." },
       { property: "og:title", content: "Order status · Bago Market" },

@@ -69,6 +69,8 @@ type Tab = (typeof TABS)[number];
 export const Route = createFileRoute("/merchant")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Shop dashboard · Bago Market" },
       {
         name: "description",

@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/checkout")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Checkout · Bago Market" },
       { name: "description", content: "Choose shop delivery or pickup and place your order." },
       { property: "og:title", content: "Checkout · Bago Market" },

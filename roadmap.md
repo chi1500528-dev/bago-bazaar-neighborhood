@@ -36,6 +36,10 @@ Phase 4 is a future candidate to validate with Bago shop owners first. It is not
 
 - [x] Part 3: merchant workspace (tab bar, default Sell tab, Today strip, POS layout + mobile bar above BottomNav, products list, reports/settings)
 - [x] Part 1: shared look (tokens, radii, footer language switch, tabular numbers)
-- [ ] Part 2: storefront (home, cards, categories, product, shop)
+- [x] Part 2: storefront (home, cards, categories, product, shop)
 
 - [ ] Signed-in owner screen check — blocked: this user-managed Supabase project cannot mint a preview session; isolated POS/stock validation tests pass without writes.
+
+- [x] Storefront checked at 360/390/1280px in both languages: home, categories, real product/shop pages and cart; no page overflow or browser errors.
+- [x] Tests: 56 pass; preview compilation reports build OK.
+- [ ] Whole-project lint — blocked by 1,172 existing Prettier errors in protected generated Supabase files; those files remain untouched (17 Fast Refresh warnings).

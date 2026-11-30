@@ -5,6 +5,8 @@ import { InfoPage } from "@/components/site/info-page";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:url", content: siteUrl("/privacy") },
       { title: "Privacy \u00b7 Bago Market" },
       { name: "description", content: "How Bago Market handles your personal information." },

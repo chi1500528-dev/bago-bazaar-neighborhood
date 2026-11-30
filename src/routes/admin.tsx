@@ -23,6 +23,8 @@ type Promo = Database["public"]["Tables"]["promotions"]["Row"];
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Admin · Bago Market" },
       { name: "description", content: "Bago Market administration." },
       { property: "og:title", content: "Admin · Bago Market" },

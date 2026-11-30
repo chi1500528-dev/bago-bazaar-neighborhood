@@ -9,6 +9,8 @@ import { categoryImage } from "@/lib/category-images";
 export const Route = createFileRoute("/categories")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:url", content: siteUrl("/categories") },
       { title: "Categories · Bago Market" },
       { name: "description", content: "Browse all product categories on Bago Market." },

@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/p/$id")({
   head: ({ params }) => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:url", content: siteUrl(`/p/${params.id}`) },
       { title: "Product · Bago Market" },
       { name: "description", content: "Product details, price and availability on Bago Market." },

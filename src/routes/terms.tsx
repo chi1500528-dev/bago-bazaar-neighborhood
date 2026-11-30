@@ -5,6 +5,8 @@ import { InfoPage } from "@/components/site/info-page";
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:url", content: siteUrl("/terms") },
       { title: "Terms \u00b7 Bago Market" },
       { name: "description", content: "Terms of use for Bago Market." },

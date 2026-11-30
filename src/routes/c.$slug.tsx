@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/c/$slug")({
   head: ({ params }) => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:url", content: siteUrl(`/c/${params.slug}`) },
       { title: "Shop by category · Bago Market" },
       { name: "description", content: "Products and shops in this category on Bago Market." },
