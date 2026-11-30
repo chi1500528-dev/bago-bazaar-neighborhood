@@ -59,7 +59,13 @@ function AuthPage() {
   return (
     <div className="mx-auto max-w-md px-1 py-10">
       <div className="mb-6 text-center">
-        <img src="/logo.png" alt="" className="mx-auto mb-3 size-14 rounded-2xl" />
+        <img
+          src="/logo-horizontal.png"
+          alt="Bago Market"
+          width={771}
+          height={120}
+          className="mx-auto mb-3 h-12 w-auto"
+        />
         <h1 className="font-display text-2xl font-semibold">{title}</h1>
       </div>
       {mode !== "forgot" && (
