@@ -34,6 +34,23 @@ export function Logo({ compact = false, onDark = false }: { compact?: boolean; o
         />
       </Link>
     );
+  if (onDark && !compact)
+    return (
+      <Link
+        to="/"
+        className="flex max-w-full shrink-0 items-center"
+        aria-label="Bago Market ပဲခူးဈေး"
+      >
+        <img
+          src="/bago-market-horizontal-white.png"
+          alt=""
+          width={1133}
+          height={156}
+          className="h-11 w-auto max-w-full shrink-0 object-contain"
+          decoding="async"
+        />
+      </Link>
+    );
   return (
     <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="Bago Market ပဲခူးဈေး">
       <img
