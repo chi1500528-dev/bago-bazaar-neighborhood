@@ -83,7 +83,7 @@ export function LangSwitch({
           onClick={() => setLang(l)}
           aria-pressed={lang === l}
           className={cn(
-            "h-11 rounded-xl px-2 py-1 text-xs transition-colors",
+            "h-11 rounded-xl px-1.5 py-1 text-xs transition-colors sm:px-2",
             onDark
               ? lang === l
                 ? "bg-primary-foreground text-primary"
@@ -267,13 +267,8 @@ export function Header() {
       style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
     >
       <div className="container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3 md:gap-5">
-        <div className={cn("shrink-0", searchOpen && "hidden md:block")}>
-          <div className="sm:hidden">
-            <Logo compact />
-          </div>
-          <div className="hidden sm:block">
-            <Logo />
-          </div>
+        <div className={cn("min-w-0 flex-1 sm:flex-none sm:shrink-0", searchOpen && "hidden md:block")}>
+          <Logo />
         </div>
         <SearchBox className="hidden min-w-0 flex-1 md:block md:max-w-2xl" />
         {searchOpen && (
@@ -289,10 +284,6 @@ export function Header() {
             </Button>
           </div>
         )}
-        <span className="hidden items-center gap-1 rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-primary xl:inline-flex">
-          <MapPin className="size-3.5" />
-          {t("nav.bago_city")}
-        </span>
         <nav
           className={cn(
             "ml-auto flex shrink-0 items-center gap-1 md:ml-0",
