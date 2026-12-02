@@ -407,7 +407,7 @@ function Dash({
       )}
       <nav
         aria-label={t("nav.my_shop")}
-        className="merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-border/70 bg-background/95 backdrop-blur"
+        className="merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-border/70 bg-background"
       >
         <div className="flex gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
           {TABS.map((id) => tiles.find((x) => x.id === id))

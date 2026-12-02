@@ -67,6 +67,14 @@ export function PosSell({ shopId }: { shopId: string }) {
   const [done, setDone] = useState<{ id: string; n: number; change: number | null } | null>(null);
   const key = useRef(newKey()); // same key for this cart across retries
   const searchRef = useRef<HTMLInputElement>(null);
+  // Only desktop pointers get auto-focus; on phones it pops the keyboard.
+  const focusSearch = () => {
+    if (window.matchMedia("(pointer: fine) and (min-width: 768px)").matches)
+      searchRef.current?.focus();
+  };
+  useEffect(() => {
+    focusSearch();
+  }, []);
 
   const total = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
   const received = method === "cash" && cash ? Number(cash) : null;
@@ -116,7 +124,7 @@ export function PosSell({ shopId }: { shopId: string }) {
           ],
     );
     setQ("");
-    searchRef.current?.focus();
+    focusSearch();
   };
   const onEnter = () => {
     const exact =
@@ -242,7 +250,7 @@ export function PosSell({ shopId }: { shopId: string }) {
             className="h-11"
             onClick={() => {
               setDone(null);
-              setTimeout(() => searchRef.current?.focus(), 0);
+              setTimeout(focusSearch, 0);
             }}
           >
             {t("pos.new_sale")}
@@ -254,7 +262,7 @@ export function PosSell({ shopId }: { shopId: string }) {
   const cartList = !lines.length ? (
     <p className="py-6 text-center text-sm text-muted-foreground">{t("pos.empty")}</p>
   ) : (
-    <ul className="divide-y">
+    <ul className="pos-cart divide-y">
       {lines.map((l) => (
         <li
           key={l.productId}
@@ -303,8 +311,7 @@ export function PosSell({ shopId }: { shopId: string }) {
   );
   const checkoutPanel = (
     <div className="space-y-4">
-      {" "}
-      <div className="max-h-[40vh] overflow-y-auto">
+      <div>
         <p className="mb-2 text-sm font-semibold">{t("pos.cart")}</p>
         {cartList}
       </div>
@@ -358,24 +365,27 @@ export function PosSell({ shopId }: { shopId: string }) {
       {changed.length > 0 && (
         <p className="text-sm text-gold-foreground">{t("pos.price_changed")}</p>
       )}
-      <Button
-        className="h-12 w-full text-base"
-        disabled={busy || !lines.length || change === "too_low"}
-        onClick={finish}
-      >
-        {uncertain ? t("pos.retry") : changed.length ? t("pos.confirm_new") : t("pos.finish")}
-      </Button>
+      <div className="pos-finish">
+        <Button
+          className="h-12 w-full text-base"
+          disabled={busy || !lines.length || change === "too_low"}
+          onClick={finish}
+        >
+          {uncertain ? t("pos.retry") : changed.length ? t("pos.confirm_new") : t("pos.finish")}
+        </Button>
+      </div>
     </div>
   );
   const displayedProducts = needle ? matches : (products.data ?? []);
   const itemCount = lines.reduce((a, l) => a + l.quantity, 0);
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 pb-20 md:grid-cols-[minmax(0,1fr)_22rem] md:pb-0">
+      <div
+        className={`grid grid-cols-1 gap-4 ${lines.length ? "pb-40" : "pb-24"} md:grid-cols-[minmax(0,1fr)_22rem] md:pb-0`}
+      >
         <div className="min-w-0 space-y-3">
           <Input
             ref={searchRef}
-            autoFocus
             disabled={uncertain}
             className="h-12 rounded-xl text-base"
             placeholder={t("pos.search")}
@@ -396,7 +406,7 @@ export function PosSell({ shopId }: { shopId: string }) {
                     disabled={uncertain || p.stock <= 0}
                     aria-label={t("pos.add_item", { name: p.name })}
                     onClick={() => add(p)}
-                    className="flex h-full w-full flex-col gap-2 rounded-2xl border border-border/70 bg-card p-2.5 text-left transition hover:border-primary/50 disabled:opacity-50"
+                    className="pos-tap flex h-full w-full flex-col gap-2 rounded-2xl border border-border/70 bg-card p-2.5 text-left transition hover:border-primary/50 disabled:opacity-50"
                   >
                     <MediaImg
                       path={p.images[0]}
@@ -430,26 +440,28 @@ export function PosSell({ shopId }: { shopId: string }) {
         </div>
       </div>
       <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-        <div className="pos-checkout-bar fixed inset-x-0 z-30 border-t border-border bg-card p-3 md:hidden">
-          <Button
-            className="flex min-h-12 h-auto w-full flex-wrap justify-between rounded-xl px-4 py-3"
-            onClick={() => setCartOpen(true)}
-          >
-            <span className="tabular-nums">
-              {t("pos.items_n", { n: itemCount })} · {formatMMK(total, lang)}
-            </span>
-            <span>{t("pos.finish")}</span>
-          </Button>
-        </div>
+        {lines.length > 0 && (
+          <div className="pos-checkout-bar fixed inset-x-0 z-40 border-t border-border bg-card p-3 md:hidden">
+            <Button
+              className="flex min-h-12 h-auto w-full flex-wrap justify-between rounded-xl px-4 py-3"
+              onClick={() => setCartOpen(true)}
+            >
+              <span className="tabular-nums">
+                {t("pos.items_n", { n: itemCount })} · {formatMMK(total, lang)}
+              </span>
+              <span>{t("pos.finish")}</span>
+            </Button>
+          </div>
+        )}
         <SheetContent
           side="bottom"
           aria-describedby={undefined}
-          className="pos-payment-sheet max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-card"
+          className="pos-payment-sheet flex max-h-[85dvh] flex-col overflow-y-auto overscroll-contain rounded-t-2xl bg-card"
         >
           <SheetHeader className="mb-4 text-left">
             <SheetTitle>{t("pos.cart")}</SheetTitle>
           </SheetHeader>
-          {checkoutPanel}
+          <div className="pos-sheet-body">{checkoutPanel}</div>
         </SheetContent>
       </Sheet>
       <PosDay shopId={shopId} />

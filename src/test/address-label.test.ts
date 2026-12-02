@@ -6,4 +6,8 @@ describe("shop address display", () => {
     expect(addressLabel("Bago, Bago", "Bago")).toBe("Bago");
     expect(addressLabel("12 Market Street, Bago", "Bago")).toBe("12 Market Street, Bago");
   });
+
+  it("does not repeat Bago after a slash-separated address", () => {
+    expect(addressLabel("1 st/Nan Taw Yar/Bago", "Bago")).toBe("1 st/Nan Taw Yar/Bago");
+  });
 });

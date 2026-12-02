@@ -1,8 +1,18 @@
 /** Presentation only: don't rewrite the merchant's saved address. */
 export function addressLabel(address: string | null, township: string) {
-  const parts = [...(address ?? "").split(","), township]
-    .map((part) => part.trim())
-    .filter(Boolean);
+  const street = (address ?? "").trim();
+  const tail =
+    street
+      .split(/[/,\s]+/)
+      .filter(Boolean)
+      .pop() ?? "";
+  if (
+    tail &&
+    tail.toLocaleLowerCase() === township.trim().toLocaleLowerCase() &&
+    !street.includes(",")
+  )
+    return street;
+  const parts = [...street.split(","), township].map((part) => part.trim()).filter(Boolean);
   return parts
     .filter(
       (part, index) =>

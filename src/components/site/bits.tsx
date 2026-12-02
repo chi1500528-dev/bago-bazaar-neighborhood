@@ -23,7 +23,11 @@ import { cn } from "@/lib/utils";
 export function Logo({ compact = false, onDark = false }: { compact?: boolean; onDark?: boolean }) {
   if (!compact && !onDark)
     return (
-      <Link to="/" className="flex min-w-0 max-w-full items-center sm:shrink-0" aria-label="Bago Market ပဲခူးဈေး">
+      <Link
+        to="/"
+        className="flex min-w-0 max-w-full items-center sm:shrink-0"
+        aria-label="Bago Market ပဲခူးဈေး"
+      >
         <img
           src="/logo-horizontal.png"
           alt=""

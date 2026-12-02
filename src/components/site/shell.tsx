@@ -267,7 +267,9 @@ export function Header() {
       style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
     >
       <div className="container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3 md:gap-5">
-        <div className={cn("min-w-0 flex-1 sm:flex-none sm:shrink-0", searchOpen && "hidden md:block")}>
+        <div
+          className={cn("min-w-0 flex-1 sm:flex-none sm:shrink-0", searchOpen && "hidden md:block")}
+        >
           <Logo />
         </div>
         <SearchBox className="hidden min-w-0 flex-1 md:block md:max-w-2xl" />
