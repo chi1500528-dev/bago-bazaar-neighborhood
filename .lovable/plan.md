@@ -5,6 +5,7 @@
 - Categories: `categories` with image, sort, active. Admin tab exists. Missing: a separate "show on homepage" switch.
 - Featured shops: `shops.is_featured` on/off from admin. Missing: priority and display dates.
 - No ratings data and no notifications table exist. Per project rules, no ratings are shown and nothing is invented.
+- The notification bell from the mockup is left out: the phone header shows only the logo and the wishlist heart.
 
 ## Phase A — homepage look (no database change)
 1. Background: soft green-white tint (CSS only) behind the homepage.
