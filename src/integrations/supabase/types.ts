@@ -27,6 +27,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           address: string
           created_at?: string
@@ -75,6 +76,7 @@ export type Database = {
           sort: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           icon?: string | null
@@ -124,6 +126,7 @@ export type Database = {
           shop_id: string
           shop_last_read: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           customer_id: string
@@ -174,6 +177,7 @@ export type Database = {
           product_id: string | null
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           conversation_id: string
@@ -219,6 +223,7 @@ export type Database = {
           quantity: number
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -266,6 +271,7 @@ export type Database = {
           order_id: string
           status: Database["public"]["Enums"]["order_status"]
         }
+        ComputedFields: never
         Insert: {
           changed_by?: string | null
           created_at?: string
@@ -310,6 +316,7 @@ export type Database = {
           township_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           created_at?: string
@@ -370,6 +377,7 @@ export type Database = {
           last_no: number
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           last_no?: number
           shop_id: string
@@ -400,6 +408,7 @@ export type Database = {
           sku: string | null
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           barcode?: string | null
           id?: string
@@ -458,6 +467,7 @@ export type Database = {
           voided_at: string | null
           voided_by: string | null
         }
+        ComputedFields: never
         Insert: {
           cash_received?: number | null
           change_due?: number | null
@@ -512,6 +522,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           cost_price?: number | null
           product_id: string
@@ -554,6 +565,7 @@ export type Database = {
           updated: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           added?: number
           created_at?: string
@@ -596,6 +608,7 @@ export type Database = {
           sort: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_en: string
@@ -638,6 +651,7 @@ export type Database = {
           stock: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           barcode?: string | null
           category_id?: string | null
@@ -706,6 +720,7 @@ export type Database = {
           township_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           full_name?: string | null
@@ -750,6 +765,7 @@ export type Database = {
           title_my: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ends_at?: string | null
@@ -792,6 +808,7 @@ export type Database = {
           shop_id: string
           unit_cost: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           line_id: string
@@ -829,6 +846,7 @@ export type Database = {
           sort: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -861,6 +879,7 @@ export type Database = {
           old_slug: string
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           old_slug: string
@@ -902,12 +921,13 @@ export type Database = {
           owner_id: string
           phone: string | null
           pickup_info: string | null
-          receipt_settings: Json
+          receipt_settings: NonNullable<Json>
           slug: string
           status: Database["public"]["Enums"]["shop_status"]
           township_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           category_id?: string | null
@@ -928,7 +948,7 @@ export type Database = {
           owner_id: string
           phone?: string | null
           pickup_info?: string | null
-          receipt_settings?: Json
+          receipt_settings?: NonNullable<Json>
           slug: string
           status?: Database["public"]["Enums"]["shop_status"]
           township_id?: string | null
@@ -954,7 +974,7 @@ export type Database = {
           owner_id?: string
           phone?: string | null
           pickup_info?: string | null
-          receipt_settings?: Json
+          receipt_settings?: NonNullable<Json>
           slug?: string
           status?: Database["public"]["Enums"]["shop_status"]
           township_id?: string | null
@@ -991,6 +1011,7 @@ export type Database = {
           reason: string
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -1052,6 +1073,7 @@ export type Database = {
           stock_after: number
           unit_cost: number | null
         }
+        ComputedFields: never
         Insert: {
           barcode?: string | null
           created_at?: string
@@ -1117,6 +1139,7 @@ export type Database = {
           supplier: string | null
           unit_cost: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -1170,6 +1193,7 @@ export type Database = {
           slug: string
           sort: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1196,6 +1220,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -1214,6 +1239,7 @@ export type Database = {
           product_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           product_id: string
