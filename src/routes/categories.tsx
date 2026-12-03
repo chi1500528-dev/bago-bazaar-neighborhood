@@ -42,7 +42,7 @@ function Categories() {
       <header className="mb-5 flex items-center gap-4 border-b border-hairline bg-primary-soft px-4 py-5 md:px-6 md:py-6">
         <LayoutGrid aria-hidden className="size-8 shrink-0 text-primary" />
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-primary md:text-3xl">{t("nav.categories")}</h1>
+          <h1 className="text-2xl font-bold text-heading md:text-3xl">{t("nav.categories")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("categories.browse")}</p>
         </div>
       </header>

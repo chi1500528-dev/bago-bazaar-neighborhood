@@ -143,10 +143,8 @@ export function Section({
       >
         <h2
           className={cn(
-            "flex min-w-0 items-center gap-2 font-semibold",
-            variant === "marketplace"
-              ? "text-base text-primary sm:text-lg md:text-xl"
-              : "text-xl md:text-2xl",
+            "flex min-w-0 items-center gap-2 font-bold text-heading",
+            variant === "marketplace" ? "text-lg md:text-2xl" : "text-xl md:text-2xl",
           )}
         >
           {Icon && <Icon aria-hidden className="size-5 shrink-0 text-primary md:size-6" />}

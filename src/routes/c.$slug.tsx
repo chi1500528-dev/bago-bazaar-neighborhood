@@ -76,7 +76,7 @@ function CategoryPage() {
         )}
       </nav>
       <header className="flex min-w-0 items-center justify-between gap-4 border-b bg-primary-soft px-4 py-4 md:px-6">
-        <h1 className="min-w-0 break-words text-xl font-semibold text-primary md:text-3xl">
+        <h1 className="min-w-0 break-words text-2xl font-bold text-heading md:text-3xl">
           {pick(cat.name_my, cat.name_en)}
         </h1>
         <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg md:h-28 md:w-44">

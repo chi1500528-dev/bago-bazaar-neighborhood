@@ -114,9 +114,11 @@ function ProductPage() {
             {p.name}
           </span>
         </nav>
-        <h1 className="break-words text-xl font-semibold leading-relaxed md:text-3xl">{p.name}</h1>
+        <h1 className="break-words text-2xl font-bold leading-relaxed text-heading md:text-3xl">
+          {p.name}
+        </h1>
         <div className="flex flex-wrap items-baseline gap-3">
-          <span className="text-2xl font-semibold tabular-nums text-primary md:text-3xl">
+          <span className="text-2xl font-bold tabular-nums text-price md:text-3xl">
             {formatMMK(effectivePrice(p), lang)}
           </span>
           {off > 0 && (
@@ -200,7 +202,9 @@ function ProductPage() {
         />
         {p.description && (
           <section className="border-t pt-4">
-            <h2 className="mb-3 text-base font-semibold text-primary">{t("product.details")}</h2>
+            <h2 className="mb-3 text-lg font-bold text-heading md:text-2xl">
+              {t("product.details")}
+            </h2>
             <p className="max-w-prose whitespace-pre-line break-words text-sm leading-relaxed">
               {p.description}
             </p>
@@ -215,7 +219,7 @@ function ProductPage() {
           product={{ id: p.id, name: p.name }}
           className="size-11 shrink-0 text-primary"
         />
-        <span className="min-w-0 flex-1 truncate text-base font-bold tabular-nums text-primary sm:text-lg">
+        <span className="min-w-0 flex-1 truncate text-lg font-bold tabular-nums text-price sm:text-lg">
           {formatMMK(effectivePrice(p) * (out ? 1 : qty), lang)}
         </span>
         <Button

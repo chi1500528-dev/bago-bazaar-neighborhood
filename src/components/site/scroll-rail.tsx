@@ -1,11 +1,22 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { Button } from "@/components/ui/button";
 
 export function ScrollRail({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [canScroll, setCanScroll] = useState(false);
   const { t } = useApp();
+  useEffect(() => {
+    const track = ref.current;
+    if (!track) return;
+    const update = () => setCanScroll(track.scrollWidth > track.clientWidth + 1);
+    const observer = new ResizeObserver(update);
+    observer.observe(track);
+    for (const child of track.children) observer.observe(child);
+    update();
+    return () => observer.disconnect();
+  }, [children]);
   const move = (direction: number) => {
     const track = ref.current;
     if (!track) return;
@@ -17,11 +28,14 @@ export function ScrollRail({ children }: { children: ReactNode }) {
     });
   };
   return (
-    <div className="min-w-0">
-      <div className="mb-2 hidden justify-end gap-1 md:flex">
+    <div className="group/rail relative min-w-0">
+      <div
+        className={`pointer-events-none absolute inset-x-0 top-1/2 z-10 hidden -translate-y-1/2 justify-between ${canScroll ? "md:flex" : ""}`}
+      >
         <Button
           variant="outline"
           size="icon"
+          className="pointer-events-auto border-hairline bg-surface shadow-lift"
           aria-label={t("carousel.previous")}
           title={t("carousel.previous")}
           onClick={() => move(-1)}
@@ -31,6 +45,7 @@ export function ScrollRail({ children }: { children: ReactNode }) {
         <Button
           variant="outline"
           size="icon"
+          className="pointer-events-auto border-hairline bg-surface shadow-lift"
           aria-label={t("carousel.next")}
           title={t("carousel.next")}
           onClick={() => move(1)}

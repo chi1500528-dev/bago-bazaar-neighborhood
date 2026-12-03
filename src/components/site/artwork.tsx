@@ -13,13 +13,13 @@ export function HomepageHeroArt({ alt }: { alt: string }) {
       <source
         media="(min-width: 768px)"
         srcSet={artworkSources(brandingAssets.hero.desktop)}
-        sizes="(min-width: 1024px) 854px, calc(100vw - 48px)"
+        sizes="(min-width: 1024px) 854px, 800px"
         width={1280}
         height={480}
       />
       <source
         srcSet={artworkSources(brandingAssets.hero.mobile)}
-        sizes="calc((100vw - 32px) * 0.64)"
+        sizes="(min-width: 768px) 800px, 250px"
         width={720}
         height={720}
       />

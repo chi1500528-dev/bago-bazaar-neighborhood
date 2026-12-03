@@ -1,5 +1,12 @@
 # Roadmap
 
+## Final global visual correction (approved 2026-12-03)
+
+- [x] Approved semantic palette and genuine local bold typography; unified static hero using existing responsive artwork.
+- [x] Remove standalone rail control rows; compact horizontal featured shops; stronger product cards and detail prices.
+- [x] 65 tests pass; changed-file lint has zero errors and three existing Fast Refresh warnings. Reviewed 70 bilingual screenshots across five storefront pages at seven approved widths; no page overflow, failed images or runtime errors. Computed colors, local bold fonts, dark mode, filters, rail scrolling and local cart readback verified without transaction writes.
+- Verification details: `docs/global-visual-verification.md`. Automatic preview compilation reports build OK; manual TypeScript/production builds are prohibited in this environment and remain unverified. No production writes or deployment.
+
 ## Customer Storefront & Shopping Discovery (approved 2026-12-03)
 
 - [x] Shared cards, integrated homepage, landscape desktop / compact mobile categories, category landing.

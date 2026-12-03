@@ -104,7 +104,7 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
         <Link
           to="/p/$id"
           params={{ id: p.id }}
-          className="product-card-title line-clamp-2 text-sm font-semibold hover:text-primary"
+          className="product-card-title line-clamp-2 break-words text-sm font-bold text-foreground md:text-base hover:text-primary"
         >
           {p.name}
         </Link>
@@ -117,7 +117,7 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
           <span className="truncate">{p.shops.name}</span>
         </Link>
         <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
-          <span className="text-base font-semibold tabular-nums text-primary">
+          <span className="text-lg font-bold tabular-nums text-price md:text-xl">
             {formatMMK(effectivePrice(p), lang)}
           </span>
           {off > 0 && (
@@ -157,9 +157,9 @@ export function ShopCard({
       <Link
         to="/shops/$slug"
         params={{ slug: s.slug }}
-        className="homepage-shop group flex w-36 shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-hairline bg-surface p-3 text-center shadow-marketplace md:w-44 md:gap-2 md:p-3"
+        className="homepage-shop group flex w-60 shrink-0 snap-start items-center gap-3 rounded-2xl border border-hairline bg-surface p-3 text-left shadow-marketplace md:w-72 md:gap-3 md:p-4"
       >
-        <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-hairline bg-surface md:size-20">
+        <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-hairline bg-surface md:size-16">
           <MediaImg
             path={s.logo_url || s.cover_url}
             alt=""
@@ -167,13 +167,13 @@ export function ShopCard({
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="break-words text-sm font-semibold leading-relaxed group-hover:text-primary">
+          <h3 className="break-words text-sm font-bold leading-relaxed md:text-base group-hover:text-primary">
             {s.name}
           </h3>
           {s.township_id && (
             <p className="truncate text-xs text-muted-foreground">{tw(s.township_id)}</p>
           )}
-          <div className="flex flex-wrap justify-center gap-x-2 gap-y-1 text-xs text-primary ">
+          <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-primary ">
             {s.offers_delivery && (
               <span
                 title={t("shop.delivery")}

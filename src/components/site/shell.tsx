@@ -420,11 +420,11 @@ export function BottomNav() {
 export function Footer() {
   const { t } = useApp();
   return (
-    <footer className="mt-5 hidden bg-primary text-primary-foreground md:block [&_a:hover]:text-gold">
+    <footer className="mt-5 hidden bg-forest text-forest-foreground md:block [&_a:hover]:text-gold">
       <div className="container-page grid gap-6 py-6 md:grid-cols-[1.5fr_1fr_1fr]">
         <div className="space-y-3">
           <Logo onDark />
-          <p className="max-w-sm text-sm text-primary-foreground/85">{t("footer.tagline")}</p>
+          <p className="max-w-sm text-sm text-forest-foreground/85">{t("footer.tagline")}</p>
         </div>
         <ul className="space-y-2 text-sm">
           <li>
@@ -466,7 +466,7 @@ export function Footer() {
           </li>
         </ul>
       </div>
-      <div className="border-t border-primary-foreground/15 py-4 text-center text-xs text-primary-foreground/75">
+      <div className="border-t border-forest-foreground/15 py-4 text-center text-xs text-forest-foreground/75">
         © {new Date().getFullYear()} Bago Market · ပဲခူးဈေး
       </div>
     </footer>

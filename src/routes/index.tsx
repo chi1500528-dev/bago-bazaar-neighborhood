@@ -87,15 +87,13 @@ function Home() {
         <div className="homepage-hero overflow-hidden rounded-2xl border border-hairline shadow-marketplace">
           <HomepageHeroArt alt={t("hero.art_alt")} />
           <div className="homepage-hero-copy">
-            <h1 className="text-lg font-semibold text-primary md:text-2xl lg:text-3xl">
-              {t("hero.title")}
-            </h1>
-            <p className="mt-2 text-xs leading-relaxed text-foreground md:text-sm">
+            <h1 className="font-bold text-heading">{t("hero.title")}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-foreground md:text-base">
               {t("hero.sub")}
             </p>
             <Button
               asChild
-              className="mt-3 h-auto min-h-11 w-fit max-w-full whitespace-normal rounded-xl px-3 py-2 text-xs md:mt-4 md:px-5 md:text-sm"
+              className="mt-3 h-auto min-h-11 w-fit max-w-full whitespace-normal rounded-xl px-3 py-2 text-sm font-bold md:mt-4 md:px-5 md:text-base"
             >
               <Link to="/search">
                 {t("hero.shop")} <ArrowRight className="shrink-0" />
@@ -139,7 +137,7 @@ function Home() {
                         variant="square"
                       />
                     </span>
-                    <span className="min-w-0 break-words px-0.5 py-2 text-xs font-semibold leading-relaxed group-hover:text-primary">
+                    <span className="min-w-0 break-words px-0.5 py-2 text-xs font-semibold leading-relaxed md:text-sm group-hover:text-primary">
                       {key ? t(key) : pick(c.name_my, c.name_en)}
                     </span>
                   </Link>

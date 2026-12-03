@@ -72,7 +72,7 @@ function SearchPage() {
 
   return (
     <div className="py-6">
-      <h1 className="mb-3 text-xl font-bold">{t("search.title")}</h1>
+      <h1 className="mb-3 text-2xl font-bold text-heading md:text-3xl">{t("search.title")}</h1>
       <div className="relative">
         <Search
           className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"

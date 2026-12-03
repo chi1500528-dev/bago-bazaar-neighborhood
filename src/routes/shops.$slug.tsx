@@ -75,7 +75,7 @@ function ShopPage() {
             <MediaImg path={s.logo_url} alt="" className="size-full" />
           </div>
           <div className="min-w-0 flex-1 space-y-2">
-            <h1 className="break-words font-display text-xl font-semibold leading-relaxed md:text-2xl">
+            <h1 className="break-words font-display text-2xl font-bold leading-relaxed text-heading md:text-3xl">
               {s.name}
             </h1>
             <div className="flex flex-wrap gap-2 text-xs leading-relaxed">

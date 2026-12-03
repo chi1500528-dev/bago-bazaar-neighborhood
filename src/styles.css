@@ -4,8 +4,11 @@
 /* Fonts ship inside the app (SIL OFL 1.1) so Burmese renders with no network. */
 @import "@fontsource/noto-sans-myanmar/myanmar-400.css";
 @import "@fontsource/noto-sans-myanmar/myanmar-600.css";
+@import "@fontsource/noto-sans-myanmar/myanmar-700.css";
 @import "@fontsource/figtree/latin-400.css";
 @import "@fontsource/figtree/latin-600.css";
+@import "@fontsource/figtree/latin-700.css";
+@import "@fontsource/fraunces/latin-700.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -30,6 +33,11 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-heading: var(--heading);
+  --color-price: var(--price);
+  --color-forest: var(--forest);
+  --color-forest-foreground: var(--forest-foreground);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
@@ -66,9 +74,9 @@
 
 :root {
   --radius: 0.5rem;
-  --background: #f3f7f2;
+  --background: #f5faf4;
   --ivory: var(--background);
-  --sage: #e3f4e8;
+  --sage: var(--primary-soft);
   --shadow-marketplace-v: 0 3px 14px color-mix(in oklab, var(--primary) 9%, transparent);
   --hero-wash: linear-gradient(
     90deg,
@@ -79,26 +87,32 @@
   );
   --shadow-soft-v: 0 1px 3px oklch(0.22 0.01 160 / 0.06);
   --shadow-lift-v: 0 3px 12px oklch(0.22 0.01 160 / 0.08);
-  --foreground: #202820;
+  --foreground: #182019;
   --surface: #ffffff;
-  --brand-surface: #f3f7f2;
-  --hairline: #e2e9e2;
+  --brand-surface: var(--background);
+  --hairline: #e2ebe1;
   --scrim: oklch(0.16 0.01 155);
   --overlay: oklch(0.16 0.01 155 / 0.45);
   --card: var(--surface);
   --card-foreground: var(--foreground);
   --popover: var(--surface);
   --popover-foreground: var(--foreground);
-  --primary: #104b32;
+  --primary: #006b2d;
+  --primary-hover: #005022;
+  --heading: #00451c;
+  --price: #005d20;
+  --forest: #104b32;
+  --forest-foreground: #ffffff;
+  --hero-sky: #eaf5fd;
   --primary-foreground: #ffffff;
-  --primary-soft: #e3f4e8;
+  --primary-soft: #e5f4e1;
   --secondary: var(--background);
   --secondary-foreground: var(--foreground);
   --gold: #f5b323;
   --gold-foreground: #202820;
   --gold-soft: oklch(0.96 0.035 85);
   --muted: var(--background);
-  --muted-foreground: #68736c;
+  --muted-foreground: #526057;
   --accent: var(--primary-soft);
   --accent-foreground: var(--primary);
   --destructive: oklch(0.55 0.17 27);
@@ -147,7 +161,10 @@
   html:lang(my) h4 {
     letter-spacing: normal;
     line-height: 1.6;
-    font-weight: 600;
+    font-weight: 700;
+  }
+  html:lang(my) body {
+    font-family: "Noto Sans Myanmar", "Padauk", "Pyidaungsu", "Myanmar Text", sans-serif;
   }
   html:lang(my) .text-xs {
     font-size: 0.8rem;
@@ -162,6 +179,8 @@
   h3,
   h4 {
     font-family: var(--font-display);
+    color: var(--heading);
+    font-weight: 700;
     letter-spacing: 0;
     text-wrap: balance;
     line-height: 1.45;
@@ -306,6 +325,10 @@ select {
   --popover: var(--surface);
   --popover-foreground: var(--foreground);
   --primary: oklch(0.74 0.08 155);
+  --primary-hover: oklch(0.8 0.08 155);
+  --heading: oklch(0.9 0.04 155);
+  --price: oklch(0.82 0.1 155);
+  --hero-sky: var(--primary-soft);
   --primary-foreground: oklch(0.19 0.015 155);
   --primary-soft: oklch(0.28 0.035 155);
   --hairline: oklch(0.32 0.006 150);
@@ -346,14 +369,22 @@ input[type="date"] {
 .homepage-hero {
   position: relative;
   min-width: 0;
-  background: var(--primary-soft);
+  background: linear-gradient(90deg, var(--primary-soft), var(--hero-sky));
   isolation: isolate;
+}
+.homepage-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--hero-wash);
 }
 .homepage-hero-art {
   position: absolute;
   right: 0;
   top: 0;
-  width: 64%;
+  width: 100%;
   height: 100%;
 
   pointer-events: none;
@@ -366,12 +397,12 @@ input[type="date"] {
   max-width: none;
   object-fit: contain;
   object-position: right center;
-  mask-image: linear-gradient(to right, transparent, black 35%);
+  mask-image: linear-gradient(to right, transparent, black 24%);
 }
 .homepage-hero-copy {
   position: relative;
   z-index: 1;
-  width: 55%;
+  width: 58%;
   min-height: 14rem;
   display: flex;
   flex-direction: column;
@@ -379,7 +410,26 @@ input[type="date"] {
   padding: 1rem 0 1rem 1rem;
 }
 .homepage-hero-copy h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+html:lang(my) .homepage-hero-copy h1 {
   line-height: 1.6;
+}
+html:lang(en) .homepage-hero-copy h1 {
+  font-family: "Fraunces", "Figtree", serif;
+}
+@media (width < 768px) {
+  html:lang(my) .homepage-hero-copy {
+    width: 62%;
+    padding-block: 0.75rem;
+  }
+  html:lang(my) .homepage-hero-copy p {
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
 }
 .product-card-title {
   min-height: 3.5rem;
@@ -402,21 +452,29 @@ input[type="date"] {
 }
 @media (width >= 768px) {
   .homepage-hero-copy {
-    width: 43%;
+    width: 46%;
     min-height: 18rem;
     padding: 1.5rem;
   }
-  .homepage-hero-art {
-    width: 100%;
+  .homepage-hero-copy h1 {
+    font-size: 2.25rem;
   }
   .homepage-hero-art img {
-    mask-image: linear-gradient(to right, transparent, black 48%);
+    mask-image: linear-gradient(to right, transparent, black 38%);
   }
 }
 @media (width >= 1024px) {
   .homepage-hero-copy {
     min-height: 19rem;
     padding: 2rem;
-    max-width: 33rem;
+    max-width: 36rem;
+  }
+}
+@media (768px <= width < 1024px) {
+  .homepage-hero-copy {
+    width: 50%;
+  }
+  .homepage-hero-copy h1 {
+    font-size: 1.875rem;
   }
 }
