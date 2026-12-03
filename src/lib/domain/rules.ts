@@ -107,10 +107,14 @@ export function passwordOk(pw: string) {
   return pw.length >= 8 && /\d/.test(pw);
 }
 
-/** Products with this many or fewer left (and still on sale) count as low stock. */
+/** Operational stock levels (merchant only): out = 0, low = 1..5, in stock > 5.
+ *  Online visibility is a separate dimension, so hidden-online products still count. */
 export const LOW_STOCK_AT = 5;
-export function isLowStock(p: { stock: number; is_active: boolean }) {
-  return p.is_active && p.stock <= LOW_STOCK_AT;
+export function isLowStock(p: { stock: number; is_active?: boolean }) {
+  return p.stock >= 1 && p.stock <= LOW_STOCK_AT;
+}
+export function stockLevel(stock: number): "out" | "low" | "in" {
+  return stock <= 0 ? "out" : stock <= LOW_STOCK_AT ? "low" : "in";
 }
 
 /* ---------- In-store checkout (display only; public.pos_checkout is the authority) ---------- */

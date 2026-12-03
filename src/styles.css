@@ -352,13 +352,18 @@ input[type="date"] {
 }
 
 /* Decorative photography is restricted to the homepage, never transactional pages. */
+/* Stationary full-viewport decorative layer: z-index 0 inside the page's isolated stack,
+   content sits above it via .marketplace-art ~ * (no negative z-index behind opaque roots). */
 .marketplace-art {
-  position: absolute;
-  inset: 0 0 auto;
-  height: min(100%, 68rem);
+  position: fixed;
+  inset: 0;
+  z-index: 0;
   pointer-events: none;
-  opacity: 0.6;
-  mask-image: linear-gradient(to bottom, black 85%, transparent);
+  opacity: 0.7;
+}
+.marketplace-art ~ * {
+  position: relative;
+  z-index: 1;
 }
 .dark .marketplace-art {
   opacity: 0.05;

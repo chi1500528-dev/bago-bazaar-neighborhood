@@ -83,7 +83,7 @@ function Home() {
     <div className="relative isolate min-w-0">
       {dialog}
       <MarketplaceBackground />
-      <section className="pb-1 pt-4 md:pt-6">
+      <section className="pb-1">
         <div className="homepage-hero overflow-hidden rounded-2xl border border-hairline shadow-marketplace">
           <HomepageHeroArt alt={t("hero.art_alt")} />
           <div className="homepage-hero-copy">
@@ -93,7 +93,7 @@ function Home() {
             </p>
             <Button
               asChild
-              className="mt-3 h-auto min-h-11 w-fit max-w-full whitespace-normal rounded-xl px-3 py-2 text-sm font-bold md:mt-4 md:px-5 md:text-base"
+              className="mt-3 h-auto min-h-11 w-fit max-w-full whitespace-normal rounded-full px-3 py-2 text-sm font-bold md:mt-4 md:px-5 md:text-base"
             >
               <Link to="/search">
                 {t("hero.shop")} <ArrowRight className="shrink-0" />

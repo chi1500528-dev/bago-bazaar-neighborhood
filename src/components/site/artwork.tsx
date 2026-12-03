@@ -39,7 +39,7 @@ export function HomepageHeroArt({ alt }: { alt: string }) {
 
 export function MarketplaceBackground() {
   return (
-    <picture className="marketplace-art -z-10" aria-hidden="true">
+    <picture className="marketplace-art" aria-hidden="true">
       <source
         media="(min-width: 768px)"
         srcSet={brandingAssets.background.large.src}

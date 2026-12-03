@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Minus, Plus, Printer, Trash2, Ban } from "lucide-react";
+import { Minus, Plus, Printer, Trash2, Ban, Maximize2, Minimize2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
@@ -39,6 +39,19 @@ const isNetwork = (e: { message: string; code?: string }) =>
   !e.code &&
   /failed to fetch|networkerror|network request failed|load failed|aborted/i.test(e.message ?? "");
 
+/** Current sale state, read by merchant navigation so an unfinished sale is never silently dropped. */
+export const posGuard = { state: "idle" as "idle" | "dirty" | "busy" | "uncertain" };
+/** Returns true when it is safe to leave the Sell screen (asks before discarding an ordinary sale). */
+export function confirmLeavePos(t: (k: TKey) => string) {
+  if (posGuard.state === "busy" || posGuard.state === "uncertain") {
+    toast.error(t("pos.leave_blocked"));
+    return false;
+  }
+  if (posGuard.state === "dirty") return window.confirm(t("pos.leave_confirm"));
+  return true;
+}
+export const CASH_STEPS = [500, 1000, 5000, 10000, 20000] as const;
+
 export function PosSell({ shopId }: { shopId: string }) {
   const { t, lang } = useApp();
   const qc = useQueryClient();
@@ -66,6 +79,20 @@ export function PosSell({ shopId }: { shopId: string }) {
   const [uncertain, setUncertain] = useState(false);
   const [done, setDone] = useState<{ id: string; n: number; change: number | null } | null>(null);
   const key = useRef(newKey()); // same key for this cart across retries
+  const [full, setFull] = useState(false);
+  const linesRef = useRef<Line[]>([]);
+  linesRef.current = lines;
+  const scanQueue = useRef<Promise<void>>(Promise.resolve());
+  const locked = busy || uncertain;
+  useEffect(() => {
+    posGuard.state = uncertain ? "uncertain" : busy ? "busy" : lines.length ? "dirty" : "idle";
+  }, [uncertain, busy, lines.length]);
+  useEffect(
+    () => () => {
+      posGuard.state = "idle";
+    },
+    [],
+  );
   const searchRef = useRef<HTMLInputElement>(null);
   // Only desktop pointers get auto-focus; on phones it pops the keyboard.
   const focusSearch = () => {
@@ -95,46 +122,101 @@ export function PosSell({ shopId }: { shopId: string }) {
     [needle, products.data],
   );
 
-  if (notInstalled(day.data?.error ?? null)) return <EmptyState text={t("pos.setup")} />;
-
-  const add = (p: NonNullable<typeof products.data>[number]) => {
-    if (uncertain) return;
+  type P = {
+    id: string;
+    name: string;
+    price: number;
+    sale_price: number | null;
+    stock: number;
+    images: string[];
+  };
+  const add = (p: P) => {
+    if (locked) return;
     if (effectivePrice(p) <= 0) {
       toast.error(`${t("pos.zero_price")}: ${p.name}`);
       return;
     }
-    const cur = lines.find((l) => l.productId === p.id)?.quantity ?? 0;
+    const prev = linesRef.current;
+    const cur = prev.find((l) => l.productId === p.id)?.quantity ?? 0;
     if (cur + 1 > p.stock) {
       toast.error(`${t("pos.no_stock")}: ${p.name}`);
       return;
     }
-    setLines(
-      cur
-        ? lines.map((l) => (l.productId === p.id ? { ...l, quantity: l.quantity + 1 } : l))
-        : [
-            ...lines,
-            {
-              productId: p.id,
-              name: p.name,
-              image: p.images[0] ?? null,
-              unitPrice: effectivePrice(p),
-              quantity: 1,
-              stock: p.stock,
-            },
-          ],
-    );
+    const next = cur
+      ? prev.map((l) => (l.productId === p.id ? { ...l, quantity: l.quantity + 1 } : l))
+      : [
+          ...prev,
+          {
+            productId: p.id,
+            name: p.name,
+            image: p.images[0] ?? null,
+            unitPrice: effectivePrice(p),
+            quantity: 1,
+            stock: p.stock,
+          },
+        ];
+    linesRef.current = next;
+    setLines(next);
     setQ("");
     focusSearch();
   };
+  // Scans are queued so rapid scanner input is processed one at a time against the latest sale lines.
   const onEnter = () => {
-    const exact =
-      (products.data ?? []).find((p) => p.barcode && p.barcode === q.trim()) ??
-      (matches.length === 1 ? matches[0] : undefined);
-    if (exact) add(exact);
-    else if (q.trim()) toast.error(t("pos.not_found"));
+    const code = q.trim();
+    if (!code || locked) return;
+    setQ("");
+    scanQueue.current = scanQueue.current.then(async () => {
+      // Authoritative exact barcode lookup across the whole shop catalog (barcodes stay strings).
+      const { data, error } = await supabase
+        .from("products")
+        .select("id,name,price,sale_price,stock,images")
+        .eq("shop_id", shopId)
+        .eq("barcode", code)
+        .order("id")
+        .limit(2);
+      if (error) {
+        toast.error(t("pos.lookup_failed"));
+        setQ(code);
+        return;
+      }
+      if (data.length > 1) {
+        toast.error(t("pos.ambiguous"));
+        setQ(code);
+        return;
+      }
+      if (data.length === 1) return add(data[0]!);
+      const lc = code.toLowerCase();
+      const sku = (products.data ?? []).filter((p) => (p.sku ?? "").toLowerCase() === lc);
+      const hit = sku.length === 1 ? sku[0] : matches.length === 1 ? matches[0] : undefined;
+      if (hit) add(hit);
+      else {
+        toast.error(t("pos.not_found"));
+        setQ(code);
+      }
+    });
   };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F2") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === "F4") {
+        e.preventDefault();
+        document.getElementById("pos-pay")?.focus();
+      } else if ((e.key === "F8" || e.key === "F9") && !locked) {
+        e.preventDefault();
+        setMethod(e.key === "F8" ? "cash" : "kbzpay");
+        if (e.key === "F9") setCash("");
+      } else if (e.key === "Escape" && full && !document.querySelector("[role=dialog]")) {
+        setFull(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [locked, full]);
+  if (notInstalled(day.data?.error ?? null)) return <EmptyState text={t("pos.setup")} />;
   const setQty = (id: string, n: number) =>
-    !uncertain &&
+    !locked &&
     setLines(
       n <= 0
         ? lines.filter((l) => l.productId !== id)
@@ -197,6 +279,8 @@ export function PosSell({ shopId }: { shopId: string }) {
           return;
         }
         if (code === "OUT_OF_STOCK") {
+          qc.invalidateQueries({ queryKey: ["pos-products", shopId] });
+          qc.invalidateQueries({ queryKey: ["my-products", shopId] });
           toast.error(
             `${t("pos.no_stock")}: ${lines.find((l) => l.productId === pid)?.name ?? ""}`,
           );
@@ -316,7 +400,9 @@ export function PosSell({ shopId }: { shopId: string }) {
         {cartList}
       </div>
       <div className="border-t border-border/70" />
-      <p className="text-sm font-semibold">{t("pos.pay")}</p>
+      <p id="pos-pay" tabIndex={-1} className="text-sm font-semibold outline-hidden">
+        {t("pos.pay")}
+      </p>
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
         {PAY_METHODS.map((m) => (
           <Button
@@ -325,7 +411,7 @@ export function PosSell({ shopId }: { shopId: string }) {
             type="button"
             aria-pressed={method === m}
             className={`min-h-11 whitespace-normal rounded-xl px-2 text-sm font-medium transition disabled:opacity-50 ${method === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-            disabled={uncertain}
+            disabled={locked}
             onClick={() => {
               setMethod(m);
               if (m !== "cash") setCash("");
@@ -344,10 +430,45 @@ export function PosSell({ shopId }: { shopId: string }) {
             id="pos-cash"
             inputMode="numeric"
             className="h-11"
-            disabled={uncertain}
+            disabled={locked}
             value={cash}
             onChange={(e) => setCash(e.target.value.replace(/\D/g, ""))}
           />
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {CASH_STEPS.map((n) => (
+              <Button
+                key={n}
+                type="button"
+                size="sm"
+                variant="outline"
+                className="min-h-10 rounded-full px-3 tabular-nums"
+                disabled={locked}
+                onClick={() => setCash(String(Number(cash || 0) + n))}
+              >
+                +{n.toLocaleString("en-US")}
+              </Button>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="min-h-10 rounded-full px-3"
+              disabled={locked || !total}
+              onClick={() => setCash(String(total))}
+            >
+              {t("pos.exact")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="min-h-10 rounded-full px-3"
+              disabled={locked || !cash}
+              onClick={() => setCash("")}
+            >
+              {t("pos.clear")}
+            </Button>
+          </div>
         </div>
       )}
       <div className="flex items-baseline justify-between border-t pt-3">
@@ -379,7 +500,28 @@ export function PosSell({ shopId }: { shopId: string }) {
   const displayedProducts = needle ? matches : (products.data ?? []);
   const itemCount = lines.reduce((a, l) => a + l.quantity, 0);
   return (
-    <div className="space-y-5">
+    <div
+      className={
+        full
+          ? "pos-full fixed inset-0 z-[70] overflow-y-auto bg-background p-3 md:p-5"
+          : "space-y-5"
+      }
+      role={full ? "dialog" : undefined}
+      aria-modal={full || undefined}
+      aria-label={full ? t("pos.fullscreen") : undefined}
+    >
+      <div className="mb-3 flex justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-10 rounded-full"
+          onClick={() => setFull(!full)}
+        >
+          {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          {full ? t("pos.exit_fullscreen") : t("pos.fullscreen")}
+        </Button>
+      </div>
       <div
         className={`grid grid-cols-1 gap-4 ${lines.length ? "pb-40" : "pb-24"} md:grid-cols-[minmax(0,1fr)_22rem] md:pb-0`}
       >

@@ -420,7 +420,7 @@ export function BottomNav() {
 export function Footer() {
   const { t } = useApp();
   return (
-    <footer className="mt-5 hidden bg-forest text-forest-foreground md:block [&_a:hover]:text-gold">
+    <footer className="relative z-10 mt-5 hidden bg-forest text-forest-foreground md:block [&_a:hover]:text-gold">
       <div className="container-page grid gap-6 py-6 md:grid-cols-[1.5fr_1fr_1fr]">
         <div className="space-y-3">
           <Logo onDark />

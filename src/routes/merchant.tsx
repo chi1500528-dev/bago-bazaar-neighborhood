@@ -48,7 +48,7 @@ import {
 } from "@/lib/domain/products";
 import type { TKey } from "@/lib/i18n/dict";
 import { OrderDetail } from "@/components/site/order-detail";
-import { PosSell, StockHistory } from "@/components/site/pos";
+import { PosSell, StockHistory, confirmLeavePos } from "@/components/site/pos";
 import { StockActions } from "@/components/site/stock-actions";
 import { MerchantReports } from "@/components/site/reports";
 import { ReceiptSettingsCard } from "@/components/site/receipt-settings";
@@ -363,7 +363,14 @@ function Dash({
   const active: Tab = tab ?? "sell";
   return (
     <div className="mx-auto min-w-0 max-w-6xl py-6">
-      {shops.length > 1 && <ShopSwitcher s={s} shops={shops} onPick={onPick} onNew={onNew} />}
+      {shops.length > 1 && (
+        <ShopSwitcher
+          s={s}
+          shops={shops}
+          onPick={(id) => confirmLeavePos(t) && onPick(id)}
+          onNew={() => confirmLeavePos(t) && onNew()}
+        />
+      )}
       <div className="mb-5 flex flex-wrap items-center gap-4 border-b pb-5">
         <div className="size-14 shrink-0 overflow-hidden rounded-xl border bg-muted">
           <MediaImg path={s.logo_url} alt="" className="size-full" />
@@ -420,6 +427,9 @@ function Dash({
                   to="/merchant"
                   search={{ tab: x.id }}
                   aria-current={on ? "page" : undefined}
+                  onClick={(e) => {
+                    if (active === "sell" && !on && !confirmLeavePos(t)) e.preventDefault();
+                  }}
                   className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-medium transition ${
                     on
                       ? "bg-primary text-primary-foreground"
@@ -439,7 +449,7 @@ function Dash({
         </div>
       </nav>
       {active === "sell" && <TodaySummary shopId={s.id} unread={alerts.shopMessages} />}
-      {active === "sell" && <PosSell shopId={s.id} />}
+      {active === "sell" && <PosSell key={s.id} shopId={s.id} />}
       {active === "orders" && <MerchantOrders shopId={s.id} />}
       {active === "chat" && <ChatInbox side="shop" shopId={s.id} />}
       {active === "products" && <MerchantProducts shop={s} />}

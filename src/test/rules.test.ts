@@ -57,9 +57,10 @@ describe("account & stock rules", () => {
     expect(_pwOk("abc1")).toBe(false);
     expect(_pwOk("abcdefgh")).toBe(false);
   });
-  it("low stock is 5 or fewer on active products", () => {
+  it("low stock is 1 to 5 regardless of online visibility", () => {
     expect(_low({ stock: 5, is_active: true })).toBe(true);
     expect(_low({ stock: 6, is_active: true })).toBe(false);
-    expect(_low({ stock: 0, is_active: false })).toBe(false);
+    expect(_low({ stock: 0, is_active: true })).toBe(false);
+    expect(_low({ stock: 3, is_active: false })).toBe(true);
   });
 });
