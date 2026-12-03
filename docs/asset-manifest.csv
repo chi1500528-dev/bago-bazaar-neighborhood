@@ -1,0 +1,90 @@
+﻿path,source_filename,role,width_px,height_px,bytes,notes
+web/categories/food-768.webp,a_bright_high_resolution_realistic_photoreal_pro.png,category full composition,768,768,113820,Preferred for wide cards; preserve aspect ratio
+web/categories/food-384.webp,a_bright_high_resolution_realistic_photoreal_pro.png,category small,384,384,35600,Preferred for small wide cards
+web/categories/food-square-512.webp,a_bright_high_resolution_realistic_photoreal_pro.png,category square,512,512,56978,Center crop; review edge cuts before use
+web/categories/groceries-768.webp,a_bright_high_detail_studio_style_product_still.png,category full composition,768,512,80872,Preferred for wide cards; preserve aspect ratio
+web/categories/groceries-384.webp,a_bright_high_detail_studio_style_product_still.png,category small,384,256,25808,Preferred for small wide cards
+web/categories/groceries-square-512.webp,a_bright_high_detail_studio_style_product_still.png,category square,512,512,61646,Center crop; review edge cuts before use
+web/categories/fashion-768.webp,a_bright_high_detail_colorful_product_still_adve.png,category full composition,768,512,84290,Preferred for wide cards; preserve aspect ratio
+web/categories/fashion-384.webp,a_bright_high_detail_colorful_product_still_adve.png,category small,384,256,27372,Preferred for small wide cards
+web/categories/fashion-square-512.webp,a_bright_high_detail_colorful_product_still_adve.png,category square,512,512,55722,Center crop; review edge cuts before use
+web/categories/beauty-768.webp,a_crisp_well_lit_colorful_product_still_life_for.png,category full composition,768,512,66298,Preferred for wide cards; preserve aspect ratio
+web/categories/beauty-384.webp,a_crisp_well_lit_colorful_product_still_life_for.png,category small,384,256,21982,Preferred for small wide cards
+web/categories/beauty-square-512.webp,a_crisp_well_lit_colorful_product_still_life_for.png,category square,512,512,42350,Center crop; review edge cuts before use
+web/categories/electronics-768.webp,a_crisp_high_quality_colorful_product_style_stil.png,category full composition,768,512,64138,Preferred for wide cards; preserve aspect ratio
+web/categories/electronics-384.webp,a_crisp_high_quality_colorful_product_style_stil.png,category small,384,256,23560,Preferred for small wide cards
+web/categories/electronics-square-512.webp,a_crisp_high_quality_colorful_product_style_stil.png,category square,512,512,44172,Center crop; review edge cuts before use
+web/categories/phones-768.webp,a_crisp_vibrant_highly_detailed_commercial_produ.png,category full composition,768,512,57000,Preferred for wide cards; preserve aspect ratio
+web/categories/phones-384.webp,a_crisp_vibrant_highly_detailed_commercial_produ.png,category small,384,256,21098,Preferred for small wide cards
+web/categories/phones-square-512.webp,a_crisp_vibrant_highly_detailed_commercial_produ.png,category square,512,512,39282,Center crop; review edge cuts before use
+web/categories/home-768.webp,a_vibrant_realistic_high_detail_commercial_produ.png,category full composition,768,512,96524,Preferred for wide cards; preserve aspect ratio
+web/categories/home-384.webp,a_vibrant_realistic_high_detail_commercial_produ.png,category small,384,256,29482,Preferred for small wide cards
+web/categories/home-square-512.webp,a_vibrant_realistic_high_detail_commercial_produ.png,category square,512,512,67952,Center crop; review edge cuts before use
+web/categories/kitchen-768.webp,a_bright_hyper_realistic_colorful_product_catego.png,category full composition,768,512,78670,Preferred for wide cards; preserve aspect ratio
+web/categories/kitchen-384.webp,a_bright_hyper_realistic_colorful_product_catego.png,category small,384,256,26566,Preferred for small wide cards
+web/categories/kitchen-square-512.webp,a_bright_hyper_realistic_colorful_product_catego.png,category square,512,512,52172,Center crop; review edge cuts before use
+web/categories/health-768.webp,a_crisp_highly_detailed_bright_and_colorful_prod.png,category full composition,768,512,72596,Preferred for wide cards; preserve aspect ratio
+web/categories/health-384.webp,a_crisp_highly_detailed_bright_and_colorful_prod.png,category small,384,256,24004,Preferred for small wide cards
+web/categories/health-square-512.webp,a_crisp_highly_detailed_bright_and_colorful_prod.png,category square,512,512,44400,Center crop; review edge cuts before use
+web/categories/baby-768.webp,a_crisp_bright_highly_detailed_photorealistic_c.png,category full composition,768,512,67012,Preferred for wide cards; preserve aspect ratio
+web/categories/baby-384.webp,a_crisp_bright_highly_detailed_photorealistic_c.png,category small,384,256,24670,Preferred for small wide cards
+web/categories/baby-square-512.webp,a_crisp_bright_highly_detailed_photorealistic_c.png,category square,512,512,45410,Center crop; review edge cuts before use
+web/categories/stationery-768.webp,a_bright_clean_colorful_still_life_product_desk.png,category full composition,768,512,85794,Preferred for wide cards; preserve aspect ratio
+web/categories/stationery-384.webp,a_bright_clean_colorful_still_life_product_desk.png,category small,384,256,27800,Preferred for small wide cards
+web/categories/stationery-square-512.webp,a_bright_clean_colorful_still_life_product_desk.png,category square,512,512,53876,Center crop; review edge cuts before use
+web/categories/other-768.webp,a_bright_polished_3d_style_promotional_product_mo.png,category full composition,768,512,95072,Preferred for wide cards; preserve aspect ratio
+web/categories/other-384.webp,a_bright_polished_3d_style_promotional_product_mo.png,category small,384,256,29460,Preferred for small wide cards
+web/categories/other-square-512.webp,a_bright_polished_3d_style_promotional_product_mo.png,category square,512,512,65646,Center crop; review edge cuts before use
+web/optional/categories/computers-it-768.webp,a_highly_detailed_realistic_product_still_life_sc.png,category full composition,768,512,70700,Preferred for wide cards; preserve aspect ratio
+web/optional/categories/computers-it-384.webp,a_highly_detailed_realistic_product_still_life_sc.png,category small,384,256,24972,Preferred for small wide cards
+web/optional/categories/computers-it-square-512.webp,a_highly_detailed_realistic_product_still_life_sc.png,category square,512,512,47890,Center crop; review edge cuts before use
+web/optional/categories/sports-outdoors-768.webp,a_crisp_high_detail_realistic_promotional_lifest.png,category full composition,768,512,83972,Preferred for wide cards; preserve aspect ratio
+web/optional/categories/sports-outdoors-384.webp,a_crisp_high_detail_realistic_promotional_lifest.png,category small,384,256,27836,Preferred for small wide cards
+web/optional/categories/sports-outdoors-square-512.webp,a_crisp_high_detail_realistic_promotional_lifest.png,category square,512,512,57824,Center crop; review edge cuts before use
+web/optional/categories/books-education-768.webp,a_bright_clean_modern_study_education_still_life.png,category full composition,768,512,78114,Preferred for wide cards; preserve aspect ratio
+web/optional/categories/books-education-384.webp,a_bright_clean_modern_study_education_still_life.png,category small,384,256,25936,Preferred for small wide cards
+web/optional/categories/books-education-square-512.webp,a_bright_clean_modern_study_education_still_life.png,category square,512,512,48532,Center crop; review edge cuts before use
+web/optional/categories/tools-hardware-768.webp,a_highly_detailed_photorealistic_colorful_produc.png,category full composition,768,512,95748,Preferred for wide cards; preserve aspect ratio
+web/optional/categories/tools-hardware-384.webp,a_highly_detailed_photorealistic_colorful_produc.png,category small,384,256,32582,Preferred for small wide cards
+web/optional/categories/tools-hardware-square-512.webp,a_highly_detailed_photorealistic_colorful_produc.png,category square,512,512,66730,Center crop; review edge cuts before use
+web/optional/categories/automotive-768.webp,a_hyper_detailed_glossy_high_contrast_product_sc.png,category full composition,768,512,95566,Preferred for wide cards; preserve aspect ratio
+web/optional/categories/automotive-384.webp,a_hyper_detailed_glossy_high_contrast_product_sc.png,category small,384,256,30376,Preferred for small wide cards
+web/optional/categories/automotive-square-512.webp,a_hyper_detailed_glossy_high_contrast_product_sc.png,category square,512,512,62710,Center crop; review edge cuts before use
+web/optional/categories/pet-supplies-768.webp,a_vibrant_hyper_realistic_high_detail_product_st.png,category full composition,768,512,98104,Preferred for wide cards; preserve aspect ratio
+web/optional/categories/pet-supplies-384.webp,a_vibrant_hyper_realistic_high_detail_product_st.png,category small,384,256,31028,Preferred for small wide cards
+web/optional/categories/pet-supplies-square-512.webp,a_vibrant_hyper_realistic_high_detail_product_st.png,category square,512,512,65388,Center crop; review edge cuts before use
+web/promotions/food-groceries-1280.webp,a_vibrant_high_detail_photorealistic_marketing_b.png,optional promotion,1280,720,204964,No headline overlay baked in; artwork fills frame; place editable text separately. Delivery image only for merchant delivery.
+web/promotions/food-groceries-768.webp,a_vibrant_high_detail_photorealistic_marketing_b.png,optional promotion small,768,432,85128,Same aspect ratio
+web/promotions/fashion-1280.webp,a_vibrant_high_detail_photorealistic_cgi_style_f.png,optional promotion,1280,721,196946,No headline overlay baked in; artwork fills frame; place editable text separately. Delivery image only for merchant delivery.
+web/promotions/fashion-768.webp,a_vibrant_high_detail_photorealistic_cgi_style_f.png,optional promotion small,768,432,79544,Same aspect ratio
+web/promotions/electronics-1280.webp,a_vibrant_high_detail_ultra_realistic_cgi_style.png,optional promotion,1280,721,140022,No headline overlay baked in; artwork fills frame; place editable text separately. Delivery image only for merchant delivery.
+web/promotions/electronics-768.webp,a_vibrant_high_detail_ultra_realistic_cgi_style.png,optional promotion small,768,432,63182,Same aspect ratio
+web/promotions/home-living-1280.webp,a_bright_high_detail_colorful_photorealistic_cg.png,optional promotion,1280,721,219486,No headline overlay baked in; artwork fills frame; place editable text separately. Delivery image only for merchant delivery.
+web/promotions/home-living-768.webp,a_bright_high_detail_colorful_photorealistic_cg.png,optional promotion small,768,433,91500,Same aspect ratio
+web/promotions/beauty-1280.webp,a_vibrant_detailed_beauty_personal_care_product.png,optional promotion,1280,722,169728,No headline overlay baked in; artwork fills frame; place editable text separately. Delivery image only for merchant delivery.
+web/promotions/beauty-768.webp,a_vibrant_detailed_beauty_personal_care_product.png,optional promotion small,768,433,73872,Same aspect ratio
+web/promotions/deals-1280.webp,a_vibrant_high_quality_glossy_3d_style_promotion.png,optional promotion,1280,720,114464,No headline overlay baked in; artwork fills frame; place editable text separately. Delivery image only for merchant delivery.
+web/promotions/deals-768.webp,a_vibrant_high_quality_glossy_3d_style_promotion.png,optional promotion small,768,432,54042,Same aspect ratio
+web/promotions/local-shopping-delivery-1280.webp,a_vibrant_high_detail_glossy_3d_style_promotiona.png,optional promotion,1280,720,149986,No headline overlay baked in; artwork fills frame; place editable text separately. Delivery image only for merchant delivery.
+web/promotions/local-shopping-delivery-768.webp,a_vibrant_high_detail_glossy_3d_style_promotiona.png,optional promotion small,768,432,71722,Same aspect ratio
+web/promotions/sports-outdoors-1280.webp,wide_vibrant_hyper_realistic_promotional_scene_f.png,optional promotion,1280,721,205378,No headline overlay baked in; artwork fills frame; place editable text separately. Delivery image only for merchant delivery.
+web/promotions/sports-outdoors-768.webp,wide_vibrant_hyper_realistic_promotional_scene_f.png,optional promotion small,768,432,85652,Same aspect ratio
+web/backgrounds/marketplace-1600.webp,a_high_quality_vibrant_clean_illustration_backgr.png,background,1600,900,81254,Default decorative background
+web/backgrounds/marketplace-768.webp,a_high_quality_vibrant_clean_illustration_backgr.png,background small,768,432,25238,Wide aspect; use CSS positioning and pale base color for mobile
+web/backgrounds/scenic-no-shopper-1600.webp,golden_pagoda_in_a_sunlit_garden.png,background,1600,600,181372,Optional scenic background without shopper or bags
+web/backgrounds/scenic-no-shopper-768.webp,golden_pagoda_in_a_sunlit_garden.png,background small,768,288,54536,Wide aspect; use CSS positioning and pale base color for mobile
+web/hero/desktop-1920.webp,bago-market-hero-refined.png,hero,1920,720,170962,Approved corrected logo and Myanmar artwork; no cropping
+web/hero/desktop-1280.webp,bago-market-hero-refined.png,hero,1280,480,100398,Approved corrected logo and Myanmar artwork; no cropping
+web/hero/mobile-1080.webp,bago-market-hero-mobile-final.png,hero,1080,1080,179866,Approved corrected logo and Myanmar artwork; no cropping
+web/hero/mobile-720.webp,bago-market-hero-mobile-final.png,hero,720,720,101448,Approved corrected logo and Myanmar artwork; no cropping
+web/brand/bago-market-logo-master.png,bago-market-logo-master.png,brand,1774,887,653734,Preserve source; native icons require platform generation
+web/brand/bago-market-logo-horizontal.png,bago-market-logo-horizontal.png,brand,1642,324,208466,Preserve source; native icons require platform generation
+web/brand/bago-market-app-icon-1024.png,bago-market-app-icon-1024.png,brand,1024,1024,127396,Preserve source; native icons require platform generation
+web/brand/bago-market-app-icon-512.png,bago-market-app-icon-512.png,brand,512,512,49108,Preserve source; native icons require platform generation
+web/brand/bago-market-favicon.ico,bago-market-favicon.ico,brand,64,64,7607,Preserve source; native icons require platform generation
+web/brand/bago-market-favicon-32.png,bago-market-favicon-32.png,brand,32,32,1293,Preserve source; native icons require platform generation
+web/brand/bago-market-favicon-48.png,bago-market-favicon-48.png,brand,48,48,2258,Preserve source; native icons require platform generation
+web/brand/bago-market-receipt-logo-bw.png,bago-market-receipt-logo-bw.png,brand,512,323,3260,Preserve source; native icons require platform generation
+web/brand/bago-market-receipt-logo-384.png,bago-market-receipt-logo-384.png,brand,384,241,2249,Preserve source; native icons require platform generation
+web/brand/header-820.webp,bago-market-logo-horizontal.png,header logo,820,162,41180,Transparent; use approved PNG fallback
+web/brand/header-410.webp,bago-market-logo-horizontal.png,header logo,410,81,16744,Transparent; use approved PNG fallback
