@@ -51,3 +51,5 @@
 - Shared action, heading and price styles use separate theme tokens with dark overrides; local real font weights preserve bilingual hierarchy.
 
 - AccountLayout preserves merchant registration, badges and sign-out; customer order pagination is user-scoped with stable date/ID order.
+- POS session safety rules (scan lock, frozen retry payload, mismatch stays locked, leave decision) and inventory filter/page rules live in `src/lib/domain/pos-session.ts`; PosSell's router blocker is the single navigation guard — no path may silently drop an unresolved sale.
+- The decorative background is rendered once by PageShell (marketplace 70%, workspace 20% by path); pages never mount their own copy.

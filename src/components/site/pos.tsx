@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useBlocker } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus, Printer, Trash2, Ban, Maximize2, Minimize2 } from "lucide-react";
 import { toast } from "sonner";
@@ -15,6 +15,15 @@ import {
   yangonDay,
 } from "@/lib/domain/rules";
 import { pos, notInstalled, type Movement } from "@/lib/pos";
+import {
+  afterCheckoutError,
+  canApplyScan,
+  escapeExitsFullscreen,
+  inputAfterFailedScan,
+  leaveDecision,
+  payloadToSend,
+  type CheckoutPayload,
+} from "@/lib/domain/pos-session";
 import type { TKey } from "@/lib/i18n/dict";
 import { MediaImg, EmptyState } from "@/components/site/bits";
 import { Button } from "@/components/ui/button";
@@ -43,12 +52,12 @@ const isNetwork = (e: { message: string; code?: string }) =>
 export const posGuard = { state: "idle" as "idle" | "dirty" | "busy" | "uncertain" };
 /** Returns true when it is safe to leave the Sell screen (asks before discarding an ordinary sale). */
 export function confirmLeavePos(t: (k: TKey) => string) {
-  if (posGuard.state === "busy" || posGuard.state === "uncertain") {
+  const d = leaveDecision(posGuard.state);
+  if (d === "block") {
     toast.error(t("pos.leave_blocked"));
     return false;
   }
-  if (posGuard.state === "dirty") return window.confirm(t("pos.leave_confirm"));
-  return true;
+  return d === "confirm" ? window.confirm(t("pos.leave_confirm")) : true;
 }
 export const CASH_STEPS = [500, 1000, 5000, 10000, 20000] as const;
 
@@ -84,15 +93,28 @@ export function PosSell({ shopId }: { shopId: string }) {
   linesRef.current = lines;
   const scanQueue = useRef<Promise<void>>(Promise.resolve());
   const locked = busy || uncertain;
+  // Live lock: set synchronously when checkout starts so async scan results can't slip in before a render.
+  const lockRef = useRef<"busy" | "uncertain" | null>(null);
+  const pending = useRef<CheckoutPayload | null>(null);
+  const mounted = useRef(true);
+  const qRef = useRef("");
+  qRef.current = q;
+  const syncGuard = () => {
+    posGuard.state = lockRef.current ?? (linesRef.current.length ? "dirty" : "idle");
+  };
+  useEffect(syncGuard, [uncertain, busy, lines.length]);
   useEffect(() => {
-    posGuard.state = uncertain ? "uncertain" : busy ? "busy" : lines.length ? "dirty" : "idle";
-  }, [uncertain, busy, lines.length]);
-  useEffect(
-    () => () => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       posGuard.state = "idle";
-    },
-    [],
-  );
+    };
+  }, []);
+  // Covers merchant tabs, storefront/market links, header links and browser back; refresh/close gets the browser prompt.
+  useBlocker({
+    shouldBlockFn: () => !confirmLeavePos(t),
+    enableBeforeUnload: () => posGuard.state !== "idle",
+  });
   const searchRef = useRef<HTMLInputElement>(null);
   // Only desktop pointers get auto-focus; on phones it pops the keyboard.
   const focusSearch = () => {
@@ -131,7 +153,7 @@ export function PosSell({ shopId }: { shopId: string }) {
     images: string[];
   };
   const add = (p: P) => {
-    if (locked) return;
+    if (lockRef.current) return;
     if (effectivePrice(p) <= 0) {
       toast.error(`${t("pos.zero_price")}: ${p.name}`);
       return;
@@ -163,37 +185,43 @@ export function PosSell({ shopId }: { shopId: string }) {
   // Scans are queued so rapid scanner input is processed one at a time against the latest sale lines.
   const onEnter = () => {
     const code = q.trim();
-    if (!code || locked) return;
+    if (!code || lockRef.current) return;
     setQ("");
-    scanQueue.current = scanQueue.current.then(async () => {
-      // Authoritative exact barcode lookup across the whole shop catalog (barcodes stay strings).
-      const { data, error } = await supabase
-        .from("products")
-        .select("id,name,price,sale_price,stock,images")
-        .eq("shop_id", shopId)
-        .eq("barcode", code)
-        .order("id")
-        .limit(2);
-      if (error) {
-        toast.error(t("pos.lookup_failed"));
-        setQ(code);
-        return;
-      }
-      if (data.length > 1) {
-        toast.error(t("pos.ambiguous"));
-        setQ(code);
-        return;
-      }
-      if (data.length === 1) return add(data[0]!);
-      const lc = code.toLowerCase();
-      const sku = (products.data ?? []).filter((p) => (p.sku ?? "").toLowerCase() === lc);
-      const hit = sku.length === 1 ? sku[0] : matches.length === 1 ? matches[0] : undefined;
-      if (hit) add(hit);
-      else {
-        toast.error(t("pos.not_found"));
-        setQ(code);
-      }
-    });
+    const scanShop = shopId;
+    const fail = (msg: string) => {
+      toast.error(msg);
+      setQ(inputAfterFailedScan(qRef.current, code));
+    };
+    scanQueue.current = scanQueue.current
+      .then(async () => {
+        // Authoritative exact barcode lookup across the whole shop catalog (barcodes stay strings).
+        const { data, error } = await supabase
+          .from("products")
+          .select("id,name,price,sale_price,stock,images")
+          .eq("shop_id", shopId)
+          .eq("barcode", code)
+          .order("id")
+          .limit(2);
+        const live = {
+          lock: posGuard.state,
+          mounted: mounted.current,
+          scanShopId: scanShop,
+          activeShopId: shopId,
+        };
+        if (!canApplyScan({ ...live, lock: lockRef.current ?? live.lock })) {
+          if (mounted.current) toast.error(t("pos.leave_blocked"));
+          return;
+        }
+        if (error) return fail(t("pos.lookup_failed"));
+        if (data.length > 1) return fail(t("pos.ambiguous"));
+        if (data.length === 1) return add(data[0]!);
+        const lc = code.toLowerCase();
+        const sku = (products.data ?? []).filter((p) => (p.sku ?? "").toLowerCase() === lc);
+        const hit = sku.length === 1 ? sku[0] : matches.length === 1 ? matches[0] : undefined;
+        if (hit) add(hit);
+        else fail(t("pos.not_found"));
+      })
+      .catch(() => fail(t("pos.lookup_failed")));
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -207,7 +235,10 @@ export function PosSell({ shopId }: { shopId: string }) {
         e.preventDefault();
         setMethod(e.key === "F8" ? "cash" : "kbzpay");
         if (e.key === "F9") setCash("");
-      } else if (e.key === "Escape" && full && !document.querySelector("[role=dialog]")) {
+      } else if (
+        e.key === "Escape" &&
+        escapeExitsFullscreen(full, !!document.querySelector('[role="dialog"][data-state="open"]'))
+      ) {
         setFull(false);
       }
     };
@@ -216,7 +247,7 @@ export function PosSell({ shopId }: { shopId: string }) {
   }, [locked, full]);
   if (notInstalled(day.data?.error ?? null)) return <EmptyState text={t("pos.setup")} />;
   const setQty = (id: string, n: number) =>
-    !locked &&
+    !lockRef.current &&
     setLines(
       n <= 0
         ? lines.filter((l) => l.productId !== id)
@@ -224,10 +255,19 @@ export function PosSell({ shopId }: { shopId: string }) {
     );
 
   const finish = async () => {
-    if (change === "too_low" || !lines.length) return;
+    if (lockRef.current === "busy" || (change === "too_low" && !pending.current) || !lines.length)
+      return;
+    const wasUncertain = lockRef.current === "uncertain";
+    lockRef.current = "busy";
+    syncGuard();
     setBusy(true);
+    const unlock = () => {
+      lockRef.current = null;
+      pending.current = null;
+      setUncertain(false);
+    };
     try {
-      if (!changed.length && !uncertain) {
+      if (!changed.length && !wasUncertain) {
         // Refresh prices first; if any differ, show them and ask before selling.
         const { data: fresh, error } = await supabase
           .from("products")
@@ -236,7 +276,12 @@ export function PosSell({ shopId }: { shopId: string }) {
             "id",
             lines.map((l) => l.productId),
           );
-        if (error) throw error;
+        if (error) {
+          // Nothing was sent to the sale RPC yet: safe to unlock and try again.
+          unlock();
+          toast.error(t("pos.lookup_failed"));
+          return;
+        }
         const cur = Object.fromEntries((fresh ?? []).map((p) => [p.id, effectivePrice(p)]));
         const diff = changedPrices(lines, cur);
         if (diff.length) {
@@ -247,29 +292,35 @@ export function PosSell({ shopId }: { shopId: string }) {
           return;
         }
       }
-      const { data, error } = await pos.checkout({
+      // Freeze the exact request before sending; an uncertain retry resends it verbatim.
+      const payload = payloadToSend(pending.current, () => ({
         shopId,
         items: lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
         payment: method,
         cash: received,
         expectedTotal: total,
         key: key.current,
-      });
+      }));
+      pending.current = payload;
+      const { data, error } = await pos.checkout(payload as Parameters<typeof pos.checkout>[0]);
       if (error) {
         if (isNetwork(error)) throw error;
-        // Definite answer from the database: nothing was saved under this key, so the cart can change again.
-        setUncertain(false);
-        key.current = newKey();
-        const code = error.message.split(":")[0];
+        const code = error.message.split(":")[0] ?? "";
         const pid = error.message.split(":")[1];
+        const next = afterCheckoutError(code);
+        if (!next.unlock) {
+          // A sale may already exist under this key: stay locked, keep the key, never discard silently.
+          lockRef.current = "uncertain";
+          setUncertain(true);
+          toast.error(t("pos.mismatch"));
+          return;
+        }
+        unlock();
+        if (next.newKey) key.current = newKey();
         if (code === "ZERO_PRICE") {
           toast.error(
             `${t("pos.zero_price")}: ${lines.find((l) => l.productId === pid)?.name ?? ""}`,
           );
-          return;
-        }
-        if (code === "IDEMPOTENCY_MISMATCH") {
-          toast.error(t("pos.mismatch"));
           return;
         }
         if (code === "PRICE_CHANGED") {
@@ -298,20 +349,36 @@ export function PosSell({ shopId }: { shopId: string }) {
       setLines([]);
       setCash("");
       setChanged([]);
-      setUncertain(false);
+      unlock();
       key.current = newKey();
       qc.invalidateQueries({ queryKey: ["pos-day", shopId] });
       qc.invalidateQueries({ queryKey: ["pos-products", shopId] });
       qc.invalidateQueries({ queryKey: ["my-products", shopId] });
     } catch (e) {
       console.error("pos_checkout network", e);
-      setUncertain(true); // key and cart kept as-is: retry returns the saved sale instead of a second one
+      lockRef.current = "uncertain";
+      setUncertain(true); // frozen payload and key kept: retry returns the saved sale instead of a second one
       toast.error(
         `${t("pos.retrying")} (${e instanceof Error ? e.message : ((e as { message?: string })?.message ?? "")})`,
       );
     } finally {
+      if (lockRef.current === "busy") lockRef.current = null;
       setBusy(false);
+      syncGuard();
     }
+  };
+  // Explicit, confirmed release of an unresolved sale after the cashier checked today's sales list.
+  const discardUnresolved = () => {
+    if (!window.confirm(t("pos.discard_confirm"))) return;
+    lockRef.current = null;
+    pending.current = null;
+    key.current = newKey();
+    setUncertain(false);
+    setLines([]);
+    setCash("");
+    setChanged([]);
+    qc.invalidateQueries({ queryKey: ["pos-day", shopId] });
+    setTimeout(syncGuard, 0);
   };
 
   if (done)
@@ -362,7 +429,7 @@ export function PosSell({ shopId }: { shopId: string }) {
             size="icon"
             variant="outline"
             className="size-11 rounded-xl"
-            disabled={uncertain}
+            disabled={locked}
             onClick={() => setQty(l.productId, l.quantity - 1)}
             aria-label={t("pos.decrease")}
           >
@@ -374,7 +441,7 @@ export function PosSell({ shopId }: { shopId: string }) {
             variant="outline"
             className="size-11 rounded-xl"
             onClick={() => setQty(l.productId, l.quantity + 1)}
-            disabled={uncertain || l.quantity >= l.stock}
+            disabled={locked || l.quantity >= l.stock}
             aria-label={t("pos.increase")}
           >
             <Plus className="size-4" />
@@ -383,7 +450,7 @@ export function PosSell({ shopId }: { shopId: string }) {
             size="icon"
             variant="ghost"
             className="size-11 rounded-xl"
-            disabled={uncertain}
+            disabled={locked}
             onClick={() => setQty(l.productId, 0)}
             aria-label={t("pos.remove")}
           >
@@ -482,7 +549,21 @@ export function PosSell({ shopId }: { shopId: string }) {
         </p>
       )}
       {change === "too_low" && <p className="text-sm text-destructive">{t("pos.too_low")}</p>}
-      {uncertain && <p className="rounded-md bg-gold-soft/60 p-2 text-sm">{t("pos.locked")}</p>}
+      {uncertain && (
+        <div className="space-y-2 rounded-md bg-gold-soft/60 p-2 text-sm">
+          <p>{t("pos.locked")}</p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="min-h-10"
+            disabled={busy}
+            onClick={discardUnresolved}
+          >
+            {t("pos.discard_unresolved")}
+          </Button>
+        </div>
+      )}
       {changed.length > 0 && (
         <p className="text-sm text-gold-foreground">{t("pos.price_changed")}</p>
       )}
@@ -528,7 +609,7 @@ export function PosSell({ shopId }: { shopId: string }) {
         <div className="min-w-0 space-y-3">
           <Input
             ref={searchRef}
-            disabled={uncertain}
+            disabled={locked}
             className="h-12 rounded-xl text-base"
             placeholder={t("pos.search")}
             value={q}
@@ -540,26 +621,29 @@ export function PosSell({ shopId }: { shopId: string }) {
               }
             }}
           />
+          {needle && matches.length >= 8 && (
+            <p className="text-xs text-muted-foreground">{t("pos.search_limit")}</p>
+          )}
           {displayedProducts.length > 0 && (
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-5">
               {displayedProducts.map((p) => (
                 <li key={p.id}>
                   <button
-                    disabled={uncertain || p.stock <= 0}
+                    disabled={locked || p.stock <= 0}
                     aria-label={t("pos.add_item", { name: p.name })}
                     onClick={() => add(p)}
-                    className="pos-tap flex h-full w-full flex-col gap-2 rounded-2xl border border-border/70 bg-card p-2.5 text-left transition hover:border-primary/50 disabled:opacity-50"
+                    className="pos-tap flex h-full min-h-11 w-full flex-col gap-1 rounded-xl border border-border/70 bg-card p-1.5 text-left transition hover:border-primary/50 disabled:opacity-50"
                   >
                     <MediaImg
                       path={p.images[0]}
                       alt=""
-                      className="aspect-square w-full rounded-xl bg-card"
+                      className="aspect-[4/3] w-full rounded-lg bg-card"
                     />
-                    <span className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug">
+                    <span className="line-clamp-2 min-h-[2.25rem] text-xs font-medium leading-snug sm:text-sm">
                       {p.name}
                     </span>
                     <span className="mt-auto flex w-full flex-wrap items-center justify-between gap-1">
-                      <span className="font-semibold tabular-nums">
+                      <span className="text-xs font-semibold tabular-nums sm:text-sm">
                         {formatMMK(effectivePrice(p), lang)}
                       </span>
                       <span

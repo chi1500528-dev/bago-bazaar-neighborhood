@@ -357,13 +357,40 @@ input[type="date"] {
 .marketplace-art {
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: -1; /* behind content inside PageShell's isolated stack, above the page colour */
   pointer-events: none;
   opacity: 0.7;
 }
-.marketplace-art ~ * {
-  position: relative;
-  z-index: 1;
+.marketplace-art.is-workspace {
+  opacity: 0.2;
+}
+@media print {
+  .marketplace-art {
+    display: none;
+  }
+}
+.site-header {
+  background:
+    radial-gradient(
+      ellipse 22rem 5rem at 0% 0%,
+      color-mix(in oklab, var(--primary-soft) 95%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 18rem 4rem at 100% 100%,
+      color-mix(in oklab, var(--primary-soft) 80%, transparent),
+      transparent 70%
+    ),
+    var(--surface);
+  border-bottom-color: color-mix(in oklab, var(--primary) 22%, var(--border));
+}
+.merchant-sidebar {
+  top: calc(var(--shell-header-height) + 1rem);
+}
+@media (width >= 768px) {
+  .inventory-row {
+    grid-template-columns: minmax(0, 2.2fr) 7rem 5rem 6rem minmax(0, 2fr);
+  }
 }
 .dark .marketplace-art {
   opacity: 0.05;
@@ -463,9 +490,12 @@ html:lang(en) .homepage-hero-copy h1 {
   .homepage-hero-copy h1 {
     font-size: 2.25rem;
   }
+  .homepage-hero {
+    aspect-ratio: 8 / 3; /* artwork's own ratio: no spire/bag cropping unless the copy needs more height */
+  }
   .homepage-hero-art img {
     object-fit: cover;
-    object-position: center;
+    object-position: right center;
   }
 }
 @media (width >= 1024px) {
@@ -485,17 +515,26 @@ html:lang(en) .homepage-hero-copy h1 {
 }
 
 @media (width < 768px) {
+  /* Phones: whole photograph on top at its own ratio, text below. */
+  .homepage-hero-art {
+    position: static;
+    display: block;
+    height: auto;
+  }
   .homepage-hero-art img {
-    width: auto;
-    max-width: none;
-    right: 0;
-    object-fit: contain;
+    position: static;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    object-fit: fill;
   }
   .homepage-hero::after {
-    background: linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--surface) 65%, transparent),
-      transparent 72%
-    );
+    display: none;
+  }
+  .homepage-hero-copy,
+  html:lang(my) .homepage-hero-copy {
+    width: 100%;
+    min-height: 0;
+    padding: 0.875rem 1rem 1rem;
   }
 }

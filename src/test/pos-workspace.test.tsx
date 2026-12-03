@@ -26,6 +26,7 @@ vi.mock("@/components/site/bits", () => ({
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  useBlocker: () => ({ status: "idle" }),
 }));
 
 import { PosSell } from "@/components/site/pos";

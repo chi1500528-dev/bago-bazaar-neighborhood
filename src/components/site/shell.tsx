@@ -1,3 +1,4 @@
+import { MarketplaceBackground } from "@/components/site/artwork";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -263,7 +264,7 @@ export function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   return (
     <header
-      className="sticky top-0 z-40 border-b border-border/70 bg-surface"
+      className="site-header sticky top-0 z-40 border-b border-border/70 bg-surface"
       style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
     >
       <div className="container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3 md:gap-5">
@@ -520,10 +521,15 @@ function MobileUtilityLinks() {
   );
 }
 
+const WORKSPACE =
+  /^\/(merchant|admin|cart|checkout|auth|orders|receipt|reset-password|messages|addresses)(\/|$)/;
+
 export function PageShell({ children }: { children: ReactNode }) {
   const { t } = useApp();
+  const path = useRouterState({ select: (s) => s.location.pathname });
   return (
-    <div className="flex min-h-screen min-w-0 flex-col">
+    <div className="relative isolate flex min-h-screen min-w-0 flex-col">
+      <MarketplaceBackground workspace={WORKSPACE.test(path)} />
       <Header />
       <main className="container-page min-w-0 flex-1 pb-8">
         <BackButton />

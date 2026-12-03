@@ -84,3 +84,7 @@ Phase 4 is a future candidate to validate with Bago shop owners first. It is not
 - [x] Guest language dropdown and refined navigation, retaining shared bar dimensions.
 - [x] 63 tests pass; changed-file lint exits 0 with two existing Fast Refresh warnings; preview compilation OK. Bilingual homepage checked at 320/360/390/768/1024/1280/1440px; real cart and Discover More verified without transaction writes.
 - [ ] Signed-in owner device check remains owner-dependent; no real POS or stock transaction submitted.
+
+## Package A remaining (deferred)
+- POS full-catalog text search (search shows first 8 matches of loaded list; barcode is full-catalog)
+- Merchant order cards, shop settings sections, receipt settings and new-shop layouts

@@ -13,7 +13,7 @@ import {
 } from "@/lib/queries";
 import { homeShopSections, uniqueArrivals } from "@/lib/domain/home";
 import { ErrorBox, LoadingGrid, MediaImg, Section } from "@/components/site/bits";
-import { CategoryArtwork, HomepageHeroArt, MarketplaceBackground } from "@/components/site/artwork";
+import { CategoryArtwork, HomepageHeroArt } from "@/components/site/artwork";
 import { ProductCard, ShopCard, useAddToCart } from "@/components/site/cards";
 import { Button } from "@/components/ui/button";
 import { ScrollRail } from "@/components/site/scroll-rail";
@@ -82,7 +82,6 @@ function Home() {
   return (
     <div className="relative isolate min-w-0">
       {dialog}
-      <MarketplaceBackground />
       <section className="pb-1">
         <div className="homepage-hero overflow-hidden rounded-2xl border border-hairline shadow-marketplace">
           <HomepageHeroArt alt={t("hero.art_alt")} />
