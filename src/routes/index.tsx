@@ -16,6 +16,7 @@ import { ErrorBox, LoadingGrid, MediaImg, Section } from "@/components/site/bits
 import { CategoryArtwork, HomepageHeroArt, MarketplaceBackground } from "@/components/site/artwork";
 import { ProductCard, ShopCard, useAddToCart } from "@/components/site/cards";
 import { Button } from "@/components/ui/button";
+import { ScrollRail } from "@/components/site/scroll-rail";
 import type { TKey } from "@/lib/i18n/dict";
 
 export const Route = createFileRoute("/")({
@@ -120,7 +121,7 @@ function Home() {
               ))}
             </div>
           ) : (
-            <div className="flex min-w-0 max-w-full snap-x gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]">
+            <ScrollRail>
               {top.map((c) => {
                 const key = SHORT_CATEGORIES[c.slug];
                 return (
@@ -144,14 +145,14 @@ function Home() {
                   </Link>
                 );
               })}
-            </div>
+            </ScrollRail>
           )}
         </Section>
       )}
 
       {(promos.data ?? []).length > 0 && (
         <Section variant="marketplace" icon={Sparkles} title={t("home.promos")}>
-          <div className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-1">
+          <div className="storefront-scroll flex min-w-0 snap-x gap-3 overflow-x-auto pb-1">
             {(promos.data ?? []).map((p) => (
               <a
                 key={p.id}
@@ -184,11 +185,11 @@ function Home() {
           ) : shops.isError ? (
             <ErrorBox onRetry={() => shops.refetch()} />
           ) : (
-            <div className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-2">
+            <ScrollRail>
               {featured.map((shop) => (
                 <ShopCard key={shop.id} s={shop} variant="homepage" />
               ))}
-            </div>
+            </ScrollRail>
           )}
         </Section>
       )}
@@ -222,11 +223,11 @@ function Home() {
             </Button>
           }
         >
-          <div className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-2">
+          <ScrollRail>
             {food.map((shop) => (
               <ShopCard key={shop.id} s={shop} variant="homepage" />
             ))}
-          </div>
+          </ScrollRail>
         </Section>
       )}
 

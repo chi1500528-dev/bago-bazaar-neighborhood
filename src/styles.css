@@ -342,81 +342,80 @@ input[type="date"] {
   opacity: 0.05;
 }
 
-/* Homepage-only composition: retain the complete supplied artwork at both breakpoints. */
+/* Integrated artwork: feather the photograph into the same semantic surface. */
 .homepage-hero {
   position: relative;
-  display: grid;
-  grid-template-columns: 54% 46%;
-  background: var(--primary-soft);
   min-width: 0;
+  background: var(--primary-soft);
+  isolation: isolate;
 }
 .homepage-hero-art {
-  grid-column: 2;
-  grid-row: 1;
-  width: 100%;
-  aspect-ratio: 1;
-  align-self: center;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 64%;
+  height: 100%;
+
+  pointer-events: none;
+}
+.homepage-hero-art img {
+  position: absolute;
+  right: 0;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  object-position: right center;
+  mask-image: linear-gradient(to right, transparent, black 35%);
 }
 .homepage-hero-copy {
-  grid-column: 1;
-  grid-row: 1;
-  min-width: 0;
-  align-self: center;
-  padding: 1rem 0.5rem 1rem 0.875rem;
+  position: relative;
+  z-index: 1;
+  width: 55%;
+  min-height: 14rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1rem 0 1rem 1rem;
 }
 .homepage-hero-copy h1 {
-  line-height: 1.5;
+  line-height: 1.6;
 }
 .product-card-title {
-  height: 3rem;
-  line-height: 1.5rem;
+  min-height: 3.5rem;
+  line-height: 1.7rem;
 }
 .marketplace-bottom-nav {
   background: var(--card);
 }
 .homepage-shop {
-  min-height: 12rem;
+  min-height: 0;
+}
+.catalog-filter-footer {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+@utility storefront-scroll {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 @media (width >= 768px) {
-  .homepage-hero {
-    display: block;
-    min-height: 18rem;
-  }
-  .homepage-hero-art {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    aspect-ratio: auto;
-  }
-  .homepage-hero-art img {
-    object-position: right center;
-  }
-  .homepage-hero::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: var(--hero-wash);
-    pointer-events: none;
-  }
   .homepage-hero-copy {
-    position: relative;
-    z-index: 1;
-    width: 45%;
+    width: 43%;
+    min-height: 18rem;
     padding: 1.5rem;
   }
-  .homepage-hero-copy h1 {
-    line-height: 1.5;
+  .homepage-hero-art {
+    width: 100%;
   }
-  .homepage-shop {
-    min-height: 8.5rem;
+  .homepage-hero-art img {
+    mask-image: linear-gradient(to right, transparent, black 48%);
   }
 }
 @media (width >= 1024px) {
-  .homepage-hero {
-    min-height: 20rem;
-  }
   .homepage-hero-copy {
+    min-height: 19rem;
     padding: 2rem;
     max-width: 33rem;
   }

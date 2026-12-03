@@ -103,15 +103,15 @@ function SearchPage() {
         </div>
       )}
       {(shops.data?.length ?? 0) > 0 && (
-        <Section title={t("search.shops")}>
+        <Section variant="marketplace" title={t("search.shops")}>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {shops.data!.map((s) => (
+            {(shops.data ?? []).map((s) => (
               <ShopCard key={s.id} s={s} />
             ))}
           </div>
         </Section>
       )}
-      <Section title={t("search.products")}>
+      <Section variant="marketplace" title={t("search.products")}>
         <ProductBrowser q={q} />
       </Section>
     </div>

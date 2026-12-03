@@ -45,3 +45,5 @@
 - Homepage presentation selection lives in platform-neutral `src/lib/domain/home.ts`; retain existing query priority and food/non-food allocations without inventing popularity.
 
 - Homepage layout variants are opt-in on shared sections and shop cards; keep transactional spacing and shared navigation dimensions unchanged so presentation updates cannot obstruct checkout.
+- Public catalog reads share `catalogQuery` and ProductBrowser for shop/category/search scopes, with visibility guards, unique-ID ordering and pagination; saved township preferences never constrain these reads. This avoids storefront truncation and preserves address preferences.
+- Mobile catalog filters edit a draft until Apply; dismissing the sheet never changes applied filters. This keeps cancellation safe.

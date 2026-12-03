@@ -3,12 +3,10 @@ import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronRight, Minus, Plus, Store } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { ChevronRight, Minus, Plus, Store, ShoppingCart } from "lucide-react";
 import { useApp } from "@/lib/app-state";
-import { PRODUCT_FIELDS, type Product } from "@/lib/queries";
 import { discountPercent, effectivePrice, formatMMK } from "@/lib/domain/rules";
-import { EmptyState, MediaImg, StickyActionBar } from "@/components/site/bits";
+import { EmptyState, ErrorBox, MediaImg, StickyActionBar } from "@/components/site/bits";
 import { useAddToCart } from "@/components/site/cards";
 import { ChatWithShop } from "@/components/site/chat";
 import { HeartButton } from "@/lib/wishlist";
@@ -46,6 +44,7 @@ function ProductPage() {
   const categories = useQuery(categoriesQuery);
   if (q.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
+  if (q.isError) return <ErrorBox onRetry={() => q.refetch()} />;
   const p = q.data;
   if (!p)
     return (
@@ -58,9 +57,9 @@ function ProductPage() {
   const out = p.stock <= 0;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 py-6 md:grid-cols-2 md:gap-10">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
       {dialog}
-      <div className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-3 md:sticky md:top-[calc(var(--shell-header-height)+1rem)]">
         <div className="relative aspect-square w-full max-w-full overflow-hidden rounded-2xl border border-hairline bg-surface p-2">
           <MediaImg
             path={p.images[img]}
@@ -71,7 +70,7 @@ function ProductPage() {
           <HeartButton productId={p.id} className="absolute right-3 top-3 size-11" />
         </div>
         {p.images.length > 1 && (
-          <div className="flex gap-2 overflow-x-auto">
+          <div className="storefront-scroll flex gap-2 overflow-x-auto pb-1">
             {p.images.map((im, i) => (
               <Button
                 variant="outline"
@@ -84,7 +83,7 @@ function ProductPage() {
                   i === img ? "border-primary" : "border-transparent",
                 )}
               >
-                <MediaImg path={im} alt="" className="size-full" />
+                <MediaImg path={im} alt="" className="size-full object-contain" />
               </Button>
             ))}
           </div>
@@ -115,9 +114,9 @@ function ProductPage() {
             {p.name}
           </span>
         </nav>
-        <h1 className="break-words text-xl font-bold md:text-2xl">{p.name}</h1>
+        <h1 className="break-words text-xl font-semibold leading-relaxed md:text-3xl">{p.name}</h1>
         <div className="flex flex-wrap items-baseline gap-3">
-          <span className="text-2xl font-bold tabular-nums text-primary">
+          <span className="text-2xl font-semibold tabular-nums text-primary md:text-3xl">
             {formatMMK(effectivePrice(p), lang)}
           </span>
           {off > 0 && (
@@ -186,22 +185,26 @@ function ProductPage() {
         )}
         <Button
           size="lg"
-          className="hidden min-h-12 md:inline-flex"
+          className="hidden min-h-12 w-full md:inline-flex"
           disabled={out}
           onClick={() => add(p, qty)}
         >
+          <ShoppingCart aria-hidden className="size-5" />
           {out ? t("product.out_of_stock") : t("product.add_to_cart")}
         </Button>
         <ChatWithShop
           shopId={p.shops.id}
           shopName={p.shops.name}
           product={{ id: p.id, name: p.name }}
-          className="hidden min-h-12 rounded-xl md:ml-3 md:inline-flex"
+          className="hidden min-h-12 w-full rounded-xl md:inline-flex"
         />
         {p.description && (
-          <p className="max-w-prose whitespace-pre-line break-words border-t pt-4 text-sm leading-relaxed">
-            {p.description}
-          </p>
+          <section className="border-t pt-4">
+            <h2 className="mb-3 text-base font-semibold text-primary">{t("product.details")}</h2>
+            <p className="max-w-prose whitespace-pre-line break-words text-sm leading-relaxed">
+              {p.description}
+            </p>
+          </section>
         )}
       </div>
       <StickyActionBar>

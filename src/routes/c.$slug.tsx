@@ -2,10 +2,10 @@ import { categoryShopsQuery, warm } from "@/lib/queries";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
-import { categoriesQuery, SHOP_FIELDS, type Shop } from "@/lib/queries";
-import { EmptyState, Section } from "@/components/site/bits";
+import { categoriesQuery } from "@/lib/queries";
+import { EmptyState, ErrorBox, Section } from "@/components/site/bits";
+import { CategoryArtwork } from "@/components/site/artwork";
 import { ShopCard } from "@/components/site/cards";
 import { ProductBrowser } from "@/components/site/browser";
 import { cn } from "@/lib/utils";
@@ -51,6 +51,7 @@ function CategoryPage() {
 
   if (cats.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
+  if (cats.isError) return <ErrorBox onRetry={() => cats.refetch()} />;
   if (!cat)
     return (
       <div className="py-10">
@@ -74,15 +75,26 @@ function CategoryPage() {
           </>
         )}
       </nav>
-      <h1 className="text-xl font-bold md:text-2xl">{pick(cat.name_my, cat.name_en)}</h1>
+      <header className="flex min-w-0 items-center justify-between gap-4 border-b bg-primary-soft px-4 py-4 md:px-6">
+        <h1 className="min-w-0 break-words text-xl font-semibold text-primary md:text-3xl">
+          {pick(cat.name_my, cat.name_en)}
+        </h1>
+        <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg md:h-28 md:w-44">
+          <CategoryArtwork
+            slug={parent?.slug ?? cat.slug}
+            icon={cat.icon}
+            customPath={cat.image_url}
+          />
+        </span>
+      </header>
       {subs.length > 0 && (
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+        <div className="mt-4 flex flex-wrap gap-2">
           {parent && (
             <Link
               to="/c/$slug"
               params={{ slug: parent.slug }}
               className={cn(
-                "shrink-0 rounded-full border px-3 py-1 text-sm",
+                "inline-flex min-h-11 max-w-full items-center rounded-lg border px-3 py-2 text-sm leading-relaxed",
                 cat.id === parent.id
                   ? "border-primary bg-primary text-primary-foreground"
                   : "hover:border-primary",
@@ -97,7 +109,7 @@ function CategoryPage() {
               to="/c/$slug"
               params={{ slug: s.slug }}
               className={cn(
-                "shrink-0 rounded-full border px-3 py-1 text-sm",
+                "inline-flex min-h-11 max-w-full items-center rounded-lg border px-3 py-2 text-sm leading-relaxed",
                 s.id === cat.id
                   ? "border-primary bg-primary text-primary-foreground"
                   : "hover:border-primary",
@@ -109,15 +121,15 @@ function CategoryPage() {
         </div>
       )}
       {(shops.data?.length ?? 0) > 0 && (
-        <Section title={t("search.shops")}>
+        <Section variant="marketplace" title={t("search.shops")}>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {shops.data!.map((s) => (
+            {(shops.data ?? []).map((s) => (
               <ShopCard key={s.id} s={s} />
             ))}
           </div>
         </Section>
       )}
-      <Section title={t("search.products")}>
+      <Section variant="marketplace" title={t("search.products")}>
         <ProductBrowser categoryIds={ids} />
       </Section>
     </div>

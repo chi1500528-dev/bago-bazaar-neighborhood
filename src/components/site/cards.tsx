@@ -157,7 +157,7 @@ export function ShopCard({
       <Link
         to="/shops/$slug"
         params={{ slug: s.slug }}
-        className="homepage-shop group flex w-40 shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-hairline bg-surface p-3 text-center shadow-marketplace md:w-80 md:flex-row md:gap-4 md:p-4 md:text-left"
+        className="homepage-shop group flex w-36 shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-hairline bg-surface p-3 text-center shadow-marketplace md:w-44 md:gap-2 md:p-3"
       >
         <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-hairline bg-surface md:size-20">
           <MediaImg
@@ -167,21 +167,29 @@ export function ShopCard({
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="line-clamp-2 text-sm font-semibold group-hover:text-primary">{s.name}</h3>
+          <h3 className="break-words text-sm font-semibold leading-relaxed group-hover:text-primary">
+            {s.name}
+          </h3>
           {s.township_id && (
             <p className="truncate text-xs text-muted-foreground">{tw(s.township_id)}</p>
           )}
-          <div className="flex flex-wrap justify-center gap-x-2 gap-y-1 text-xs text-primary md:justify-start">
+          <div className="flex flex-wrap justify-center gap-x-2 gap-y-1 text-xs text-primary ">
             {s.offers_delivery && (
-              <span className="inline-flex items-center gap-1">
-                <Bike className="size-3" />
-                {t("shop.delivery")}
+              <span
+                title={t("shop.delivery")}
+                aria-label={t("shop.delivery")}
+                className="inline-flex items-center gap-1"
+              >
+                <Bike className="size-4" />
               </span>
             )}
             {s.offers_pickup && (
-              <span className="inline-flex items-center gap-1">
-                <Store className="size-3" />
-                {t("shop.pickup")}
+              <span
+                title={t("shop.pickup")}
+                aria-label={t("shop.pickup")}
+                className="inline-flex items-center gap-1"
+              >
+                <Store className="size-4" />
               </span>
             )}
           </div>
@@ -195,7 +203,7 @@ export function ShopCard({
       className={`group flex min-w-0 flex-col overflow-hidden rounded-lg border border-hairline bg-surface transition-colors hover:border-primary/30 ${spotlight ? "sm:flex-row" : ""}`}
     >
       <div
-        className={`relative aspect-[16/9] bg-muted ${spotlight ? "sm:aspect-auto sm:w-1/3 sm:min-h-44 sm:shrink-0" : ""}`}
+        className={`relative aspect-[2.5/1] bg-muted ${spotlight ? "sm:aspect-auto sm:w-1/3 sm:min-h-44 sm:shrink-0" : ""}`}
       >
         <div className="size-full overflow-hidden">
           <MediaImg path={s.cover_url} alt={s.name} className="size-full" />
@@ -207,7 +215,7 @@ export function ShopCard({
         </div>
       </div>
       <div
-        className={`flex min-w-0 flex-1 flex-col gap-1 px-4 pb-4 pt-9 ${spotlight ? "sm:py-4" : ""}`}
+        className={`flex min-w-0 flex-1 flex-col gap-1 px-3 pb-3 pt-8 ${spotlight ? "sm:py-4" : ""}`}
       >
         <h3 className="line-clamp-2 font-display text-base font-semibold group-hover:text-primary">
           {s.name}

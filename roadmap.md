@@ -1,5 +1,14 @@
 # Roadmap
 
+## Customer Storefront & Shopping Discovery (approved 2026-12-03)
+
+- [x] Shared cards, integrated homepage, landscape desktop / compact mobile categories, category landing.
+- [x] Public browsing without township conditions; draft/apply/cancel mobile filters; full-catalog shop browsing with deterministic pagination.
+- [x] Product gallery and purchase presentation; bilingual visual checks at 320/360/390/768/1024/1280/1440px; 65 automated tests pass and changed-file lint has zero errors (two existing Fast Refresh warnings).
+- Verification details and limitations: `docs/storefront-verification.md`. Production TypeScript/Nitro commands not executed; automatic preview checks report build OK.
+- Deferred backend: effective selling-price sorting/filtering and accurate full-catalog On Sale filtering (no migrations in this package).
+- Future packages retained: Bago merchants / nationwide Myanmar customers; individual shop approval; merchant-controlled COD/direct transfers and payment verification; merchant-confirmed delivery fees; simplified delivery/pickup statuses; merchant chat management; combined online/POS reports; POS/inventory enhancements; Admin Appearance Management; VPS/app performance. No implementation in this package.
+
 ## Current state
 
 - [x] Milestone 1 — product onboarding (SKU/barcode, validation, draft description, CSV import + safe re-import, import history, template picker) and latest CSV safety fixes: implemented.

@@ -19,7 +19,7 @@ export function HomepageHeroArt({ alt }: { alt: string }) {
       />
       <source
         srcSet={artworkSources(brandingAssets.hero.mobile)}
-        sizes="calc((100vw - 32px) * 0.46)"
+        sizes="calc((100vw - 32px) * 0.64)"
         width={720}
         height={720}
       />
@@ -85,7 +85,7 @@ export function CategoryArtwork({
               categoryArtwork[slug]?.full ?? image,
             ])
       }
-      sizes="(min-width: 768px) 160px, 96px"
+      sizes="(min-width: 1024px) 300px, (min-width: 768px) 240px, 80px"
       width={image.width}
       height={image.height}
       alt=""
