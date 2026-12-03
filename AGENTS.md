@@ -43,3 +43,5 @@
 
 - Decorative artwork roles are centralized in `src/lib/branding-assets.ts` with same-origin responsive sources; categoryImage remains a backward-compatible fallback, and custom private media uses MediaImg — future appearance overrides must not bypass media authorization.
 - Homepage presentation selection lives in platform-neutral `src/lib/domain/home.ts`; retain existing query priority and food/non-food allocations without inventing popularity.
+
+- Homepage layout variants are opt-in on shared sections and shop cards; keep transactional spacing and shared navigation dimensions unchanged so presentation updates cannot obstruct checkout.

@@ -2,7 +2,7 @@ import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, LayoutGrid, ShoppingBag, Sparkles, Store, Utensils } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import {
   categoriesQuery,
@@ -82,27 +82,35 @@ function Home() {
     <div className="relative isolate min-w-0">
       {dialog}
       <MarketplaceBackground />
-      <section className="min-w-0 pt-5 md:pt-7">
-        <div className="mb-4 flex min-w-0 flex-col gap-3 md:mb-5 md:flex-row md:items-end md:justify-between md:gap-6">
-          <div className="min-w-0">
-            <h1 className="max-w-3xl text-2xl font-semibold leading-relaxed md:text-3xl">
+      <section className="pb-1 pt-4 md:pt-6">
+        <div className="homepage-hero overflow-hidden rounded-2xl border border-hairline shadow-marketplace">
+          <HomepageHeroArt alt={t("hero.art_alt")} />
+          <div className="homepage-hero-copy">
+            <h1 className="text-lg font-semibold text-primary md:text-2xl lg:text-3xl">
               {t("hero.title")}
             </h1>
-            <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-xs leading-relaxed text-foreground md:text-sm">
               {t("hero.sub")}
             </p>
+            <Button
+              asChild
+              className="mt-3 h-auto min-h-11 w-fit max-w-full whitespace-normal rounded-xl px-3 py-2 text-xs md:mt-4 md:px-5 md:text-sm"
+            >
+              <Link to="/search">
+                {t("hero.shop")} <ArrowRight className="shrink-0" />
+              </Link>
+            </Button>
           </div>
-          <Button asChild className="w-fit shrink-0">
-            <Link to="/search">
-              {t("hero.shop")} <ArrowRight />
-            </Link>
-          </Button>
         </div>
-        <HomepageHeroArt alt={t("hero.art_alt")} />
       </section>
 
       {(top.length > 0 || cats.isLoading || cats.isError) && (
-        <Section title={t("home.categories")} action={<SeeAll to="/categories" />}>
+        <Section
+          variant="marketplace"
+          icon={LayoutGrid}
+          title={t("home.categories")}
+          action={<SeeAll to="/categories" />}
+        >
           {cats.isError ? (
             <ErrorBox onRetry={() => cats.refetch()} />
           ) : cats.isLoading ? (
@@ -112,7 +120,7 @@ function Home() {
               ))}
             </div>
           ) : (
-            <div className="flex min-w-0 max-w-full gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin] md:grid md:grid-cols-6 lg:gap-2 xl:grid-cols-12">
+            <div className="flex min-w-0 max-w-full snap-x gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]">
               {top.map((c) => {
                 const key = SHORT_CATEGORIES[c.slug];
                 return (
@@ -120,17 +128,17 @@ function Home() {
                     key={c.id}
                     to="/c/$slug"
                     params={{ slug: c.slug }}
-                    className="group flex w-24 shrink-0 flex-col gap-2 text-center md:w-auto md:min-w-0"
+                    className="group flex w-[calc((100%-2rem)/3.5)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-hairline bg-surface p-1.5 text-center shadow-marketplace sm:w-28 md:w-32 lg:w-36"
                   >
-                    <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-lg border border-hairline bg-surface text-primary">
+                    <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-xl bg-surface text-primary">
                       <CategoryArtwork
                         slug={c.slug}
                         icon={c.icon}
                         customPath={c.image_url}
-                        variant="small"
+                        variant="square"
                       />
                     </span>
-                    <span className="min-w-0 break-words text-xs font-medium leading-relaxed group-hover:text-primary">
+                    <span className="min-w-0 break-words px-0.5 py-2 text-xs font-semibold leading-relaxed group-hover:text-primary">
                       {key ? t(key) : pick(c.name_my, c.name_en)}
                     </span>
                   </Link>
@@ -142,7 +150,7 @@ function Home() {
       )}
 
       {(promos.data ?? []).length > 0 && (
-        <Section title={t("home.promos")}>
+        <Section variant="marketplace" icon={Sparkles} title={t("home.promos")}>
           <div className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-1">
             {(promos.data ?? []).map((p) => (
               <a
@@ -170,21 +178,15 @@ function Home() {
       )}
 
       {(featured.length > 0 || shops.isLoading || shops.isError) && (
-        <Section title={t("home.featured_shops")}>
+        <Section variant="marketplace" icon={Store} title={t("home.featured_shops")}>
           {shops.isLoading ? (
             <LoadingGrid />
           ) : shops.isError ? (
             <ErrorBox onRetry={() => shops.refetch()} />
           ) : (
-            <div
-              className={
-                featured.length <= 2
-                  ? "grid grid-cols-1 gap-4 md:grid-cols-2"
-                  : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-              }
-            >
+            <div className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-2">
               {featured.map((shop) => (
-                <ShopCard key={shop.id} s={shop} spotlight={featured.length <= 2} />
+                <ShopCard key={shop.id} s={shop} variant="homepage" />
               ))}
             </div>
           )}
@@ -192,13 +194,13 @@ function Home() {
       )}
 
       {(arrivals.length > 0 || products.isLoading || products.isError) && (
-        <Section title={t("home.new_arrivals")}>
+        <Section variant="marketplace" icon={ShoppingBag} title={t("home.new_arrivals")}>
           {products.isLoading ? (
             <LoadingGrid />
           ) : products.isError ? (
             <ErrorBox onRetry={() => products.refetch()} />
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {arrivals.map((p) => (
                 <ProductCard key={p.id} p={p} onAdd={add} />
               ))}
@@ -209,6 +211,8 @@ function Home() {
 
       {food.length > 0 && (
         <Section
+          variant="marketplace"
+          icon={Utensils}
           title={t("home.food")}
           action={
             <Button variant="link" asChild className="shrink-0 px-0">
@@ -218,17 +222,17 @@ function Home() {
             </Button>
           }
         >
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-2">
             {food.map((shop) => (
-              <ShopCard key={shop.id} s={shop} />
+              <ShopCard key={shop.id} s={shop} variant="homepage" />
             ))}
           </div>
         </Section>
       )}
 
-      <div className="flex justify-center border-t py-6 md:py-8">
+      <div className="flex justify-center py-4 md:py-5">
         {/* Opens the existing ProductBrowser, retaining its filters, pagination and actions. */}
-        <Button variant="outline" asChild>
+        <Button variant="outline" asChild className="rounded-xl bg-surface">
           <Link to="/search">
             {t("home.discover")} <ArrowRight />
           </Link>

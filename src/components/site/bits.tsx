@@ -124,15 +124,34 @@ export function Section({
   title,
   action,
   children,
+  variant = "default",
+  icon: Icon,
 }: {
   title: string;
   action?: ReactNode;
   children: ReactNode;
+  variant?: "default" | "marketplace";
+  icon?: LucideIcon;
 }) {
   return (
-    <section className="py-8 md:py-12">
-      <div className="mb-5 flex items-end justify-between gap-4 border-b border-border/70 pb-3">
-        <h2 className="min-w-0 text-xl font-semibold md:text-2xl">{title}</h2>
+    <section className={variant === "marketplace" ? "py-3 md:py-4" : "py-8 md:py-12"}>
+      <div
+        className={cn(
+          "flex items-center justify-between gap-3",
+          variant === "marketplace" ? "mb-3" : "mb-5 border-b border-border/70 pb-3",
+        )}
+      >
+        <h2
+          className={cn(
+            "flex min-w-0 items-center gap-2 font-semibold",
+            variant === "marketplace"
+              ? "text-base text-primary sm:text-lg md:text-xl"
+              : "text-xl md:text-2xl",
+          )}
+        >
+          {Icon && <Icon aria-hidden className="size-5 shrink-0 text-primary md:size-6" />}
+          <span>{title}</span>
+        </h2>
         {action}
       </div>
       {children}

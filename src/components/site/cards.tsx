@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Bike, Store } from "lucide-react";
+import { Bike, ShoppingCart, Store } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { MediaImg } from "./bits";
 import { HeartButton } from "@/lib/wishlist";
@@ -77,37 +77,47 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
   const off = discountPercent(p);
   const out = p.stock <= 0;
   return (
-    <div className="group flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-hairline bg-surface transition-colors hover:border-primary/30">
+    <div className="marketplace-product group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline bg-surface shadow-marketplace transition-colors hover:border-primary/30">
       <Link
         to="/p/$id"
         params={{ id: p.id }}
-        className="relative block aspect-square overflow-hidden border-b border-hairline bg-surface p-2"
+        className="relative block aspect-square shrink-0 overflow-hidden bg-surface"
       >
         <MediaImg path={p.images[0]} alt={p.name} className="size-full bg-surface object-contain" />
         <HeartButton productId={p.id} className="absolute right-2 top-2" />
+        <span
+          className={`absolute left-2 top-2 inline-flex max-w-[calc(100%-3.5rem)] items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold leading-relaxed ${out ? "bg-muted text-muted-foreground" : "bg-primary-soft text-primary"}`}
+        >
+          <span
+            aria-hidden
+            className={`size-1.5 shrink-0 rounded-full ${out ? "bg-muted-foreground" : "bg-success"}`}
+          />
+          {out ? t("product.out_of_stock") : t("product.in_stock")}
+        </span>
         {off > 0 && (
-          <span className="absolute left-2 top-2 rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
+          <span className="absolute bottom-2 left-2 rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
             -{off}%
           </span>
         )}
       </Link>
-      <div className="flex flex-1 flex-col gap-1 p-3 sm:p-3.5">
+      <div className="flex flex-1 flex-col gap-1.5 p-3">
         <Link
           to="/p/$id"
           params={{ id: p.id }}
-          className="line-clamp-2 min-h-[2.75rem] text-sm font-medium leading-relaxed hover:text-primary"
+          className="product-card-title line-clamp-2 text-sm font-semibold hover:text-primary"
         >
           {p.name}
         </Link>
         <Link
           to="/shops/$slug"
           params={{ slug: p.shops.slug }}
-          className="truncate text-xs text-muted-foreground hover:underline"
+          className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground hover:underline"
         >
-          {p.shops.name}
+          <Store aria-hidden className="size-3 shrink-0" />
+          <span className="truncate">{p.shops.name}</span>
         </Link>
         <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
-          <span className="text-[15px] font-semibold tabular-nums text-primary">
+          <span className="text-base font-semibold tabular-nums text-primary">
             {formatMMK(effectivePrice(p), lang)}
           </span>
           {off > 0 && (
@@ -116,22 +126,14 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
             </span>
           )}
         </div>
-        <span
-          className={`mt-1 inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] leading-relaxed ${out ? "bg-muted text-muted-foreground" : "bg-primary-soft text-primary"}`}
-        >
-          <span
-            aria-hidden
-            className={`size-1.5 shrink-0 rounded-full ${out ? "bg-muted-foreground" : "bg-success"}`}
-          />
-          {out ? t("product.out_of_stock") : t("product.in_stock")}
-        </span>
         <Button
           size="sm"
           variant={out ? "secondary" : "default"}
           disabled={out}
           onClick={() => onAdd(p)}
-          className="mt-2 h-auto min-h-11 whitespace-normal rounded-lg py-1.5 transition-colors"
+          className="mt-1 h-auto min-h-11 whitespace-normal rounded-xl px-2 py-2 text-xs transition-colors sm:text-sm"
         >
+          {!out && <ShoppingCart aria-hidden className="size-4 shrink-0" />}
           {out ? t("product.out_of_stock") : t("product.add_to_cart")}
         </Button>
       </div>
@@ -139,9 +141,53 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
   );
 }
 
-export function ShopCard({ s, spotlight = false }: { s: Shop; spotlight?: boolean }) {
+export function ShopCard({
+  s,
+  spotlight = false,
+  variant = "default",
+}: {
+  s: Shop;
+  spotlight?: boolean;
+  variant?: "default" | "homepage";
+}) {
   const { t } = useApp();
   const tw = useTownshipName();
+  if (variant === "homepage")
+    return (
+      <Link
+        to="/shops/$slug"
+        params={{ slug: s.slug }}
+        className="homepage-shop group flex w-40 shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-hairline bg-surface p-3 text-center shadow-marketplace md:w-80 md:flex-row md:gap-4 md:p-4 md:text-left"
+      >
+        <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-hairline bg-surface md:size-20">
+          <MediaImg
+            path={s.logo_url || s.cover_url}
+            alt=""
+            className="size-full bg-surface object-contain"
+          />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 className="line-clamp-2 text-sm font-semibold group-hover:text-primary">{s.name}</h3>
+          {s.township_id && (
+            <p className="truncate text-xs text-muted-foreground">{tw(s.township_id)}</p>
+          )}
+          <div className="flex flex-wrap justify-center gap-x-2 gap-y-1 text-xs text-primary md:justify-start">
+            {s.offers_delivery && (
+              <span className="inline-flex items-center gap-1">
+                <Bike className="size-3" />
+                {t("shop.delivery")}
+              </span>
+            )}
+            {s.offers_pickup && (
+              <span className="inline-flex items-center gap-1">
+                <Store className="size-3" />
+                {t("shop.pickup")}
+              </span>
+            )}
+          </div>
+        </div>
+      </Link>
+    );
   return (
     <Link
       to="/shops/$slug"

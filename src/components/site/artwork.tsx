@@ -9,17 +9,17 @@ import { CategoryIcon, MediaImg } from "@/components/site/bits";
 
 export function HomepageHeroArt({ alt }: { alt: string }) {
   return (
-    <picture className="block mx-auto w-full max-w-80 md:max-w-none">
+    <picture className="homepage-hero-art">
       <source
         media="(min-width: 768px)"
         srcSet={artworkSources(brandingAssets.hero.desktop)}
-        sizes="(min-width: 1280px) 1232px, calc(100vw - 48px)"
+        sizes="(min-width: 1024px) 854px, calc(100vw - 48px)"
         width={1280}
         height={480}
       />
       <source
         srcSet={artworkSources(brandingAssets.hero.mobile)}
-        sizes="(min-width: 352px) 320px, calc(100vw - 32px)"
+        sizes="calc((100vw - 32px) * 0.46)"
         width={720}
         height={720}
       />
@@ -31,7 +31,7 @@ export function HomepageHeroArt({ alt }: { alt: string }) {
         fetchPriority="high"
         loading="eager"
         decoding="async"
-        className="block aspect-square w-full h-auto object-contain md:aspect-[8/3]"
+        className="block h-full w-full object-contain"
       />
     </picture>
   );
@@ -92,7 +92,7 @@ export function CategoryArtwork({
       loading="lazy"
       decoding="async"
       onError={() => setFailedSrc(image.src)}
-      className="size-full object-contain"
+      className={variant === "square" ? "size-full object-cover" : "size-full object-contain"}
     />
   );
 }

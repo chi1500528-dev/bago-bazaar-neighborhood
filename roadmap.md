@@ -54,3 +54,10 @@ Phase 4 is a future candidate to validate with Bago shop owners first. It is not
 - [x] Preview compilation reports build OK; changed-file lint exits 0 (two existing Fast Refresh warnings).
 - [ ] Whole-project lint remains blocked by 1,203 pre-existing Prettier errors in untouched generated Supabase files; 17 existing Fast Refresh warnings. No new errors.
 - [ ] Exact TypeScript and Nitro node-server command verification remains unavailable: this environment requires automatic builds/type checks and prohibits manually running project builds/type checks. VPS compatibility is not claimed from preview compilation alone.
+
+## Phase 1 visual correction (approved 2026-12-03)
+
+- [x] Compact integrated hero; square category artwork; compact homepage shop tiles; aligned product cards.
+- [x] Guest language dropdown and refined navigation, retaining shared bar dimensions.
+- [x] 63 tests pass; changed-file lint exits 0 with two existing Fast Refresh warnings; preview compilation OK. Bilingual homepage checked at 320/360/390/768/1024/1280/1440px; real cart and Discover More verified without transaction writes.
+- [ ] Signed-in owner device check remains owner-dependent; no real POS or stock transaction submitted.

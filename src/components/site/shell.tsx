@@ -3,6 +3,8 @@ import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeft,
+  ChevronDown,
+  Languages,
   Heart,
   Home,
   LayoutGrid,
@@ -67,36 +69,34 @@ export function LangSwitch({
 }) {
   const { lang, setLang, t } = useApp();
   return (
-    <div
-      className={cn(
-        "inline-flex shrink-0 rounded-xl border p-0.5 text-xs font-medium",
-        onDark ? "border-primary-foreground/25 bg-primary-foreground/10" : "bg-card",
-        className,
-      )}
-      role="group"
-      aria-label={t("account.language")}
-    >
-      {(["my", "en"] as const).map((l) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          key={l}
-          onClick={() => setLang(l)}
-          aria-pressed={lang === l}
+          aria-label={t("account.language")}
           className={cn(
-            "h-11 rounded-xl px-1.5 py-1 text-xs transition-colors sm:px-2",
-            onDark
-              ? lang === l
-                ? "bg-primary-foreground text-primary"
-                : "text-primary-foreground/85 hover:text-primary-foreground"
-              : lang === l
-                ? "bg-primary text-primary-foreground"
-                : "text-foreground/70 hover:text-foreground",
+            "h-11 shrink-0 gap-1 rounded-xl px-2 text-xs",
+            onDark && "text-primary-foreground",
+            className,
           )}
         >
-          {t(l === "my" ? "language.my" : "language.en")}
+          <Languages aria-hidden className="size-4" />
+          <span>{t(lang === "my" ? "language.my" : "language.en")}</span>
+          <ChevronDown aria-hidden className="size-3" />
         </Button>
-      ))}
-    </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {(["my", "en"] as const).map((l) => (
+          <DropdownMenuItem
+            key={l}
+            onSelect={() => setLang(l)}
+            className={cn("min-h-11", lang === l && "bg-primary-soft font-semibold text-primary")}
+          >
+            {t(l === "my" ? "language.my" : "language.en")}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -343,7 +343,7 @@ export function BottomNav() {
     { to: "/", label: t("nav.home"), icon: Home, active: path === "/" },
     {
       to: "/categories",
-      label: t("nav.categories"),
+      label: t("nav.categories_compact"),
       icon: LayoutGrid,
       active: path.startsWith("/categories") || path.startsWith("/c/"),
     },
@@ -379,26 +379,31 @@ export function BottomNav() {
   ];
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card md:hidden"
+      className="marketplace-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t md:hidden"
       style={{
         paddingBottom:
           "max(0.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
       }}
     >
-      <ul className="grid grid-cols-5">
+      <ul className="mx-2 grid grid-cols-5 rounded-2xl bg-card shadow-marketplace">
         {items.map((it) => (
           <li key={it.to}>
             <Link
               to={it.to}
               className={cn(
-                "relative flex h-16 flex-col items-center justify-center gap-0.5 py-0.5 text-xs leading-[18px]",
-                it.active
-                  ? "font-semibold text-primary bg-primary-soft"
-                  : "font-medium text-foreground/70",
+                "relative flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 py-0.5 text-xs leading-[18px]",
+                it.active ? "font-semibold text-primary" : "font-medium text-foreground/70",
               )}
             >
-              <it.icon className="size-[22px]" strokeWidth={it.active ? 2.4 : 2} />
-              <span className="line-clamp-2 max-w-full px-0.5 text-center">{it.label}</span>
+              <span
+                className={cn(
+                  "grid h-7 w-11 place-items-center rounded-full",
+                  it.active && "bg-primary-soft",
+                )}
+              >
+                <it.icon className="size-5" strokeWidth={it.active ? 2.4 : 2} />
+              </span>
+              <span className="max-w-full whitespace-nowrap px-0.5 text-center">{it.label}</span>
               {"badge" in it && (it.badge ?? 0) > 0 && (
                 <span className="absolute right-[22%] top-1 grid min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold tabular-nums text-gold-foreground">
                   {it.badge}
@@ -415,8 +420,8 @@ export function BottomNav() {
 export function Footer() {
   const { t } = useApp();
   return (
-    <footer className="mt-16 hidden bg-primary text-primary-foreground md:block [&_a:hover]:text-gold">
-      <div className="container-page grid gap-8 py-10 md:grid-cols-[1.5fr_1fr_1fr]">
+    <footer className="mt-5 hidden bg-primary text-primary-foreground md:block [&_a:hover]:text-gold">
+      <div className="container-page grid gap-6 py-6 md:grid-cols-[1.5fr_1fr_1fr]">
         <div className="space-y-3">
           <Logo onDark />
           <p className="max-w-sm text-sm text-primary-foreground/85">{t("footer.tagline")}</p>
