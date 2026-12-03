@@ -58,7 +58,11 @@ function CartPage() {
         <ul className="mt-4 divide-y rounded-2xl border bg-card">
           {cart.map((l) => (
             <li key={l.productId} className="flex gap-3 p-3">
-              <MediaImg path={l.image} alt={l.name} className="size-20 shrink-0 rounded-md" />
+              <MediaImg
+                path={l.image}
+                alt={l.name}
+                className="size-16 shrink-0 rounded-md sm:size-20"
+              />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <Link
                   to="/p/$id"
@@ -67,13 +71,16 @@ function CartPage() {
                 >
                   {l.name}
                 </Link>
-                <span className="text-sm tabular-nums text-primary">
+                <span className="text-sm font-bold tabular-nums text-price">
                   {formatMMK(l.unitPrice, lang)}
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    × {l.quantity} = {formatMMK(l.unitPrice * l.quantity, lang)}
+                  </span>
                 </span>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center rounded-md border">
                     <button
-                      className="grid size-11 place-items-center"
+                      className="grid size-10 place-items-center"
                       onClick={() => setQty(l.productId, l.quantity - 1)}
                       aria-label="-"
                     >
@@ -81,7 +88,7 @@ function CartPage() {
                     </button>
                     <span className="w-8 text-center text-sm">{l.quantity}</span>
                     <button
-                      className="grid size-11 place-items-center"
+                      className="grid size-10 place-items-center"
                       onClick={() => setQty(l.productId, l.quantity + 1)}
                       aria-label="+"
                     >
@@ -101,7 +108,8 @@ function CartPage() {
           ))}
         </ul>
       </div>
-      <aside className="surface h-fit space-y-3 p-5">
+      <aside className="surface h-fit space-y-3 p-5 lg:sticky lg:top-24">
+        <h2 className="font-bold">{t("checkout.summary")}</h2>
         <div className="flex justify-between text-sm">
           <span>{t("cart.subtotal")}</span>
           <span className="font-medium">{formatMMK(totals.subtotal, lang)}</span>

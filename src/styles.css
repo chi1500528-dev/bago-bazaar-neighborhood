@@ -80,9 +80,8 @@
   --shadow-marketplace-v: 0 3px 14px color-mix(in oklab, var(--primary) 9%, transparent);
   --hero-wash: linear-gradient(
     90deg,
-    var(--primary-soft) 0%,
-    color-mix(in oklab, var(--primary-soft) 96%, transparent) 28%,
-    color-mix(in oklab, var(--primary-soft) 75%, transparent) 40%,
+    color-mix(in oklab, var(--surface) 75%, transparent),
+    color-mix(in oklab, var(--surface) 40%, transparent) 38%,
     transparent 62%
   );
   --shadow-soft-v: 0 1px 3px oklch(0.22 0.01 160 / 0.06);
@@ -101,7 +100,7 @@
   --primary-hover: #005022;
   --heading: #00451c;
   --price: #005d20;
-  --forest: #104b32;
+  --forest: var(--primary);
   --forest-foreground: #ffffff;
   --hero-sky: #eaf5fd;
   --primary-foreground: #ffffff;
@@ -356,10 +355,10 @@ input[type="date"] {
 .marketplace-art {
   position: absolute;
   inset: 0 0 auto;
-  height: 100%;
+  height: min(100%, 68rem);
   pointer-events: none;
-  opacity: 0.25;
-  mask-image: linear-gradient(to bottom, black 0%, transparent 95%);
+  opacity: 0.6;
+  mask-image: linear-gradient(to bottom, black 85%, transparent);
 }
 .dark .marketplace-art {
   opacity: 0.05;
@@ -393,11 +392,10 @@ input[type="date"] {
   position: absolute;
   right: 0;
   height: 100%;
-  width: auto;
-  max-width: none;
-  object-fit: contain;
-  object-position: right center;
-  mask-image: linear-gradient(to right, transparent, black 24%);
+  width: 100%;
+  max-width: 100%;
+  object-fit: cover;
+  object-position: center;
 }
 .homepage-hero-copy {
   position: relative;
@@ -413,7 +411,8 @@ input[type="date"] {
   font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.4;
-  text-wrap: pretty;
+  text-wrap: balance;
+  white-space: pre-line;
 }
 html:lang(my) .homepage-hero-copy h1 {
   line-height: 1.6;
@@ -460,7 +459,8 @@ html:lang(en) .homepage-hero-copy h1 {
     font-size: 2.25rem;
   }
   .homepage-hero-art img {
-    mask-image: linear-gradient(to right, transparent, black 38%);
+    object-fit: cover;
+    object-position: center;
   }
 }
 @media (width >= 1024px) {
@@ -476,5 +476,21 @@ html:lang(en) .homepage-hero-copy h1 {
   }
   .homepage-hero-copy h1 {
     font-size: 1.875rem;
+  }
+}
+
+@media (width < 768px) {
+  .homepage-hero-art img {
+    width: auto;
+    max-width: none;
+    right: 0;
+    object-fit: contain;
+  }
+  .homepage-hero::after {
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--surface) 65%, transparent),
+      transparent 72%
+    );
   }
 }

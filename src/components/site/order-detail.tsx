@@ -95,7 +95,13 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
         </div>
       )}
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-2 border-t py-4 text-sm leading-relaxed">
+        <div
+          className={
+            as === "customer"
+              ? "rounded-lg border bg-card p-4 text-sm leading-relaxed space-y-2"
+              : "space-y-2 border-t py-4 text-sm leading-relaxed"
+          }
+        >
           <p className="font-semibold">
             {t(o.delivery_method === "delivery" ? "checkout.delivery" : "checkout.pickup")}
           </p>
@@ -115,9 +121,13 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
           {o.note && <p className="text-muted-foreground">“{o.note}”</p>}
           <p className="pt-2 text-xs text-muted-foreground">{t("checkout.payment_cod")}</p>
         </div>
-        <div className="border-t py-4 text-sm">
+        <div
+          className={
+            as === "customer" ? "rounded-lg border bg-card p-4 text-sm" : "border-t py-4 text-sm"
+          }
+        >
           <p className="mb-2 font-semibold">{t("orders.history")}</p>
-          <ol className="space-y-1.5">
+          <ol className="space-y-3 border-l-2 border-primary-soft pl-3">
             {history.map((h) => (
               <li key={h.id} className="flex justify-between gap-3">
                 <span>{t(`status.${h.status}` as "status.pending")}</span>
@@ -129,7 +139,7 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
           </ol>
         </div>
       </div>
-      <div className="border-y py-4">
+      <div className={as === "customer" ? "rounded-lg border bg-card p-4" : "border-y py-4"}>
         <p className="mb-3 font-semibold">{t("orders.items")}</p>
         <ul className="divide-y">
           {o.order_items.map((it) => (

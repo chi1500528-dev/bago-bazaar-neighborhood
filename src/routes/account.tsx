@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
+import { AccountLayout } from "@/components/site/account-layout";
 import { LangSwitch, RequireAuth } from "@/components/site/shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -172,120 +173,132 @@ function Account() {
       : t("account.role_customer");
 
   return (
-    <div className="mx-auto max-w-lg space-y-6 py-6">
-      <div className="surface flex items-center gap-4 p-5">
-        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
-          {loaded ? initials : ""}
-        </span>
-        <div className="min-w-0 flex-1">
-          {loaded ? (
-            <p className="truncate text-lg font-semibold">{name}</p>
-          ) : (
-            <p className="h-6 w-32 animate-pulse rounded bg-muted" />
-          )}
-          <p className="truncate text-sm text-muted-foreground">{session?.user.email}</p>
-          <span className="mt-1 inline-block rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-foreground">
-            {role}
+    <AccountLayout>
+      <div className="mx-auto max-w-lg space-y-6 lg:mx-0 lg:max-w-none">
+        <div className="surface flex items-center gap-4 p-5">
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
+            {loaded ? initials : ""}
           </span>
+          <div className="min-w-0 flex-1">
+            {loaded ? (
+              <p className="truncate text-lg font-semibold">{name}</p>
+            ) : (
+              <p className="h-6 w-32 animate-pulse rounded bg-muted" />
+            )}
+            <p className="truncate text-sm text-muted-foreground">{session?.user.email}</p>
+            <span className="mt-1 inline-block rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-foreground">
+              {role}
+            </span>
+          </div>
         </div>
-      </div>
 
-      <Group title={t("account.g_activity")}>
-        <Row to="/orders" icon={Receipt} label={t("orders.title")} />
-        <Row to="/wishlist" icon={Heart} label={t("wish.title")} />
-        <Row to="/addresses" icon={MapPin} label={t("addr.title")} />
-        <Row to="/messages" icon={MessageSquare} label={t("chat.title")} badge={counts.messages} />
-        <Row
-          to="/merchant"
-          icon={Store}
-          label={t("nav.merchant")}
-          badge={counts.shopMessages + counts.newOrders}
-        />
-        {roles.includes("admin") && <Row to="/admin" icon={ShieldCheck} label={t("nav.admin")} />}
-      </Group>
+        <div className="lg:hidden">
+          <Group title={t("account.g_activity")}>
+            <Row to="/orders" icon={Receipt} label={t("orders.title")} />
+            <Row to="/wishlist" icon={Heart} label={t("wish.title")} />
+            <Row to="/addresses" icon={MapPin} label={t("addr.title")} />
+            <Row
+              to="/messages"
+              icon={MessageSquare}
+              label={t("chat.title")}
+              badge={counts.messages}
+            />
+            <Row
+              to="/merchant"
+              icon={Store}
+              label={t("nav.merchant")}
+              badge={counts.shopMessages + counts.newOrders}
+            />
+            {roles.includes("admin") && (
+              <Row to="/admin" icon={ShieldCheck} label={t("nav.admin")} />
+            )}
+          </Group>
+        </div>
+        <Group title={t("account.g_settings")}>
+          <div className="space-y-4 px-4 py-4">
+            <div className="flex items-center gap-3">
+              <IconBox icon={UserRound} />
+              <span className="text-sm font-medium">{t("account.personal")}</span>
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t("auth.name")}</Label>
+              <Input
+                value={f.full_name}
+                onChange={(e) => setF({ ...f, full_name: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t("checkout.phone")}</Label>
+              <Input
+                type="tel"
+                value={f.phone}
+                onChange={(e) => setF({ ...f, phone: e.target.value })}
+              />
+            </div>
+            <Button onClick={save} className="w-full">
+              {t("common.save")}
+            </Button>
+          </div>
+          <div className="flex items-center gap-3 px-4 py-3.5">
+            <IconBox icon={Globe} />
+            <span className="flex-1 text-sm font-medium">{t("account.language")}</span>
+            <LangSwitch />
+          </div>
+          <label className="flex cursor-pointer items-center gap-3 px-4 py-3.5">
+            <IconBox icon={Bell} />
+            <span className="flex-1 text-sm font-medium">{t("account.sound")}</span>
+            <Switch
+              checked={sound}
+              onCheckedChange={(v) => {
+                setSoundOn(v);
+                setSound(v);
+                if (v) playChime();
+              }}
+            />
+          </label>
+        </Group>
 
-      <Group title={t("account.g_settings")}>
-        <div className="space-y-4 px-4 py-4">
-          <div className="flex items-center gap-3">
-            <IconBox icon={UserRound} />
-            <span className="text-sm font-medium">{t("account.personal")}</span>
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("auth.name")}</Label>
-            <Input
-              value={f.full_name}
-              onChange={(e) => setF({ ...f, full_name: e.target.value })}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("checkout.phone")}</Label>
-            <Input
-              type="tel"
-              value={f.phone}
-              onChange={(e) => setF({ ...f, phone: e.target.value })}
-            />
-          </div>
-          <Button onClick={save} className="w-full">
-            {t("common.save")}
+        <Group title={t("account.g_support")}>
+          <Row to="/help" icon={Info} label={t("footer.help")} />
+          <Row to="/contact" icon={MessageSquare} label={t("footer.contact")} />
+          <Row to="/about" icon={Info} label={t("footer.about")} />
+          <Row to="/privacy" icon={Lock} label={t("footer.privacy")} />
+          <Row to="/terms" icon={FileText} label={t("footer.terms")} />
+        </Group>
+
+        <div className="space-y-3">
+          <Button variant="outline" className="w-full gap-2" onClick={signOut}>
+            <LogOut className="size-4" />
+            {t("nav.signout")}
           </Button>
-        </div>
-        <div className="flex items-center gap-3 px-4 py-3.5">
-          <IconBox icon={Globe} />
-          <span className="flex-1 text-sm font-medium">{t("account.language")}</span>
-          <LangSwitch />
-        </div>
-        <label className="flex cursor-pointer items-center gap-3 px-4 py-3.5">
-          <IconBox icon={Bell} />
-          <span className="flex-1 text-sm font-medium">{t("account.sound")}</span>
-          <Switch
-            checked={sound}
-            onCheckedChange={(v) => {
-              setSoundOn(v);
-              setSound(v);
-              if (v) playChime();
-            }}
-          />
-        </label>
-      </Group>
-
-      <Group title={t("account.g_support")}>
-        <Row to="/about" icon={Info} label={t("footer.about")} />
-        <Row to="/privacy" icon={Lock} label={t("footer.privacy")} />
-        <Row to="/terms" icon={FileText} label={t("footer.terms")} />
-      </Group>
-
-      <div className="space-y-3">
-        <Button variant="outline" className="w-full gap-2" onClick={signOut}>
-          <LogOut className="size-4" />
-          {t("nav.signout")}
-        </Button>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <button
-              disabled={deleting}
-              className="mx-auto flex items-center gap-1.5 py-2 text-sm font-medium text-destructive hover:underline"
-            >
-              <Trash2 className="size-4" />
-              {t("account.delete")}
-            </button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("account.delete_confirm")}</AlertDialogTitle>
-              <AlertDialogDescription>{t("account.delete_hint")}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("common.cancel_btn")}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={remove}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <button
+                disabled={deleting}
+                className="mx-auto flex items-center gap-1.5 py-2 text-sm font-medium text-destructive hover:underline"
               >
-                {t("account.delete_yes")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+                <Trash2 className="size-4" />
+                {t("account.delete")}
+              </button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("account.delete_confirm")}</AlertDialogTitle>
+                <AlertDialogDescription>{t("account.delete_hint")}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("common.cancel_btn")}</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={remove}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  {t("account.delete_yes")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
       </div>
-    </div>
+    </AccountLayout>
   );
 }

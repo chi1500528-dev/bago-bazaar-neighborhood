@@ -13,7 +13,7 @@ export function HomepageHeroArt({ alt }: { alt: string }) {
       <source
         media="(min-width: 768px)"
         srcSet={artworkSources(brandingAssets.hero.desktop)}
-        sizes="(min-width: 1024px) 854px, 800px"
+        sizes="(min-width: 1280px) 1232px, 100vw"
         width={1280}
         height={480}
       />
@@ -53,7 +53,7 @@ export function MarketplaceBackground() {
         height={432}
         decoding="async"
         loading="lazy"
-        className="size-full object-cover object-top"
+        className="size-full object-cover object-center"
       />
     </picture>
   );

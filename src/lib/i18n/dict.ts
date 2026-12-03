@@ -2,6 +2,22 @@
 export type Lang = "my" | "en";
 
 const my = {
+  "addr.delete_confirm": "ဤလိပ်စာကို ဖယ်ရှားမလား။",
+  "wish.clear": "အားလုံးရှင်းရန်",
+  "wish.confirm": "သိမ်းထားသော ပစ္စည်းအားလုံး ဖယ်ရှားမလား။",
+  "wish.confirm_hint":
+    "သင့်နှစ်သက်သည့်စာရင်းမှသာ ဖယ်ရှားမည်။ ခြင်းထဲရှိ ပစ္စည်းများကို မပြောင်းလဲပါ။",
+  "wish.count": "သိမ်းထားသော ပစ္စည်း {n} ခု",
+  "shopping.continue": "ဆက်လက်ဈေးဝယ်ရန်",
+  "shopping.complete": "ပြီးဆုံး",
+  "checkout.customer": "ဝယ်သူအချက်အလက်",
+  "orders.progress": "လုပ်ဆောင်ဆဲ",
+  "orders.all": "အားလုံး",
+  "orders.page": "စာမျက်နှာ {n} / {total}",
+  "shopping.previous": "ရှေ့စာမျက်နှာ",
+  "shopping.next": "နောက်စာမျက်နှာ",
+  "shopping.retry": "ပြန်ကြိုးစားရန်",
+
   "brand.name": "ပဲခူးဈေး",
   "brand.alt": "Bago Market",
   "nav.home": "ပင်မ",
@@ -18,9 +34,9 @@ const my = {
   "nav.search_placeholder": "ပစ္စည်း၊ ဆိုင် ရှာရန်…",
   "nav.township": "မြို့နယ်",
   "nav.all_townships": "မြို့နယ်အားလုံး",
-  "hero.title": "ပဲခူးမြို့ရဲ့ ဈေးဆိုင်စုံ၊ ပစ္စည်းစုံ",
+  "hero.title": "ပဲခူးမြို့က ဈေးဆိုင်စုံ၊\nသင်လိုအပ်သမျှ ပစ္စည်းစုံ။",
   "hero.sub": "ကိုယ်ကြိုက်တဲ့ဆိုင်ကို ရွေးချယ်ပြီး အလွယ်တကူ ဈေးဝယ်လိုက်ပါ။",
-  "hero.shop": "စျေးဝယ်မယ်",
+  "hero.shop": "ဈေးဝယ်မယ်",
   "hero.open": "ဆိုင်ဖွင့်မယ်",
   "hero.eyebrow": "ပဲခူးတိုင်းဒေသကြီး၏ ဒေသခံဈေး",
   "hero.badge_local": "ဒေသခံဆိုင်များ",
@@ -117,7 +133,8 @@ const my = {
   "cart.empty": "ခြင်းထဲတွင် ပစ္စည်းမရှိသေးပါ။",
   "cart.subtotal": "ပစ္စည်းတန်ဖိုး",
   "cart.delivery_fee": "ပို့ခ",
-  "cart.delivery_fee_note": "ပို့ခသည် အကွာအဝေးပေါ်မူတည်၍ ပို့ပေးသူမှ တိုက်ရိုက် ပြောပါမည်",
+  "cart.delivery_fee_note":
+    "ပို့ခကို ဆိုင်နှင့် အတည်ပြုရန် လိုအပ်ပါသည်။ ပစ္စည်းတန်ဖိုးတွင် ပို့ခ မပါဝင်ပါ။",
   "cart.total": "စုစုပေါင်း (ခန့်မှန်း)",
   "cart.checkout": "ငွေချေရန် ဆက်သွားမည်",
   "cart.remove": "ဖယ်ရှားရန်",
@@ -408,7 +425,7 @@ const my = {
   "footer.privacy": "ကိုယ်ရေးအချက်အလက်မူဝါဒ",
   "footer.merchant": "ဆိုင်အဖြစ် စာရင်းသွင်းရန်",
   "footer.tagline":
-    "ပဲခူးတိုင်းဒေသကြီးရှိ ဒေသခံဆိုင်များနှင့် ဝယ်သူများကို ချိတ်ဆက်ပေးသော ဈေးကွက်။",
+    "ပဲခူးမြို့ရှိ ဆိုင်များနှင့် ဝယ်သူများကို ချိတ်ဆက်ပေးသော ဈေးကွက်။ ပို့ဆောင်နိုင်သည့်နေရာများကို သက်ဆိုင်ရာဆိုင်နှင့် အတည်ပြုပါ။",
   "chat.title": "စကားပြောခန်း",
   "chat.with_shop": "ဆိုင်နှင့် စကားပြောရန်",
   "chat.placeholder": "စာရိုက်ပါ…",
@@ -619,6 +636,21 @@ const my = {
 export type TKey = keyof typeof my;
 
 const en: Record<TKey, string> = {
+  "addr.delete_confirm": "Delete this saved address?",
+  "wish.clear": "Clear all",
+  "wish.confirm": "Remove all saved products?",
+  "wish.confirm_hint": "Only your wishlist will be cleared. Items in your cart will stay.",
+  "wish.count": "{n} saved products",
+  "shopping.continue": "Continue shopping",
+  "shopping.complete": "Complete",
+  "checkout.customer": "Customer information",
+  "orders.progress": "In progress",
+  "orders.all": "All",
+  "orders.page": "Page {n} of {total}",
+  "shopping.previous": "Previous page",
+  "shopping.next": "Next page",
+  "shopping.retry": "Try again",
+
   "brand.name": "Bago Market",
   "brand.alt": "ပဲခူးဈေး",
   "nav.home": "Home",
@@ -635,7 +667,7 @@ const en: Record<TKey, string> = {
   "nav.search_placeholder": "Search products and shops…",
   "nav.township": "Township",
   "nav.all_townships": "All townships",
-  "hero.title": "Every shop in Bago, every product you need.",
+  "hero.title": "Every shop in Bago,\nevery product you need.",
   "hero.sub": "Choose the shops you like and shop with ease.",
   "hero.shop": "Start shopping",
   "hero.open": "Open a shop",
@@ -734,7 +766,7 @@ const en: Record<TKey, string> = {
   "cart.subtotal": "Subtotal",
   "cart.delivery_fee": "Delivery fee",
   "cart.delivery_fee_note":
-    "Delivery fee depends on distance — the deliverer will tell you in person",
+    "Delivery fee: to be confirmed with the shop. Merchandise subtotal excludes any delivery fee.",
   "cart.total": "Estimated total",
   "cart.checkout": "Continue to checkout",
   "cart.remove": "Remove",
@@ -1023,7 +1055,8 @@ const en: Record<TKey, string> = {
   "footer.terms": "Terms",
   "footer.privacy": "Privacy",
   "footer.merchant": "Register as a merchant",
-  "footer.tagline": "A marketplace connecting local shops and shoppers across Bago Region.",
+  "footer.tagline":
+    "Bago City shops, connected to customers. Confirm supported delivery destinations with each shop.",
   "chat.title": "Messages",
   "chat.with_shop": "Chat with shop",
   "chat.placeholder": "Type a message…",

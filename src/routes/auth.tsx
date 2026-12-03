@@ -69,12 +69,12 @@ function AuthPage() {
           height={81}
           className="mx-auto mb-3 h-auto w-60 max-w-full"
         />
-        <h1 className="font-display text-2xl font-semibold">{title}</h1>
+        <h1 className="font-display text-2xl font-bold">{title}</h1>
       </div>
       {mode !== "forgot" && (
         <div
           role="tablist"
-          className="mb-4 grid grid-cols-2 rounded-full border bg-muted/50 p-1 text-sm font-medium"
+          className="mb-4 grid grid-cols-2 rounded-full border bg-muted/50 p-1 text-sm font-bold"
         >
           {(["in", "up"] as const).map((m) => (
             <button
@@ -82,7 +82,7 @@ function AuthPage() {
               role="tab"
               aria-selected={mode === m}
               onClick={() => setMode(m)}
-              className={`rounded-full py-2 transition ${mode === m ? "bg-card text-foreground shadow-soft" : "text-muted-foreground"}`}
+              className={`rounded-full py-2 transition ${mode === m ? "bg-primary-soft text-primary shadow-soft" : "text-muted-foreground"}`}
             >
               {m === "in" ? t("auth.signin") : t("auth.signup")}
             </button>

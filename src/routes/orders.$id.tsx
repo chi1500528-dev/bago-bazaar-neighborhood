@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RequireAuth } from "@/components/site/shell";
+import { AccountLayout } from "@/components/site/account-layout";
 import { OrderDetail } from "@/components/site/order-detail";
 
 export const Route = createFileRoute("/orders/$id")({
@@ -20,9 +21,9 @@ function Page() {
   const { id } = Route.useParams();
   return (
     <RequireAuth>
-      <div className="py-6">
+      <AccountLayout>
         <OrderDetail id={id} as="customer" />
-      </div>
+      </AccountLayout>
     </RequireAuth>
   );
 }

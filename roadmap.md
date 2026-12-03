@@ -1,5 +1,12 @@
 # Roadmap
 
+## Customer Shopping & Account (approved 2026-12-03)
+
+- [x] Homepage scenery/background/footer; shared desktop account navigation.
+- [x] Wishlist, cart, expandable checkout, auth/recovery, addresses, paginated order history and customer details.
+- [x] Mock-only mutation checks; 73 tests pass, changed-file lint clean, automatic preview compilation OK. Captured 140 bilingual screenshots at seven widths with no horizontal overflow; no production writes or deployment.
+- Verification details: `docs/customer-shopping-verification.md`. Real signed-in customer checks cannot run because this user-managed Supabase project cannot mint a preview session; isolated mocked customer checks passed. Manual TypeScript/production builds remain unavailable under environment policy.
+
 ## Final global visual correction (approved 2026-12-03)
 
 - [x] Approved semantic palette and genuine local bold typography; unified static hero using existing responsive artwork.

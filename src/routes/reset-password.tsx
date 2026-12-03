@@ -56,9 +56,7 @@ function ResetPassword() {
   };
   return (
     <div className="mx-auto max-w-md py-10">
-      <h1 className="mb-6 text-center font-display text-2xl font-semibold">
-        {t("auth.reset_title")}
-      </h1>
+      <h1 className="mb-6 text-center font-display text-2xl font-bold">{t("auth.reset_title")}</h1>
       <div className="surface p-5 sm:p-6">
         {!session ? (
           <p className="text-center text-sm text-muted-foreground">

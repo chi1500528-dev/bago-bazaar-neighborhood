@@ -49,3 +49,5 @@
 - Mobile catalog filters edit a draft until Apply; dismissing the sheet never changes applied filters. This keeps cancellation safe.
 
 - Shared action, heading and price styles use separate theme tokens with dark overrides; local real font weights preserve bilingual hierarchy.
+
+- AccountLayout preserves merchant registration, badges and sign-out; customer order pagination is user-scoped with stable date/ID order.
