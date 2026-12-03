@@ -6,14 +6,13 @@
 @import "@fontsource/noto-sans-myanmar/myanmar-600.css";
 @import "@fontsource/figtree/latin-400.css";
 @import "@fontsource/figtree/latin-600.css";
-@import "@fontsource/fraunces/latin-600.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-sans:
     "Figtree", "Noto Sans Myanmar", "Padauk", "Pyidaungsu", "Myanmar Text", system-ui, sans-serif;
-  --font-display: "Fraunces", "Noto Sans Myanmar", "Padauk", "Pyidaungsu", system-ui, sans-serif;
+  --font-display: var(--font-sans);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -22,6 +21,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-brand-surface: var(--brand-surface);
   --color-hairline: var(--hairline);
   --color-scrim: var(--scrim);
   --color-overlay: var(--overlay);
@@ -65,39 +65,40 @@
 
 :root {
   --radius: 0.5rem;
-  --background: oklch(0.983 0.007 85);
-  --ivory: oklch(0.965 0.02 85);
-  --sage: oklch(0.93 0.028 150);
+  --background: #f3f7f2;
+  --ivory: var(--background);
+  --sage: #e3f4e8;
   --shadow-soft-v: 0 1px 3px oklch(0.22 0.01 160 / 0.06);
   --shadow-lift-v: 0 3px 12px oklch(0.22 0.01 160 / 0.08);
-  --foreground: oklch(0.22 0.01 160);
-  --surface: oklch(1 0 0);
-  --hairline: oklch(0.92 0.004 150);
+  --foreground: #202820;
+  --surface: #ffffff;
+  --brand-surface: #f3f7f2;
+  --hairline: #e2e9e2;
   --scrim: oklch(0.16 0.01 155);
   --overlay: oklch(0.16 0.01 155 / 0.45);
   --card: var(--surface);
-  --card-foreground: oklch(0.24 0.012 160);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.012 160);
-  --primary: oklch(0.33 0.07 155);
-  --primary-foreground: oklch(0.98 0.01 120);
-  --primary-soft: oklch(0.95 0.025 158);
-  --secondary: oklch(0.955 0.012 90);
-  --secondary-foreground: oklch(0.28 0.02 160);
-  --gold: oklch(0.7 0.12 75);
-  --gold-foreground: oklch(0.25 0.04 70);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+  --primary: #104b32;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e3f4e8;
+  --secondary: var(--background);
+  --secondary-foreground: var(--foreground);
+  --gold: #f5b323;
+  --gold-foreground: #202820;
   --gold-soft: oklch(0.96 0.035 85);
-  --muted: oklch(0.955 0.008 90);
-  --muted-foreground: oklch(0.4 0.015 150);
-  --accent: oklch(0.95 0.02 158);
-  --accent-foreground: oklch(0.3 0.06 158);
+  --muted: var(--background);
+  --muted-foreground: #68736c;
+  --accent: var(--primary-soft);
+  --accent-foreground: var(--primary);
   --destructive: oklch(0.55 0.17 27);
   --destructive-foreground: oklch(0.98 0 0);
   --success: oklch(0.56 0.12 150);
   --warning: oklch(0.72 0.14 70);
   --border: var(--hairline);
-  --input: oklch(0.88 0.004 150);
-  --ring: oklch(0.4 0.08 155);
+  --input: var(--hairline);
+  --ring: var(--primary);
   --sidebar: oklch(0.98 0.006 85);
   --sidebar-foreground: oklch(0.24 0.012 160);
   --sidebar-primary: oklch(0.42 0.085 158);
@@ -317,4 +318,17 @@ input[inputmode="numeric"],
 input[type="number"],
 input[type="date"] {
   font-variant-numeric: tabular-nums;
+}
+
+/* Decorative photography is restricted to the homepage, never transactional pages. */
+.marketplace-art {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(100%, 48rem);
+  pointer-events: none;
+  opacity: 0.14;
+  mask-image: linear-gradient(to bottom, black 0%, transparent 95%);
+}
+.dark .marketplace-art {
+  opacity: 0.05;
 }

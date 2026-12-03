@@ -77,7 +77,7 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
   const off = discountPercent(p);
   const out = p.stock <= 0;
   return (
-    <div className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline bg-surface transition-colors hover:border-primary/30">
+    <div className="group flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-hairline bg-surface transition-colors hover:border-primary/30">
       <Link
         to="/p/$id"
         params={{ id: p.id }}
@@ -91,7 +91,7 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
           </span>
         )}
       </Link>
-      <div className="flex flex-1 flex-col gap-1 p-3.5">
+      <div className="flex flex-1 flex-col gap-1 p-3 sm:p-3.5">
         <Link
           to="/p/$id"
           params={{ id: p.id }}
@@ -130,7 +130,7 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
           variant={out ? "secondary" : "default"}
           disabled={out}
           onClick={() => onAdd(p)}
-          className="mt-2 h-auto min-h-11 whitespace-normal rounded-xl py-1.5 transition-colors"
+          className="mt-2 h-auto min-h-11 whitespace-normal rounded-lg py-1.5 transition-colors"
         >
           {out ? t("product.out_of_stock") : t("product.add_to_cart")}
         </Button>
@@ -146,7 +146,7 @@ export function ShopCard({ s, spotlight = false }: { s: Shop; spotlight?: boolea
     <Link
       to="/shops/$slug"
       params={{ slug: s.slug }}
-      className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline bg-surface transition-colors hover:border-primary/30 ${spotlight ? "sm:flex-row" : ""}`}
+      className={`group flex min-w-0 flex-col overflow-hidden rounded-lg border border-hairline bg-surface transition-colors hover:border-primary/30 ${spotlight ? "sm:flex-row" : ""}`}
     >
       <div
         className={`relative aspect-[16/9] bg-muted ${spotlight ? "sm:aspect-auto sm:w-1/3 sm:min-h-44 sm:shrink-0" : ""}`}

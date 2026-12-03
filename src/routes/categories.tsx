@@ -3,8 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useApp } from "@/lib/app-state";
 import { categoriesQuery } from "@/lib/queries";
-import { CategoryIcon, ErrorBox } from "@/components/site/bits";
-import { categoryImage } from "@/lib/category-images";
+import { ErrorBox } from "@/components/site/bits";
+import { CategoryArtwork } from "@/components/site/artwork";
 
 export const Route = createFileRoute("/categories")({
   head: () => ({
@@ -41,7 +41,6 @@ function Categories() {
       <h1 className="mb-5 text-xl font-bold">{t("nav.categories")}</h1>
       <div className="grid grid-cols-2 items-stretch gap-3 md:grid-cols-3 lg:grid-cols-4">
         {top.map((c) => {
-          const image = categoryImage(c.slug);
           const subs = all.filter((s) => s.parent_id === c.id);
           return (
             <div
@@ -54,11 +53,12 @@ function Categories() {
                 className="flex min-h-48 min-w-0 flex-col items-center gap-3 text-center hover:text-primary"
               >
                 <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sage text-primary">
-                  {image ? (
-                    <img src={image} alt="" loading="lazy" className="size-full object-cover" />
-                  ) : (
-                    <CategoryIcon name={c.icon} className="size-5" />
-                  )}
+                  <CategoryArtwork
+                    key={c.slug}
+                    slug={c.slug}
+                    icon={c.icon}
+                    customPath={c.image_url}
+                  />
                 </span>
                 <span className="min-h-14 w-full min-w-0 break-words text-sm font-semibold leading-relaxed [text-wrap:balance]">
                   {pick(c.name_my, c.name_en)}

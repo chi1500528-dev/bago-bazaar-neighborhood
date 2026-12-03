@@ -43,3 +43,14 @@ Phase 4 is a future candidate to validate with Bago shop owners first. It is not
 - [x] Storefront checked at 360/390/1280px in both languages: home, categories, real product/shop pages and cart; no page overflow or browser errors.
 - [x] Tests: 56 pass; preview compilation reports build OK.
 - [ ] Whole-project lint — blocked by 1,172 existing Prettier errors in protected generated Supabase files; those files remain untouched (17 Fast Refresh warnings).
+
+## Approved artwork Phase 1 (2026-12-03)
+
+- [x] Shared botanical tokens, supplied logos/favicon and centrally organized artwork.
+- [x] Homepage full-composition hero, categories, campaigns, existing shop allocations and unique New Arrivals.
+- [x] Preserve real paginated Discover More browsing; guest-accessible languages and mobile utility links.
+- [x] Tests: 63 pass, including catalog pagination, shop allocation and category compatibility; POS/stock tests remain mock-only.
+- [x] Home checked at 320/360/390/768/1280px in Myanmar and English; one matching hero download, no horizontal overflow or runtime errors. Real catalog sorting/local-cart flow and guest utilities checked at 390/1280px with database writes blocked.
+- [x] Preview compilation reports build OK; changed-file lint exits 0 (two existing Fast Refresh warnings).
+- [ ] Whole-project lint remains blocked by 1,203 pre-existing Prettier errors in untouched generated Supabase files; 17 existing Fast Refresh warnings. No new errors.
+- [ ] Exact TypeScript and Nitro node-server command verification remains unavailable: this environment requires automatic builds/type checks and prohibits manually running project builds/type checks. VPS compatibility is not claimed from preview compilation alone.

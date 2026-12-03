@@ -40,3 +40,6 @@
 - Shared controls and surfaces use semantic CSS tokens; the single-row phone header swaps its logo/actions for search rather than stacking a second search row.
 
 - Shop address deduplication is presentation-only in `src/components/site/address-label.ts`; never rewrite the saved merchant address to tidy repeated locality names.
+
+- Decorative artwork roles are centralized in `src/lib/branding-assets.ts` with same-origin responsive sources; categoryImage remains a backward-compatible fallback, and custom private media uses MediaImg — future appearance overrides must not bypass media authorization.
+- Homepage presentation selection lives in platform-neutral `src/lib/domain/home.ts`; retain existing query priority and food/non-food allocations without inventing popularity.

@@ -8,6 +8,7 @@ import { passwordOk } from "@/lib/domain/rules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { brandingAssets } from "@/lib/branding-assets";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export const Route = createFileRoute("/auth")({
@@ -60,11 +61,13 @@ function AuthPage() {
     <div className="mx-auto max-w-md px-1 py-10">
       <div className="mb-6 text-center">
         <img
-          src="/logo-horizontal.png"
-          alt="Bago Market"
-          width={771}
-          height={120}
-          className="mx-auto mb-3 h-12 w-auto"
+          src={brandingAssets.header.small.src}
+          srcSet={`${brandingAssets.header.small.src} 410w, ${brandingAssets.header.large.src} 820w`}
+          sizes="243px"
+          alt={t("brand.name")}
+          width={410}
+          height={81}
+          className="mx-auto mb-3 h-auto w-60 max-w-full"
         />
         <h1 className="font-display text-2xl font-semibold">{title}</h1>
       </div>

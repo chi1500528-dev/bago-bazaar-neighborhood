@@ -263,7 +263,7 @@ export function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   return (
     <header
-      className="sticky top-0 z-40 border-b border-border/70 bg-surface/95 backdrop-blur-md"
+      className="sticky top-0 z-40 border-b border-border/70 bg-surface"
       style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
     >
       <div className="container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3 md:gap-5">
@@ -392,7 +392,9 @@ export function BottomNav() {
               to={it.to}
               className={cn(
                 "relative flex h-16 flex-col items-center justify-center gap-0.5 py-0.5 text-xs leading-[18px]",
-                it.active ? "font-semibold text-primary" : "font-medium text-foreground/70",
+                it.active
+                  ? "font-semibold text-primary bg-primary-soft"
+                  : "font-medium text-foreground/70",
               )}
             >
               <it.icon className="size-[22px]" strokeWidth={it.active ? 2.4 : 2} />
@@ -413,7 +415,7 @@ export function BottomNav() {
 export function Footer() {
   const { t } = useApp();
   return (
-    <footer className="mt-16 bg-primary pb-24 text-primary-foreground md:pb-0 [&_a:hover]:text-gold">
+    <footer className="mt-16 hidden bg-primary text-primary-foreground md:block [&_a:hover]:text-gold">
       <div className="container-page grid gap-8 py-10 md:grid-cols-[1.5fr_1fr_1fr]">
         <div className="space-y-3">
           <Logo onDark />
@@ -488,14 +490,45 @@ function BackButton() {
   );
 }
 
+function MobileUtilityLinks() {
+  const { t } = useApp();
+  return (
+    <>
+      {(
+        [
+          ["/help", "footer.help"],
+          ["/contact", "footer.contact"],
+          ["/terms", "footer.terms"],
+          ["/privacy", "footer.privacy"],
+        ] as const
+      ).map(([to, key]) => (
+        <Button
+          key={to}
+          variant="link"
+          asChild
+          className="min-w-0 justify-start px-0 text-left text-xs"
+        >
+          <Link to={to}>{t(key)}</Link>
+        </Button>
+      ))}
+    </>
+  );
+}
+
 export function PageShell({ children }: { children: ReactNode }) {
+  const { t } = useApp();
   return (
     <div className="flex min-h-screen min-w-0 flex-col">
       <Header />
-      <main className="container-page min-w-0 flex-1 pb-24 md:pb-8">
+      <main className="container-page min-w-0 flex-1 pb-8">
         <BackButton />
         {children}
       </main>
+      <div className="container-page pb-24 md:hidden">
+        <nav aria-label={t("footer.utilities")} className="grid grid-cols-2 gap-x-3 border-t py-4">
+          <MobileUtilityLinks />
+        </nav>
+      </div>
       <Footer />
       <BottomNav />
     </div>

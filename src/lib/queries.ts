@@ -26,7 +26,7 @@ export const categoriesQuery = queryOptions({
   queryFn: async () => {
     const { data, error } = await supabase
       .from("categories")
-      .select("id, parent_id, slug, name_my, name_en, icon, sort, is_active")
+      .select("id, parent_id, slug, name_my, name_en, icon, sort, is_active, image_url")
       .eq("is_active", true)
       .order("sort");
     if (error) throw error;

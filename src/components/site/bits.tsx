@@ -19,75 +19,39 @@ import {
 import { useMediaUrl } from "@/lib/media";
 import { useApp } from "@/lib/app-state";
 import { cn } from "@/lib/utils";
+import { brandingAssets } from "@/lib/branding-assets";
 
 export function Logo({ compact = false, onDark = false }: { compact?: boolean; onDark?: boolean }) {
-  if (!compact && !onDark)
-    return (
-      <Link
-        to="/"
-        className="flex min-w-0 max-w-full items-center sm:shrink-0"
-        aria-label="Bago Market ပဲခူးဈေး"
-      >
-        <img
-          src="/logo-horizontal.png"
-          alt=""
-          width={771}
-          height={120}
-          className="h-auto max-h-7 w-full max-w-full object-contain object-left sm:h-10 sm:max-h-none sm:w-auto"
-          decoding="async"
-        />
-      </Link>
-    );
-  if (onDark && !compact)
-    return (
-      <Link
-        to="/"
-        className="flex max-w-full shrink-0 items-center"
-        aria-label="Bago Market ပဲခူးဈေး"
-      >
-        <img
-          src="/bago-market-horizontal-white.png"
-          alt=""
-          width={1133}
-          height={156}
-          className="h-11 w-auto max-w-full shrink-0 object-contain"
-          decoding="async"
-        />
-      </Link>
-    );
+  const { t } = useApp();
   return (
-    <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="Bago Market ပဲခူးဈေး">
-      <img
-        src="/logo.png"
-        alt=""
-        width={256}
-        height={256}
-        className={cn(
-          "h-11 w-auto shrink-0 object-contain",
-          onDark && "rounded-lg bg-background/95 p-1",
-        )}
-        decoding="async"
-      />
-      {!compact && (
-        <span className="flex flex-col leading-tight">
-          <span
-            className={cn(
-              "font-display text-[17px] font-semibold tracking-normal",
-              onDark ? "text-primary-foreground" : "text-foreground",
-            )}
-          >
-            Bago Market
-          </span>
-          <span
-            className={cn(
-              "text-[13px] font-medium",
-              onDark ? "text-primary-foreground" : "text-primary",
-            )}
-            lang="my"
-          >
-            ပဲခူးဈေး
-          </span>
-        </span>
+    <Link
+      to="/"
+      aria-label={t("brand.name")}
+      className={cn(
+        "flex min-w-0 max-w-full items-center",
+        onDark && "w-fit rounded-lg bg-brand-surface px-3 py-2",
+      )}
+    >
+      {compact ? (
+        <img
+          src={brandingAssets.icon.src}
+          alt=""
+          width={512}
+          height={512}
+          className="size-11 shrink-0 object-contain"
+          decoding="async"
+        />
+      ) : (
+        <img
+          src={brandingAssets.header.small.src}
+          srcSet={`${brandingAssets.header.small.src} 410w, ${brandingAssets.header.large.src} 820w`}
+          sizes="(min-width: 768px) 203px, 145px"
+          alt=""
+          width={410}
+          height={81}
+          className="h-auto max-h-8 w-full max-w-[145px] object-contain object-left md:max-h-10 md:max-w-[203px]"
+          decoding="async"
+        />
       )}
     </Link>
   );
@@ -168,7 +132,7 @@ export function Section({
   return (
     <section className="py-8 md:py-12">
       <div className="mb-5 flex items-end justify-between gap-4 border-b border-border/70 pb-3">
-        <h2 className="text-xl font-semibold md:text-2xl">{title}</h2>
+        <h2 className="min-w-0 text-xl font-semibold md:text-2xl">{title}</h2>
         {action}
       </div>
       {children}
@@ -178,7 +142,7 @@ export function Section({
 
 export function EmptyState({ text, action }: { text: string; action?: ReactNode }) {
   return (
-    <div className="surface flex flex-col items-center gap-3 px-6 py-10 text-center text-sm text-muted-foreground">
+    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-sm text-muted-foreground">
       <Package className="size-7 opacity-40" />
       <p className="max-w-md">{text}</p>
       {action}
