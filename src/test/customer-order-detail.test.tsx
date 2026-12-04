@@ -1,0 +1,114 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { OrderDetail } from "@/components/site/order-detail";
+import { translate } from "@/lib/i18n/dict";
+
+const api = vi.hoisted(() => ({ load: vi.fn(), rpc: vi.fn(), error: vi.fn(), filter: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { error: api.error } }));
+vi.mock("@/lib/app-state", () => ({
+  useApp: () => ({
+    lang: "en",
+    session: { user: { id: "customer" } },
+    t: (key: Parameters<typeof translate>[1], args?: Parameters<typeof translate>[2]) =>
+      translate("en", key, args),
+  }),
+}));
+vi.mock("@/components/site/cards", () => ({ useTownshipName: () => () => "Bago" }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: () => {
+      const query = {
+        select: () => query,
+        eq: (name: string, value: string) => {
+          api.filter(name, value);
+          return query;
+        },
+        maybeSingle: api.load,
+      };
+      return query;
+    },
+    rpc: api.rpc,
+  },
+}));
+
+const order = {
+  id: "order-a",
+  order_no: 42,
+  status: "pending",
+  created_at: "2026-12-01T00:00:00Z",
+  phone: "091111111",
+  recipient_name: "Customer",
+  delivery_method: "pickup",
+  shops: { name: "Bago Shop", phone: "092222222" },
+  order_items: [],
+  order_status_history: [],
+  subtotal: 12000,
+  total: 12000,
+};
+
+function show() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <OrderDetail id={order.id} as="customer" />
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+it("offers retry for a failed order load and shows the merchant phone on recovery", async () => {
+  api.load
+    .mockResolvedValueOnce({ error: new Error("offline") })
+    .mockResolvedValue({ data: order });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: translate("en", "common.retry") }));
+  expect(await screen.findByRole("link", { name: /092222222/ })).toHaveAttribute(
+    "href",
+    "tel:092222222",
+  );
+  expect(screen.queryByRole("link", { name: /091111111/ })).toBeNull();
+  expect(api.filter).toHaveBeenCalledWith("customer_id", "customer");
+});
+
+it("rechecks the order after an interrupted response and respects the updated cancellation rule", async () => {
+  api.load.mockResolvedValue({ data: order });
+  api.rpc.mockImplementation(async () => {
+    api.load.mockResolvedValue({ data: { ...order, status: "confirmed" } });
+    throw new Error("response lost");
+  });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel order" }));
+  fireEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel order" }),
+  );
+  expect(await screen.findByText(translate("en", "status.confirmed"))).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
+  expect(api.rpc).toHaveBeenCalledTimes(1);
+});
+
+it("requires confirmation for a cancellable order and reads its saved status after submitting", async () => {
+  api.load.mockResolvedValue({ data: order });
+  api.rpc.mockImplementation(async () => {
+    api.load.mockResolvedValue({ data: { ...order, status: "cancelled" } });
+    return { error: null };
+  });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel order" }));
+  let dialog = screen.getByRole("alertdialog");
+  expect(api.rpc).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button", { name: translate("en", "common.cancel") }));
+  expect(api.rpc).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+  dialog = screen.getByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel order" }));
+  expect(api.rpc).toHaveBeenCalledExactlyOnceWith("update_order_status", {
+    p_order_id: order.id,
+    p_status: "cancelled",
+  });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull());
+});

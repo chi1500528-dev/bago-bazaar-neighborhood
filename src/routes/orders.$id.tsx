@@ -22,7 +22,7 @@ function Page() {
   return (
     <RequireAuth>
       <AccountLayout>
-        <OrderDetail id={id} as="customer" />
+        <OrderDetail key={id} id={id} as="customer" />
       </AccountLayout>
     </RequireAuth>
   );

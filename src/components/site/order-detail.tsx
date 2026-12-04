@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
@@ -10,25 +10,43 @@ import {
   merchantNextStatuses,
   type OrderStatus,
 } from "@/lib/domain/rules";
-import { MediaImg, StatusBadge } from "./bits";
+import { ErrorBox, MediaImg, StatusBadge } from "./bits";
 import { useTownshipName } from "./cards";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant" }) {
-  const { t, lang } = useApp();
+  const { t, lang, session } = useApp();
   const qc = useQueryClient();
   const tw = useTownshipName();
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const isCustomer = as === "customer";
+  const userId = session?.user.id;
+  const queryKey = isCustomer ? ["order", id, userId] : ["order", id];
   const q = useQuery({
-    queryKey: ["order", id],
+    queryKey,
+    enabled: !isCustomer || !!userId,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const order = supabase
         .from("orders")
         .select(
           "*, shops(name, slug, phone, address, pickup_info), order_items(*), order_status_history(*)",
         )
-        .eq("id", id)
-        .maybeSingle();
+        .eq("id", id);
+      const { data, error } = await (
+        isCustomer && userId ? order.eq("customer_id", userId) : order
+      ).maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -42,6 +60,7 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
   if (q.isLoading)
     return <p className="py-10 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   const o = q.data;
+  if (isCustomer && q.isError && !o) return <ErrorBox onRetry={() => q.refetch()} />;
   if (!o)
     return <p className="py-10 text-center text-sm text-muted-foreground">{t("auth.forbidden")}</p>;
   const status = o.status as OrderStatus;
@@ -53,14 +72,29 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
         : [];
 
   const change = async (s: OrderStatus) => {
+    if (submitting.current || (isCustomer && (q.isError || !next.includes(s)))) return;
+    submitting.current = true;
     setBusy(true);
-    const { error } = await supabase.rpc("update_order_status", { p_order_id: o.id, p_status: s });
-    setBusy(false);
-    if (error) {
-      toast.error(t(errorKey(error.message)));
-      return;
+    try {
+      const { error } = await supabase.rpc("update_order_status", {
+        p_order_id: o.id,
+        p_status: s,
+      });
+      if (error) toast.error(t(errorKey(error.message)));
+      else if (!isCustomer) void qc.invalidateQueries();
+    } catch {
+      toast.error(t("err.generic"));
+    } finally {
+      // Read back the authoritative status even if the response was interrupted.
+      if (isCustomer) {
+        await Promise.all([
+          qc.invalidateQueries({ queryKey, exact: true }),
+          qc.invalidateQueries({ queryKey: ["my-orders", userId] }),
+        ]);
+      }
+      submitting.current = false;
+      setBusy(false);
     }
-    qc.invalidateQueries();
   };
 
   const history = [...(o.order_status_history ?? [])].sort((a, b) =>
@@ -68,6 +102,7 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
   );
   return (
     <div className="space-y-5">
+      {isCustomer && q.isError && <ErrorBox onRetry={() => q.refetch()} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">{t("orders.number", { n: o.order_no })}</h1>
@@ -78,7 +113,33 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
         </div>
         <StatusBadge status={status} />
       </div>
-      {next.length > 0 && (
+      {isCustomer && next.length > 0 && (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button disabled={busy || q.isError} variant="outline">
+              {t("orders.cancel")}
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("orders.cancel_title")}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t("orders.number", { n: o.order_no })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={busy || q.isError}
+                onClick={() => void change("cancelled")}
+              >
+                {t("orders.cancel")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+      {!isCustomer && next.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {next.map((s) => (
             <Button
@@ -87,9 +148,7 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
               variant={s === "cancelled" ? "outline" : "default"}
               onClick={() => change(s)}
             >
-              {s === "cancelled" && as === "customer"
-                ? t("orders.cancel")
-                : t(`status.${s}` as "status.pending")}
+              {t(`status.${s}` as "status.pending")}
             </Button>
           ))}
         </div>
@@ -105,12 +164,29 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
           <p className="font-semibold">
             {t(o.delivery_method === "delivery" ? "checkout.delivery" : "checkout.pickup")}
           </p>
-          <p>
-            {o.recipient_name} ·{" "}
-            <a href={`tel:${o.phone}`} className="hover:underline">
-              {o.phone}
-            </a>
-          </p>
+          {isCustomer ? (
+            <>
+              <p>{o.recipient_name}</p>
+              <p>
+                {t("orders.recipient_phone")} · {o.phone}
+              </p>
+              {o.shops?.phone?.trim() && (
+                <a
+                  href={`tel:${o.shops.phone.trim()}`}
+                  className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+                >
+                  {t("orders.shop_phone")} · {o.shops.phone.trim()}
+                </a>
+              )}
+            </>
+          ) : (
+            <p>
+              {o.recipient_name} ·{" "}
+              <a href={`tel:${o.phone}`} className="hover:underline">
+                {o.phone}
+              </a>
+            </p>
+          )}
           {o.delivery_method === "delivery" ? (
             <p>{[o.address, tw(o.township_id)].filter(Boolean).join(", ")}</p>
           ) : (
