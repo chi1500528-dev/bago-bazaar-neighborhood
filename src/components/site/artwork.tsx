@@ -11,17 +11,10 @@ export function HomepageHeroArt({ alt }: { alt: string }) {
   return (
     <picture className="homepage-hero-art">
       <source
-        media="(min-width: 768px)"
         srcSet={artworkSources(brandingAssets.hero.desktop)}
-        sizes="(min-width: 1280px) 1232px, 100vw"
+        sizes="(min-width: 1280px) 1232px, (min-width: 768px) 100vw, calc(100vw - 2rem)"
         width={1280}
         height={480}
-      />
-      <source
-        srcSet={artworkSources(brandingAssets.hero.mobile)}
-        sizes="(min-width: 400px) 192px, 48vw"
-        width={720}
-        height={720}
       />
       <img
         src={brandingAssets.hero.desktop[0].src}

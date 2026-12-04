@@ -465,6 +465,7 @@ html:lang(en) .homepage-hero-copy h1 {
     --home-canvas: #f3f7f2;
     --home-nav-gap: 0.625rem;
     --home-nav-height: 4rem;
+    --home-nav-inner-inset: 0.25rem;
     --home-nav-bottom: calc(
       var(--home-nav-gap) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
     );
@@ -494,13 +495,30 @@ html:lang(en) .homepage-hero-copy h1 {
     bottom: var(--home-nav-bottom);
     background: transparent;
   }
+  .home-bottom-nav::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: auto 0 0;
+    height: calc(var(--home-nav-bottom) + var(--home-nav-height) + 1rem);
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in oklab, var(--home-canvas) 82%, transparent) 45%,
+      var(--home-canvas) 90%
+    );
+  }
   .home-bottom-nav > ul {
-    padding-inline: 0.25rem;
-    box-shadow: 0 6px 20px color-mix(in oklab, var(--scrim) 14%, transparent);
+    padding: var(--home-nav-inner-inset);
+    border-color: var(--hairline);
+    background-color: var(--card);
+    box-shadow: 0 8px 24px color-mix(in oklab, var(--scrim) 16%, transparent);
   }
   .home-nav-tab {
-    height: var(--home-nav-height);
+    height: calc(var(--home-nav-height) - 2 * var(--home-nav-inner-inset));
     font-size: 0.6875rem;
+    line-height: 1rem;
   }
   .home-nav-tab[aria-current="page"]::after {
     content: "";

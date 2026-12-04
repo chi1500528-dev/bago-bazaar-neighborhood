@@ -4,35 +4,41 @@
   }
 
   .home-content .homepage-hero {
-    background: linear-gradient(105deg, var(--primary-soft), var(--hero-sky));
+    display: grid;
+    align-items: center;
   }
 
   .home-content .homepage-hero::after {
-    display: none;
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--surface) 86%, transparent),
+      color-mix(in oklab, var(--surface) 70%, transparent) 43%,
+      color-mix(in oklab, var(--surface) 47%, transparent) 57%,
+      transparent 66%
+    );
   }
 
   .home-content .homepage-hero-art {
-    position: absolute;
-    inset: 0 0 0 auto;
-    width: 48%;
-    height: 100%;
+    position: relative;
+    inset: auto;
+    grid-area: 1 / 1;
+    width: 100%;
+    height: auto;
   }
 
   .home-content .homepage-hero-art img {
-    position: absolute;
-    inset: 0 0 0 auto;
-    width: auto;
-    height: 100%;
-    max-width: 100%;
+    position: static;
+    width: 100%;
+    height: auto;
     object-fit: contain;
-    object-position: right center;
-    mask-image: linear-gradient(90deg, transparent, #000 24%);
   }
 
   .home-content .homepage-hero-copy {
-    width: 59%;
-    min-height: clamp(9.25rem, 39vw, 12rem);
-    padding: 0.625rem 0 0.625rem 0.75rem;
+    /* Share the picture's cell so copy can grow without clipping the text or art. */
+    grid-area: 1 / 1;
+    width: 60%;
+    min-height: 0;
+    padding: 0.25rem 0 0.25rem 0.625rem;
   }
 
   .home-content .homepage-hero-copy h1 {
@@ -51,13 +57,13 @@
   }
 
   .home-content .homepage-hero-description {
-    margin-top: 0.25rem;
+    margin-top: 0.125rem;
     font-size: 0.75rem;
     line-height: 1.55;
   }
 
   .home-content .homepage-hero-action {
-    margin-top: 0.5rem;
+    margin-top: 0.1875rem;
     font-size: 0.75rem;
   }
 
@@ -118,7 +124,7 @@
     text-align: center;
   }
 
-  .home-shop-rail .homepage-shop:only-child {
+  .home-shop-rail:not(.home-featured-rail) .homepage-shop:only-child {
     width: 100%;
     flex-direction: row;
     gap: 0.625rem;
@@ -140,11 +146,25 @@
     line-height: 1.5;
   }
 
+  .home-featured-rail .homepage-shop {
+    padding-inline: 0.25rem;
+  }
+
+  .home-featured-rail .homepage-shop-details h3 {
+    display: -webkit-box;
+    min-height: 2lh;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-wrap: wrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
   .homepage-shop-services {
     justify-content: center;
   }
 
-  .home-shop-rail .homepage-shop:only-child .homepage-shop-services {
+  .home-shop-rail:not(.home-featured-rail) .homepage-shop:only-child .homepage-shop-services {
     justify-content: flex-start;
   }
 
@@ -170,6 +190,12 @@
   .home-product-grid .marketplace-product-price {
     font-size: 1rem;
     line-height: 1.5;
+  }
+}
+
+@media (430px <= width < 768px) {
+  .home-featured-rail .homepage-shop {
+    width: min(10rem, calc((100% - 3 * var(--home-card-gap)) / 4));
   }
 }
 

@@ -211,7 +211,7 @@ function Home() {
           ) : shops.isError ? (
             <ErrorBox onRetry={() => shops.refetch()} />
           ) : (
-            <ScrollRail className="home-shop-rail">
+            <ScrollRail className="home-shop-rail home-featured-rail">
               {featured.map((shop) => (
                 <ShopCard key={shop.id} s={shop} variant="homepage" />
               ))}
