@@ -461,6 +461,7 @@ function CheckoutForAccount({ accountId }: { accountId: string }) {
         </p>
         <section className="space-y-3">
           <h2 className="font-semibold">{t("checkout.method")}</h2>
+          <p className="text-sm text-muted-foreground">{t("shopping.delivery_coverage")}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {(
               [

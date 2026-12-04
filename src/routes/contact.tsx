@@ -1,6 +1,8 @@
 import { siteUrl } from "@/lib/site";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { InfoPage } from "@/components/site/info-page";
+import { useApp } from "@/lib/app-state";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -9,28 +11,33 @@ export const Route = createFileRoute("/contact")({
       { name: "twitter:card", content: "summary" },
       { property: "og:url", content: siteUrl("/contact") },
       { title: "Contact \u00b7 Bago Market" },
-      { name: "description", content: "How to contact the Bago Market team." },
+      { name: "description", content: "Find help with Bago Market orders and contact your shop." },
       { property: "og:title", content: "Contact \u00b7 Bago Market" },
-      { property: "og:description", content: "How to contact the Bago Market team." },
+      {
+        property: "og:description",
+        content: "Find help with Bago Market orders and contact your shop.",
+      },
     ],
     links: [{ rel: "canonical", href: siteUrl("/contact") }],
   }),
-  component: () => (
-    <InfoPage
-      my={{
-        title: "ဆက်သွယ်ရန်",
-        body: [
-          "ဆက်သွယ်ရန် အချက်အလက်များကို မကြာမီ ထည့်သွင်းပါမည်။",
-          "အော်ဒါနှင့်ပတ်သက်၍ ဆိုင်ကို တိုက်ရိုက် ဖုန်းဆက်နိုင်ပါသည်။",
-        ],
-      }}
-      en={{
-        title: "Contact",
-        body: [
-          "Our contact details will be added soon.",
-          "For questions about an order, please call the shop directly from your order page.",
-        ],
-      }}
-    />
-  ),
+  component: Contact,
 });
+
+function Contact() {
+  const { t } = useApp();
+  return (
+    <InfoPage
+      title="footer.contact"
+      body={["info.contact_order", "shopping.delivery_coverage", "info.support_unavailable"]}
+    >
+      <div className="flex flex-wrap gap-2">
+        <Button asChild>
+          <Link to="/orders">{t("orders.title")}</Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link to="/help">{t("footer.help")}</Link>
+        </Button>
+      </div>
+    </InfoPage>
+  );
+}

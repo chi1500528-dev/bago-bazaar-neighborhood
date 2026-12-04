@@ -42,7 +42,7 @@ export const Route = createFileRoute("/search")({
       { property: "og:title", content: "Search · Bago Market" },
       {
         property: "og:description",
-        content: "Find products, shops and categories across Bago Region.",
+        content: "Browse Bago Market shops, products and categories.",
       },
     ],
     links: [{ rel: "canonical", href: siteUrl("/search") }],
@@ -109,6 +109,7 @@ function SearchPage() {
           className="h-12 w-full rounded-full border bg-card pl-12 pr-4 text-base shadow-soft outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
         />
       </div>
+      <p className="mt-2 text-sm text-muted-foreground">{t("shopping.delivery_coverage")}</p>
       {matchedCats.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
           {matchedCats.map((c) => (

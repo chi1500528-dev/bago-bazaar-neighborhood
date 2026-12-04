@@ -23,22 +23,17 @@ export const Route = createFileRoute("/help")({
   }),
   component: () => (
     <InfoPage
-      my={{
-        title: "အကူအညီ",
-        body: [
-          "ခြင်းတစ်ခုတွင် ဆိုင်တစ်ဆိုင်တည်းမှ ပစ္စည်းများသာ ထည့်နိုင်ပါသည်။",
-          "ငွေပေးချေမှုကို ပစ္စည်းရောက်ချိန် (သို့) လာယူချိန်တွင် ပြုလုပ်ရပါသည်။",
-          "ဆိုင်ဖွင့်လိုပါက အကောင့်ဝင်ပြီး 'ဆိုင်ဖွင့်မယ်' ကိုနှိပ်ပါ။",
-        ],
-      }}
-      en={{
-        title: "Help & FAQ",
-        body: [
-          "A cart can hold items from one shop at a time.",
-          "Payment is made on delivery or at pickup \u2014 there is no online payment yet.",
-          "To sell, sign in and choose 'Open a shop'. Your shop goes live after approval.",
-        ],
-      }}
+      title="info.help_title"
+      body={[
+        "info.one_shop",
+        "shopping.delivery_coverage",
+        "cart.delivery_fee_note",
+        "checkout.payment_cod",
+        "info.pickup_help",
+        "info.contact_order",
+        "info.account_help",
+        "info.open_shop",
+      ]}
     />
   ),
 });

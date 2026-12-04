@@ -313,6 +313,23 @@ const my = {
   "filter.in_stock": "ရရှိနိုင်သည်များသာ",
   "filter.all": "အားလုံး",
   "search.title": "ရှာဖွေမှုရလဒ်",
+  "shopping.delivery_coverage":
+    "ပို့ဆောင်နိုင်သော နေရာများနှင့် ဆိုင်တွင် လာယူနိုင်မှုသည် ဆိုင်အလိုက် ကွာခြားပါသည်။ ပို့ဆောင်မည့်နေရာကို ဆိုင်နှင့် အတည်ပြုပါ။",
+  "info.about_title": "ပဲခူးဈေးအကြောင်း",
+  "info.about_shops":
+    "ပဲခူးဈေးသည် ပဲခူးမြို့ရှိ ဒေသခံဆိုင်များနှင့် ဝယ်သူများကို ချိတ်ဆက်ပေးသော အွန်လိုင်းဈေးကွက်ဖြစ်ပါသည်။",
+  "info.shop_approval": "ဆိုင်များကို စစ်ဆေးအတည်ပြုပြီးမှ ဈေးကွက်တွင် ပြသပါသည်။",
+  "info.help_title": "အကူအညီနှင့် မေးလေ့ရှိသောမေးခွန်းများ",
+  "info.one_shop": "ခြင်းတစ်ခုတွင် ဆိုင်တစ်ဆိုင်တည်းမှ ပစ္စည်းများသာ ထည့်နိုင်ပါသည်။",
+  "info.open_shop":
+    "ဆိုင်ဖွင့်လိုပါက အကောင့်ဝင်ပြီး ‘ဆိုင်ဖွင့်မယ်’ ကို ရွေးပါ။ အတည်ပြုပြီးမှ ဆိုင်ကို ပြသပါမည်။",
+  "info.contact_order":
+    "အော်ဒါနှင့်ပတ်သက်၍ မေးလိုပါက အော်ဒါအသေးစိတ်တွင် ဆိုင်ဖုန်းနံပါတ် ပြထားလျှင် ဆိုင်ကို ဖုန်းဆက်ပါ။",
+  "info.pickup_help":
+    "ဆိုင်တွင် လာယူမည်ဆိုပါက မသွားမီ အော်ဒါအခြေအနေနှင့် ဆိုင်၏ လာယူရန် လမ်းညွှန်ချက်များကို စစ်ဆေးပါ။",
+  "info.account_help":
+    "အကောင့်ဝင်၍ မရပါက အကောင့်ဝင်ရန် စာမျက်နှာတွင် ‘စကားဝှက် မေ့နေပါသလား’ ကို ရွေးပါ။",
+  "info.support_unavailable": "ပဲခူးဈေးအဖွဲ့ထံ တိုက်ရိုက်ဆက်သွယ်ရန် အချက်အလက် မဖော်ပြရသေးပါ။",
   "search.none": "ရလဒ်မတွေ့ပါ။ အခြားစကားလုံးဖြင့် ရှာကြည့်ပါ။",
   "search.shops": "ဆိုင်များ",
   "search.products": "ပစ္စည်းများ",
@@ -1002,6 +1019,22 @@ const en: Record<TKey, string> = {
   "filter.in_stock": "In stock only",
   "filter.all": "All",
   "search.title": "Search results",
+  "shopping.delivery_coverage":
+    "Delivery areas and pickup availability vary by shop. Confirm your delivery destination with the shop.",
+  "info.about_title": "About Bago Market",
+  "info.about_shops": "Bago Market connects shoppers with local shops in Bago City.",
+  "info.shop_approval": "Shops are reviewed and approved before appearing on Bago Market.",
+  "info.help_title": "Help & FAQ",
+  "info.one_shop": "A cart can hold items from one shop at a time.",
+  "info.open_shop":
+    "To sell, sign in and choose ‘Open a shop’. Your shop goes live after approval.",
+  "info.contact_order":
+    "For an order question, call the shop using the number shown on your order details when one is available.",
+  "info.pickup_help":
+    "For pickup, check your order status and the shop’s pickup instructions before travelling.",
+  "info.account_help": "If you can’t sign in, choose ‘Forgot password?’ on the sign-in page.",
+  "info.support_unavailable":
+    "Direct contact details for the Bago Market team have yet to be published.",
   "search.none": "No results. Try a different word.",
   "search.shops": "Shops",
   "search.products": "Products",
