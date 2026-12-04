@@ -7,7 +7,7 @@ import { useApp } from "@/lib/app-state";
 import { townshipsQuery } from "@/lib/queries";
 import { addressesQueryKey, addressesTable, fetchAddresses, type Address } from "@/lib/addresses";
 import { useTownshipName } from "@/components/site/cards";
-import { EmptyState } from "@/components/site/bits";
+import { EmptyState, ErrorBox } from "@/components/site/bits";
 import { AccountLayout } from "@/components/site/account-layout";
 import { RequireAuth } from "@/components/site/shell";
 import { Button } from "@/components/ui/button";
@@ -64,15 +64,19 @@ function Addresses() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Address | null>(null);
   const [removing, setRemoving] = useState(false);
-  const refresh = () => qc.invalidateQueries({ queryKey: ["addresses"] });
+  const userId = session?.user.id;
+  const refresh = () => qc.invalidateQueries({ queryKey: addressesQueryKey(userId) });
 
-  const clearDefault = async (keep?: string) => {
-    let r = addressesTable().update({ is_default: false }).eq("user_id", session!.user.id);
-    if (keep) r = r.neq("id", keep);
-    await r;
+  const clearOtherDefaults = async (keep: string) => {
+    const { error } = await addressesTable()
+      .update({ is_default: false })
+      .eq("user_id", userId)
+      .eq("is_default", true)
+      .neq("id", keep);
+    if (error) throw error;
   };
   const save = async () => {
-    if (!edit) return;
+    if (!edit || !userId || busy || removing || !q.isSuccess) return;
     if (!edit.recipient_name.trim() || !edit.address.trim() || !edit.township_id) {
       toast.error(t("checkout.required"));
       return;
@@ -91,27 +95,41 @@ function Addresses() {
       address: edit.address.trim(),
       is_default: edit.is_default || first,
     };
-    const { data, error } = edit.id
-      ? await addressesTable().update(payload).eq("id", edit.id).select("id").single()
-      : await addressesTable()
-          .insert({ ...payload, user_id: session!.user.id })
-          .select("id")
-          .single();
-    if (!error && payload.is_default) await clearDefault(data.id);
-    setBusy(false);
-    if (error) {
+    try {
+      const { data, error } = edit.id
+        ? await addressesTable()
+            .update(payload)
+            .eq("user_id", userId)
+            .eq("id", edit.id)
+            .select("id")
+            .single()
+        : await addressesTable()
+            .insert({ ...payload, user_id: userId })
+            .select("id")
+            .single();
+      if (error || !data) throw error ?? new Error("Address write returned no row");
+      setEdit(null);
+      if (payload.is_default) {
+        try {
+          await clearOtherDefaults(data.id);
+        } catch {
+          toast.error(t("addr.default_cleanup_failed"));
+          return;
+        }
+      }
+      toast.success(t("account.saved"));
+    } catch {
       toast.error(t("err.generic"));
-      return;
+    } finally {
+      setBusy(false);
+      void refresh();
     }
-    toast.success(t("account.saved"));
-    setEdit(null);
-    refresh();
   };
   const remove = async (a: Address) => {
-    if (removing) return;
+    if (!userId || busy || removing) return;
     setRemoving(true);
     try {
-      const { error } = await addressesTable().delete().eq("id", a.id);
+      const { error } = await addressesTable().delete().eq("user_id", userId).eq("id", a.id);
       if (error) throw error;
       setDeleting(null);
       refresh();
@@ -122,10 +140,30 @@ function Addresses() {
     }
   };
   const makeDefault = async (a: Address) => {
-    await clearDefault(a.id);
-    await addressesTable().update({ is_default: true }).eq("id", a.id);
-    refresh();
+    if (!userId || busy || removing) return;
+    setBusy(true);
+    try {
+      // Keep the previous default until the replacement is confirmed.
+      const { data, error } = await addressesTable()
+        .update({ is_default: true })
+        .eq("user_id", userId)
+        .eq("id", a.id)
+        .select("id")
+        .single();
+      if (error || !data) throw error ?? new Error("Default address write returned no row");
+      try {
+        await clearOtherDefaults(a.id);
+      } catch {
+        toast.error(t("addr.default_cleanup_failed"));
+      }
+    } catch {
+      toast.error(t("err.generic"));
+    } finally {
+      setBusy(false);
+      void refresh();
+    }
   };
+  const multipleDefaults = (q.data ?? []).filter((address) => address.is_default).length > 1;
 
   return (
     <AccountLayout>
@@ -160,7 +198,11 @@ function Addresses() {
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-bold">{t("addr.title")}</h1>
           {!edit && (
-            <Button size="sm" onClick={() => setEdit({ ...blank })}>
+            <Button
+              size="sm"
+              disabled={!q.isSuccess || busy || removing}
+              onClick={() => setEdit({ ...blank })}
+            >
               <Plus className="size-4" />
               {t("addr.add")}
             </Button>
@@ -229,7 +271,7 @@ function Addresses() {
               {t("addr.make_default")}
             </label>
             <div className="flex gap-2">
-              <Button onClick={save} disabled={busy}>
+              <Button onClick={save} disabled={!q.isSuccess || busy || removing}>
                 {t("common.save")}
               </Button>
               <Button variant="outline" onClick={() => setEdit(null)}>
@@ -240,6 +282,8 @@ function Addresses() {
         )}
         {q.isLoading ? (
           <p className="py-10 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
+        ) : q.isError ? (
+          <ErrorBox onRetry={() => q.refetch()} />
         ) : !(q.data ?? []).length && !edit ? (
           <EmptyState text={t("addr.empty")} />
         ) : (
@@ -263,8 +307,13 @@ function Addresses() {
                     {[a.address, twName(a.township_id)].filter(Boolean).join(", ")}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1">
-                    {!a.is_default && (
-                      <Button size="sm" variant="ghost" onClick={() => makeDefault(a)}>
+                    {(!a.is_default || multipleDefaults) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy || removing}
+                        onClick={() => makeDefault(a)}
+                      >
                         <Star className="size-4" />
                         {t("addr.make_default")}
                       </Button>
@@ -272,6 +321,7 @@ function Addresses() {
                     <Button
                       size="sm"
                       variant="ghost"
+                      disabled={busy || removing}
                       onClick={() =>
                         setEdit({
                           id: a.id,
@@ -290,6 +340,7 @@ function Addresses() {
                     <Button
                       size="sm"
                       variant="ghost"
+                      disabled={busy || removing}
                       className="text-destructive"
                       onClick={() => setDeleting(a)}
                     >

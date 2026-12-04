@@ -615,6 +615,8 @@ const my = {
   "addr.label_ph": "ဥပမာ - အိမ်၊ ရုံး",
   "addr.default": "ပုံသေ",
   "addr.make_default": "ပုံသေလိပ်စာ ထားရန်",
+  "addr.default_cleanup_failed":
+    "ပုံသေလိပ်စာဟောင်းကို မဖယ်ရှားနိုင်ပါ။ အသုံးပြုလိုသော လိပ်စာကို ပုံသေအဖြစ် ထပ်ရွေးပါ။",
   "addr.empty": "သိမ်းထားသော လိပ်စာ မရှိသေးပါ။",
   "addr.saved": "သိမ်းထားသော လိပ်စာများ",
   "addr.save_this": "ဤလိပ်စာကို နောက်တစ်ခါအတွက် သိမ်းထားမည်",
@@ -1292,6 +1294,8 @@ const en: Record<TKey, string> = {
   "addr.label_ph": "e.g. Home, Office",
   "addr.default": "Default",
   "addr.make_default": "Set as default",
+  "addr.default_cleanup_failed":
+    "The previous default could not be cleared. Set your preferred address as default again.",
   "addr.empty": "No saved addresses yet.",
   "addr.saved": "Saved addresses",
   "addr.save_this": "Save this address for next time",
