@@ -16,12 +16,14 @@ import {
   AlertTriangle,
   ShoppingBag,
   BarChart3,
+  MoreHorizontal,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { categoriesQuery, shopCategoriesQuery, townshipsQuery } from "@/lib/queries";
 import {
   formatMMK,
@@ -64,6 +66,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { Database } from "@/integrations/supabase/types";
 
 type ShopRow = Database["public"]["Tables"]["shops"]["Row"];
@@ -350,6 +358,7 @@ function Dash({
 }) {
   const { t } = useApp();
   const { tab } = Route.useSearch();
+  const isMobile = useIsMobile();
   const [shopDraft, setShopDraft] = useState(emptyDraftState);
   const [receiptDraft, setReceiptDraft] = useState(emptyDraftState);
   const canLeaveShop = () => {
@@ -404,6 +413,15 @@ function Dash({
     },
   ];
   const active: Tab = tab ?? "sell";
+  // Keep both keyed panels mounted when the viewport changes, including an open POS sale.
+  const sell = [
+    <div key="today" className="order-last md:order-first">
+      <TodaySummary shopId={s.id} unread={alerts.shopMessages} />
+    </div>,
+    <div key="pos" className="min-w-0">
+      <PosSell shopId={s.id} />
+    </div>,
+  ];
   return (
     <div className="mx-auto min-w-0 max-w-7xl py-4 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-5 md:py-6">
       <aside className="hidden md:block">
@@ -486,33 +504,40 @@ function Dash({
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {t("nav.my_shop")}
             </p>
-            <h1 className="truncate font-display text-xl font-semibold md:text-2xl">{s.name}</h1>
+            <h1 className="wrap-anywhere font-display text-xl font-semibold md:text-2xl">{s.name}</h1>
             <div className="mt-1">
               <StatusBadge status={s.status} kind="shop" />
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {s.status === "approved" && (
-              <Button asChild variant="outline" size="sm" className="rounded-xl">
-                <Link to="/shops/$slug" params={{ slug: s.slug }}>
-                  <Eye className="size-4" />
-                  {t("merchant.view_customer")}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" aria-label={t("merchant.more_actions")}>
+                <MoreHorizontal aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {s.status === "approved" && (
+                <DropdownMenuItem asChild className="min-h-11">
+                  <Link to="/shops/$slug" params={{ slug: s.slug }}>
+                    <Eye aria-hidden className="size-4" />
+                    {t("merchant.view_customer")}
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem asChild className="min-h-11">
+                <Link to="/search">
+                  <ShoppingBag aria-hidden className="size-4" />
+                  {t("merchant.shop_market")}
                 </Link>
-              </Button>
-            )}
-            <Button asChild variant="ghost" size="sm" className="rounded-xl">
-              <Link to="/search">
-                <ShoppingBag className="size-4" />
-                {t("merchant.shop_market")}
-              </Link>
-            </Button>
-            {shops.length === 1 && (
-              <Button variant="ghost" size="sm" className="rounded-xl" onClick={openNew}>
-                <Plus className="size-4" />
-                {t("merchant.new_shop")}
-              </Button>
-            )}
-          </div>
+              </DropdownMenuItem>
+              {shops.length === 1 && (
+                <DropdownMenuItem className="min-h-11" onSelect={openNew}>
+                  <Plus aria-hidden className="size-4" />
+                  {t("merchant.new_shop")}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         {s.status === "pending" && (
           <p className="mb-4 rounded-md bg-gold-soft p-3 text-sm text-gold-foreground">
@@ -523,7 +548,7 @@ function Dash({
           aria-label={t("nav.my_shop")}
           className="merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-border/70 bg-background md:hidden"
         >
-          <div className="flex gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
+          <div className="grid grid-cols-3 gap-1 py-2">
             {TABS.map((id) => tiles.find((x) => x.id === id))
               .filter((x) => x !== undefined)
               .map((x) => {
@@ -534,26 +559,29 @@ function Dash({
                     to="/merchant"
                     search={{ tab: x.id }}
                     aria-current={on ? "page" : undefined}
-                    className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-medium transition ${
+                    className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-center text-xs font-medium leading-snug transition ${
                       on
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
                   >
-                    <x.icon className="size-4" />
-                    {x.label}
-                    {x.n > 0 && (
-                      <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
-                        {x.n}
-                      </span>
-                    )}
+                    <span className="flex items-center gap-1">
+                      <x.icon aria-hidden className="size-4" />
+                      {x.n > 0 && (
+                        <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
+                          {x.n}
+                        </span>
+                      )}
+                    </span>
+                    <span className="max-w-full wrap-anywhere">{x.label}</span>
                   </Link>
                 );
               })}
           </div>
         </nav>
-        {active === "sell" && <TodaySummary shopId={s.id} unread={alerts.shopMessages} />}
-        {active === "sell" && <PosSell key={s.id} shopId={s.id} />}
+        {active === "sell" && (
+          <div className="flex flex-col">{isMobile ? sell.reverse() : sell}</div>
+        )}
         {active === "orders" && <MerchantOrders shopId={s.id} />}
         {active === "chat" && <ChatInbox side="shop" shopId={s.id} />}
         {active === "products" && <MerchantProducts shop={s} />}

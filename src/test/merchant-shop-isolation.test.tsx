@@ -48,7 +48,10 @@ vi.mock("@/components/site/receipt-settings", () => ({
   ),
 }));
 vi.mock("@/lib/notify", () => ({ useUnreadCounts: () => ({ newOrders: 0, shopMessages: 0 }) }));
-vi.mock("@/components/site/pos", () => ({ confirmLeavePos: () => true }));
+vi.mock("@/components/site/pos", () => ({
+  confirmLeavePos: () => true,
+  PosSell: () => <input aria-label="Fixture POS search" />,
+}));
 vi.mock("@/components/site/chat", () => ({ ChatInbox: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mock.alert } }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -119,6 +122,32 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it("puts Sell ahead of Today on mobile and keeps the sale mounted across widths", async () => {
+  mock.search = "sell";
+  let notifyResize: (() => void) | undefined;
+  vi.stubGlobal("innerWidth", 390);
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    () =>
+      ({
+        addEventListener: (_type: string, handler: () => void) => {
+          notifyResize = handler;
+        },
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  );
+  mount();
+  const search = await screen.findByRole("textbox", { name: "Fixture POS search" });
+  const today = screen.getByRole("region", { name: translate("en", "merchant.today") });
+  expect(search.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.change(search, { target: { value: "unfinished sale" } });
+  vi.stubGlobal("innerWidth", 1280);
+  act(() => notifyResize?.());
+  expect(today.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "Fixture POS search" })).toBe(search);
+  expect(search).toHaveValue("unfinished sale");
 });
 
 it("loads Shop B fields and submits them to Shop B after discarding the Shop A draft", async () => {

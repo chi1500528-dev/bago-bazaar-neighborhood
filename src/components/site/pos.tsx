@@ -567,7 +567,10 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
         <p className="mb-2 text-sm font-semibold">{t("pos.cart")}</p>
         {cartList}
       </div>
-      <div className="border-t border-border/70" />
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 border-y border-border/70 py-3">
+        <span>{t("pos.total")}</span>
+        <b className="text-2xl tabular-nums">{formatMMK(total, lang)}</b>
+      </div>
       <p id="pos-pay" tabIndex={-1} className="text-sm font-semibold outline-hidden">
         {t("pos.pay")}
       </p>
@@ -639,10 +642,6 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
           </div>
         </div>
       )}
-      <div className="flex items-baseline justify-between border-t pt-3">
-        <span>{t("pos.total")}</span>
-        <b className="text-2xl tabular-nums">{formatMMK(total, lang)}</b>
-      </div>
       {typeof change === "number" && (
         <p className="flex justify-between text-sm">
           <span>{t("pos.change")}</span>
@@ -700,7 +699,7 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
         </Button>
       </div>
       <div
-        className={`grid grid-cols-1 gap-4 ${lines.length ? "pb-40" : "pb-24"} md:grid-cols-[minmax(0,1fr)_22rem] md:pb-0`}
+        className={`grid grid-cols-1 gap-4 ${lines.length ? "pb-40" : "pb-24"} md:grid-cols-[minmax(0,1fr)_minmax(14rem,40%)] md:pb-0 lg:grid-cols-[minmax(0,1fr)_22rem]`}
       >
         <div className="min-w-0 space-y-3">
           <Input
@@ -721,7 +720,7 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
             <p className="text-xs text-muted-foreground">{t("pos.search_limit")}</p>
           )}
           {displayedProducts.length > 0 && (
-            <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-5">
+            <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-5">
               {displayedProducts.map((p) => (
                 <li key={p.id}>
                   <button
@@ -738,6 +737,11 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
                     <span className="line-clamp-2 min-h-[2.25rem] text-xs font-medium leading-snug sm:text-sm">
                       {p.name}
                     </span>
+                    {p.sku && (
+                      <span className="w-full truncate text-xs tabular-nums text-muted-foreground">
+                        {p.sku}
+                      </span>
+                    )}
                     <span className="mt-auto flex w-full flex-wrap items-center justify-between gap-1">
                       <span className="text-xs font-semibold tabular-nums sm:text-sm">
                         {formatMMK(effectivePrice(p), lang)}
