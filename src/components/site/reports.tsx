@@ -22,7 +22,7 @@ import { notInstalled } from "@/lib/pos";
 import { stock } from "@/lib/stock";
 import { profitView } from "@/lib/domain/stock";
 import type { TKey } from "@/lib/i18n/dict";
-import { EmptyState } from "@/components/site/bits";
+import { EmptyState, ErrorBox } from "@/components/site/bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -36,7 +36,13 @@ function download(name: string, csv: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function MerchantReports({ shopId }: { shopId: string }) {
+export function MerchantReports({
+  shopId,
+  initialChannel = "pos",
+}: {
+  shopId: string;
+  initialChannel?: "pos" | "mkt";
+}) {
   const { t } = useApp();
   const [preset, setPreset] = useState<RangePreset>("today");
   const [custom, setCustom] = useState<DayRange>(presetRange("last7"));
@@ -85,7 +91,7 @@ export function MerchantReports({ shopId }: { shopId: string }) {
       {!ok ? (
         <p className="text-sm text-destructive">{t("rep.bad_range")}</p>
       ) : (
-        <Tabs defaultValue="pos">
+        <Tabs defaultValue={initialChannel}>
           <TabsList className="h-auto rounded-xl">
             <TabsTrigger value="pos" className="min-h-11 rounded-xl">
               {t("rep.pos")}
@@ -161,7 +167,18 @@ function PosReportView({ shopId, range }: { shopId: string; range: DayRange }) {
     return <p className="py-8 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   if (notInstalled(q.data?.error ?? null)) return <EmptyState text={t("rep.setup")} />;
   const d = q.data?.data;
-  if (!d) return <EmptyState text={t("err.generic")} />;
+  if (
+    q.isError ||
+    q.data?.error ||
+    !d ||
+    ![d.completed_total, d.completed_count, d.voided_count, d.voided_value].every(
+      Number.isFinite,
+    ) ||
+    !d.by_method ||
+    !Array.isArray(d.top_products) ||
+    !Array.isArray(d.sales)
+  )
+    return <ErrorBox onRetry={() => q.refetch()} />;
   const m = fullByMethod(d.by_method);
   const rec = methodsReconcile(m, d.completed_total);
   const reasons = d.sales.filter((s) => s.status === "voided" && s.void_reason);
@@ -260,7 +277,18 @@ function OrdersReportView({ shopId, range }: { shopId: string; range: DayRange }
     return <p className="py-8 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   if (notInstalled(q.data?.error ?? null)) return <EmptyState text={t("rep.setup")} />;
   const d = q.data?.data;
-  if (!d) return <EmptyState text={t("err.generic")} />;
+  if (
+    q.isError ||
+    q.data?.error ||
+    !d ||
+    ![d.completed_value, d.completed_count, d.merchandise_subtotal, d.delivery_fees].every(
+      Number.isFinite,
+    ) ||
+    !d.pipeline ||
+    !Array.isArray(d.top_products) ||
+    !Array.isArray(d.orders)
+  )
+    return <ErrorBox onRetry={() => q.refetch()} />;
   const cancelled = d.pipeline["cancelled"];
   return (
     <div className="mt-3 space-y-4">
@@ -353,6 +381,7 @@ function ProfitPanel({
     queryFn: () => stock.profit(shopId, range),
   });
   const f = q.data?.data?.[channel];
+  if (q.isError || q.data?.error) return <ErrorBox onRetry={() => q.refetch()} />;
   if (!f) return null;
   const v = profitView(f);
   if (v.kind === "none" && v.reason === "no_sales") return null;

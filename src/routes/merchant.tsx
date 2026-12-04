@@ -80,6 +80,9 @@ type DraftState = { dirty: boolean; busy: boolean };
 const emptyDraftState: DraftState = { dirty: false, busy: false };
 const TABS = ["sell", "orders", "products", "reports", "chat", "shop"] as const;
 type Tab = (typeof TABS)[number];
+type OrderView = "today" | "pending";
+type ReportChannel = "pos" | "mkt";
+type MerchantSearch = { tab?: Tab; low?: boolean; orderView?: OrderView; channel?: ReportChannel };
 
 export const Route = createFileRoute("/merchant")({
   head: () => ({
@@ -98,9 +101,15 @@ export const Route = createFileRoute("/merchant")({
       },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab; low?: boolean } => ({
+  validateSearch: (s: Record<string, unknown>): MerchantSearch => ({
     tab: TABS.includes(s["tab"] as Tab) ? (s["tab"] as Tab) : "sell",
     ...(s["low"] === true || s["low"] === "1" || s["low"] === 1 ? { low: true } : {}),
+    ...(s["tab"] === "orders" && (s["orderView"] === "today" || s["orderView"] === "pending")
+      ? { orderView: s["orderView"] }
+      : {}),
+    ...(s["tab"] === "reports" && (s["channel"] === "pos" || s["channel"] === "mkt")
+      ? { channel: s["channel"] }
+      : {}),
   }),
   component: () => (
     <RequireAuth>
@@ -242,9 +251,9 @@ function TodaySummary({ shopId, unread }: { shopId: string; unread: number }) {
           .lte("stock", LOW_STOCK_AT),
       ]);
       return {
-        today: today.count ?? 0,
-        pending: pending.count ?? 0,
-        low: prods.count ?? 0,
+        today: today.error ? null : today.count,
+        pending: pending.error ? null : pending.count,
+        low: prods.error ? null : prods.count,
       };
     },
   });
@@ -253,41 +262,74 @@ function TodaySummary({ shopId, unread }: { shopId: string; unread: number }) {
     queryKey: ["shop-today-money", shopId],
     refetchInterval: 60000,
     queryFn: async () => {
-      const [p, o] = await Promise.all([
-        pos.day(shopId),
-        reports.orders(shopId, presetRange("today")),
+      const range = presetRange("today");
+      const [p, o] = await Promise.allSettled([
+        pos.day(shopId, range.start),
+        reports.orders(shopId, range),
       ]);
-      return { pos: p.error ? null : p.data, online: o.error ? null : o.data };
+      const posStats = p.status === "fulfilled" && !p.value?.error ? p.value?.data : null;
+      const onlineStats = o.status === "fulfilled" && !o.value?.error ? o.value?.data : null;
+      return {
+        pos:
+          posStats && [posStats.revenue, posStats.count, posStats.voided].every(Number.isFinite)
+            ? posStats
+            : null,
+        online:
+          onlineStats &&
+          [
+            onlineStats.merchandise_subtotal,
+            onlineStats.completed_count,
+            onlineStats.delivery_fees,
+          ].every(Number.isFinite)
+            ? onlineStats
+            : null,
+      };
     },
   });
   const { lang } = useApp();
   const m = money.data;
   const cards = [
-    { label: t("merchant.today_orders"), n: d?.today, tab: "orders" as const, icon: Receipt },
+    {
+      label: t("merchant.today_orders"),
+      n: q.isError ? null : d?.today,
+      search: { tab: "orders", orderView: "today" },
+      icon: Receipt,
+    },
     {
       label: t("merchant.pending_orders"),
-      n: d?.pending,
-      tab: "orders" as const,
+      n: q.isError ? null : d?.pending,
+      search: { tab: "orders", orderView: "pending" },
       icon: Receipt,
       hot: (d?.pending ?? 0) > 0,
     },
     {
       label: t("merchant.unread"),
       n: unread,
-      tab: "chat" as const,
+      search: { tab: "chat" },
       icon: MessageCircle,
       hot: unread > 0,
     },
     {
       label: t("merchant.low_stock"),
       sub: t("merchant.low_stock_hint"),
-      n: d?.low,
-      tab: "products" as const,
-      low: true,
+      n: q.isError ? null : d?.low,
+      search: { tab: "products", low: true },
       icon: AlertTriangle,
       hot: (d?.low ?? 0) > 0,
     },
-  ];
+  ] satisfies {
+    label: string;
+    n: number | null | undefined;
+    search: MerchantSearch;
+    icon: typeof Receipt;
+    hot?: boolean;
+    sub?: string;
+  }[];
+  const posTotals = money.isError ? null : m?.pos;
+  const onlineTotals = money.isError ? null : m?.online;
+  const countsFailed = cards.some((card) => card.n === null);
+  const totalsFailed = posTotals === null || onlineTotals === null;
+  const unavailable = t("merchant.metric_unavailable");
   const mmk = (n: number | undefined) => (n == null ? "–" : formatMMK(n, lang));
   return (
     <section
@@ -296,29 +338,37 @@ function TodaySummary({ shopId, unread }: { shopId: string; unread: number }) {
     >
       <h2 className="mb-3 text-sm font-semibold text-muted-foreground">{t("merchant.today")}</h2>
       <div className="grid grid-cols-2 gap-4 divide-x divide-border/70">
-        <Link to="/merchant" search={{ tab: "reports" }} className="min-w-0 hover:text-primary">
+        <Link
+          to="/merchant"
+          search={{ tab: "reports", channel: "pos" }}
+          className="min-w-0 hover:text-primary"
+        >
           <p className="text-xs font-medium text-muted-foreground">{t("merchant.instore_today")}</p>
           <p className="mt-0.5 break-words text-lg font-semibold tabular-nums md:text-xl">
-            {mmk(m?.pos?.revenue)}
+            {posTotals === null ? unavailable : mmk(posTotals?.revenue)}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {t("rep.pos_total")} · {t("rep.tickets", { n: m?.pos?.count ?? 0 })}
-            {(m?.pos?.voided ?? 0) > 0 ? ` · ${t("rep.voided_count")}: ${m?.pos?.voided}` : ""}
-          </p>
+          {posTotals && (
+            <p className="text-xs text-muted-foreground">
+              {t("rep.pos_total")} · {t("rep.tickets", { n: posTotals.count })}
+              {posTotals.voided > 0 ? ` · ${t("rep.voided_count")}: ${posTotals.voided}` : ""}
+            </p>
+          )}
         </Link>
         <Link
           to="/merchant"
-          search={{ tab: "reports" }}
+          search={{ tab: "reports", channel: "mkt" }}
           className="min-w-0 pl-4 hover:text-primary"
         >
           <p className="text-xs font-medium text-muted-foreground">{t("merchant.online_today")}</p>
           <p className="mt-0.5 break-words text-lg font-semibold tabular-nums md:text-xl">
-            {mmk(m?.online?.merchandise_subtotal)}
+            {onlineTotals === null ? unavailable : mmk(onlineTotals?.merchandise_subtotal)}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {t("rep.subtotal")} · {t("rep.orders_n", { n: m?.online?.completed_count ?? 0 })} ·{" "}
-            {t("rep.fees")}: {mmk(m?.online?.delivery_fees)}
-          </p>
+          {onlineTotals && (
+            <p className="text-xs text-muted-foreground">
+              {t("rep.subtotal")} · {t("rep.orders_n", { n: onlineTotals.completed_count })} ·{" "}
+              {t("rep.fees")}: {mmk(onlineTotals.delivery_fees)}
+            </p>
+          )}
         </Link>
       </div>
       <div className="mt-3 flex flex-wrap gap-2 border-t border-border/70 pt-3">
@@ -326,18 +376,34 @@ function TodaySummary({ shopId, unread }: { shopId: string; unread: number }) {
           <Link
             key={c.label}
             to="/merchant"
-            search={{ tab: c.tab, ...("low" in c ? { low: true } : {}) }}
+            search={c.search}
             title={c.sub}
             className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm transition hover:border-primary/40 ${
               c.hot ? "border-gold/60 bg-gold-soft/50" : "border-border/70"
             }`}
           >
             <c.icon className="size-4 text-primary" />
-            <span className="font-semibold tabular-nums">{c.n ?? "–"}</span>
+            <span className="font-semibold tabular-nums">
+              {c.n === null ? unavailable : (c.n ?? "–")}
+            </span>
             <span className="text-muted-foreground">{c.label}</span>
           </Link>
         ))}
       </div>
+      {(countsFailed || totalsFailed) && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          disabled={q.isFetching || money.isFetching}
+          onClick={() => {
+            if (countsFailed) void q.refetch();
+            if (totalsFailed) void money.refetch();
+          }}
+        >
+          {t("common.retry")}
+        </Button>
+      )}
       <p className="mt-2 text-xs text-muted-foreground">
         {t("merchant.channels_note")} {t("rep.tz_note")}
       </p>
@@ -357,7 +423,7 @@ function Dash({
   onNew: () => void;
 }) {
   const { t } = useApp();
-  const { tab } = Route.useSearch();
+  const { tab, orderView, channel } = Route.useSearch();
   const isMobile = useIsMobile();
   const [shopDraft, setShopDraft] = useState(emptyDraftState);
   const [receiptDraft, setReceiptDraft] = useState(emptyDraftState);
@@ -504,7 +570,9 @@ function Dash({
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {t("nav.my_shop")}
             </p>
-            <h1 className="wrap-anywhere font-display text-xl font-semibold md:text-2xl">{s.name}</h1>
+            <h1 className="wrap-anywhere font-display text-xl font-semibold md:text-2xl">
+              {s.name}
+            </h1>
             <div className="mt-1">
               <StatusBadge status={s.status} kind="shop" />
             </div>
@@ -582,10 +650,22 @@ function Dash({
         {active === "sell" && (
           <div className="flex flex-col">{isMobile ? sell.reverse() : sell}</div>
         )}
-        {active === "orders" && <MerchantOrders shopId={s.id} />}
+        {active === "orders" && (
+          <MerchantOrders
+            key={orderView ?? "default"}
+            shopId={s.id}
+            initialView={orderView ?? null}
+          />
+        )}
         {active === "chat" && <ChatInbox side="shop" shopId={s.id} />}
         {active === "products" && <MerchantProducts shop={s} />}
-        {active === "reports" && <MerchantReports shopId={s.id} />}
+        {active === "reports" && (
+          <MerchantReports
+            key={channel ?? "default"}
+            shopId={s.id}
+            initialChannel={channel ?? "pos"}
+          />
+        )}
         {active === "shop" && (
           <div className="space-y-6">
             <ShopForm shop={s} onDraftState={setShopDraft} />
@@ -1283,23 +1363,30 @@ function ProductForm({
   );
 }
 
-function MerchantOrders({ shopId }: { shopId: string }) {
+function MerchantOrders({
+  shopId,
+  initialView,
+}: {
+  shopId: string;
+  initialView: OrderView | null;
+}) {
   const { t, lang } = useApp();
   const qc = useQueryClient();
   const [open, setOpen] = useState<string | null>(null);
-  const [filter, setFilter] = useState<OrderFilter | "all" | null>(null);
+  const [filter, setFilter] = useState<OrderFilter | "all" | "today" | null>(initialView);
   const pendingN = useQuery({
     queryKey: ["shop-orders", shopId, "pending-count"],
-    queryFn: async () =>
-      (
-        await supabase
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("shop_id", shopId)
-          .eq("status", "pending")
-      ).count ?? 0,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("shop_id", shopId)
+        .eq("status", "pending");
+      if (error) throw error;
+      return count;
+    },
   });
-  const f: OrderFilter | "all" = filter ?? ((pendingN.data ?? 0) > 0 ? "pending" : "all");
+  const f = filter ?? ((pendingN.data ?? 0) > 0 ? "pending" : "all");
   const q = useQuery({
     queryKey: ["shop-orders", shopId, f],
     enabled: filter !== null || pendingN.isFetched,
@@ -1308,7 +1395,13 @@ function MerchantOrders({ shopId }: { shopId: string }) {
         .from("orders")
         .select("id, order_no, status, total, delivery_method, recipient_name, created_at")
         .eq("shop_id", shopId);
-      if (f !== "all") qb = qb.in("status", [...ORDER_FILTERS[f]]);
+      if (f === "today") {
+        const { from, to } = rangeBounds(presetRange("today"));
+        qb = qb
+          .neq("status", "cancelled")
+          .gte("created_at", from.toISOString())
+          .lt("created_at", to.toISOString());
+      } else if (f !== "all") qb = qb.in("status", [...ORDER_FILTERS[f]]);
       const { data, error } = await qb.order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       return data;
@@ -1322,7 +1415,11 @@ function MerchantOrders({ shopId }: { shopId: string }) {
     );
     return () => clearInterval(id);
   }, [shopId, qc]);
-  const chips: (OrderFilter | "all")[] = ["all", ...(Object.keys(ORDER_FILTERS) as OrderFilter[])];
+  const chips: (OrderFilter | "all" | "today")[] = [
+    "all",
+    "today",
+    ...(Object.keys(ORDER_FILTERS) as OrderFilter[]),
+  ];
   return (
     <>
       <div className="mb-3 flex gap-2 overflow-x-auto overscroll-x-contain pb-1">
@@ -1334,12 +1431,17 @@ function MerchantOrders({ shopId }: { shopId: string }) {
             onClick={() => setFilter(c)}
             className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm ${f === c ? "border-primary bg-primary/10 font-medium text-primary" : "bg-card"}`}
           >
-            {c === "all" ? t("merchant.all") : t(`of.${c}` as TKey)}
+            {t(c === "all" ? "merchant.all" : c === "today" ? "rep.today" : `of.${c}`)}
             {c === "pending" && (pendingN.data ?? 0) > 0 ? ` (${pendingN.data})` : ""}
           </button>
         ))}
       </div>
-      {(q.data ?? []).length === 0 ? (
+      {f === "today" && <p className="mb-3 text-xs text-muted-foreground">{t("rep.tz_note")}</p>}
+      {q.isPending ? (
+        <p className="py-8 text-sm text-muted-foreground">{t("common.loading")}</p>
+      ) : q.isError ? (
+        <ErrorBox onRetry={() => q.refetch()} />
+      ) : (q.data ?? []).length === 0 ? (
         <EmptyState text={t("merchant.no_orders")} />
       ) : (
         <ul className="divide-y border-y bg-card">
@@ -1355,7 +1457,10 @@ function MerchantOrders({ shopId }: { shopId: string }) {
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {t(o.delivery_method === "delivery" ? "checkout.delivery" : "checkout.pickup")}{" "}
-                    · {new Date(o.created_at).toLocaleString()}
+                    ·{" "}
+                    {new Date(o.created_at).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
+                      timeZone: "Asia/Yangon",
+                    })}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">

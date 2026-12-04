@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { translate } from "@/lib/i18n/dict";
@@ -10,6 +10,10 @@ const mock = vi.hoisted(() => ({
   lookup: vi.fn(),
   update: vi.fn(),
   alert: vi.fn(),
+  summary: vi.fn(),
+  posDay: vi.fn(),
+  onlineReport: vi.fn(),
+  posReport: vi.fn(),
 }));
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({
@@ -21,7 +25,15 @@ vi.mock("@/lib/app-state", () => ({
 }));
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
-  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  Link: ({
+    children,
+    to,
+    search,
+  }: {
+    children: ReactNode;
+    to: string;
+    search?: Record<string, string>;
+  }) => <a href={search ? `${to}?${new URLSearchParams(search)}` : to}>{children}</a>,
 }));
 vi.mock("@/components/site/shell", () => ({
   RequireAuth: ({ children }: { children: ReactNode }) => children,
@@ -53,13 +65,35 @@ vi.mock("@/components/site/pos", () => ({
   PosSell: () => <input aria-label="Fixture POS search" />,
 }));
 vi.mock("@/components/site/chat", () => ({ ChatInbox: () => null }));
+vi.mock("@/lib/pos", () => ({ pos: { day: mock.posDay }, notInstalled: () => false }));
+vi.mock("@/lib/reports", () => ({ reports: { orders: mock.onlineReport, pos: mock.posReport } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mock.alert } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: vi.fn(),
-    from: () => ({
+    from: (table: string) => ({
       select: () => ({
-        eq: (_column: string, user: string) => ({ order: () => mock.lookup(user) }),
+        eq: (column: string, value: string) => {
+          if (table === "shops") return { order: () => mock.lookup(value) };
+          const filters: [string, string, unknown][] = [["eq", column, value]];
+          const add = (op: string) => (field: string, input: unknown) => {
+            filters.push([op, field, input]);
+            return request;
+          };
+          const request = {
+            eq: add("eq"),
+            neq: add("neq"),
+            gte: add("gte"),
+            lt: add("lt"),
+            lte: add("lte"),
+            in: add("in"),
+            order: () => request,
+            limit: () => mock.summary(table, filters),
+            then: (resolve: (value: unknown) => void) =>
+              Promise.resolve(mock.summary(table, filters)).then(resolve),
+          };
+          return request;
+        },
       }),
       update: (payload: unknown) => {
         let id: string;
@@ -116,13 +150,97 @@ beforeEach(() => {
   mock.lookup.mockReset().mockResolvedValue({ data: [shopA, shopB], error: null });
   mock.update.mockReset().mockResolvedValue({ data: { id: "shop-b" }, error: null });
   mock.alert.mockClear();
+  mock.summary.mockReset().mockResolvedValue({ error: null, count: 0, data: [] });
+  mock.posDay
+    .mockReset()
+    .mockResolvedValue({ data: { revenue: 0, count: 0, voided: 0 }, error: null });
+  mock.onlineReport.mockReset().mockResolvedValue({ data: null, error: new Error("offline") });
+  mock.posReport.mockReset().mockResolvedValue({ data: null, error: new Error("offline") });
   vi.spyOn(Route, "useSearch").mockImplementation(() => ({ tab: mock.search as "shop" }));
+});
+
+it("links to the exact Today, Pending and report views without showing failures as zero", async () => {
+  mock.search = "sell";
+  mock.summary.mockImplementation(async (table: string) =>
+    table === "products" ? { count: null, error: new Error("offline") } : { count: 0, error: null },
+  );
+  mount();
+  const summary = within(
+    await screen.findByRole("region", { name: translate("en", "merchant.today") }),
+  );
+  expect(summary.getByRole("link", { name: /Orders today/ })).toHaveAttribute(
+    "href",
+    "/merchant?tab=orders&orderView=today",
+  );
+  expect(summary.getByRole("link", { name: /Waiting to confirm/ })).toHaveAttribute(
+    "href",
+    "/merchant?tab=orders&orderView=pending",
+  );
+  expect(summary.getByRole("link", { name: /Online orders completed today/ })).toHaveAttribute(
+    "href",
+    "/merchant?tab=reports&channel=mkt",
+  );
+  expect(summary.getByRole("link", { name: /In-store.*today/i })).toHaveAttribute(
+    "href",
+    "/merchant?tab=reports&channel=pos",
+  );
+  expect(
+    await summary.findByRole("button", { name: translate("en", "common.retry") }),
+  ).toBeVisible();
+  expect(summary.getByRole("link", { name: /Online orders completed today/ })).toHaveTextContent(
+    "Unavailable",
+  );
+  expect(summary.getByRole("link", { name: /low.stock/i })).toHaveTextContent("Unavailable");
+  expect(summary.getByRole("link", { name: /Orders today/ })).toHaveTextContent("0");
+});
+
+it("uses the Yangon day and matching statuses from the order shortcut", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-03T18:00:00Z"));
+  const search = vi.mocked(Route.useSearch);
+  search.mockReturnValue({ tab: "orders", orderView: "today" });
+  const view = mount();
+  expect(await screen.findByRole("button", { name: "Today", pressed: true })).toBeVisible();
+  await waitFor(() =>
+    expect(mock.summary).toHaveBeenCalledWith("orders", [
+      ["eq", "shop_id", "shop-a"],
+      ["neq", "status", "cancelled"],
+      ["gte", "created_at", "2026-12-03T17:30:00.000Z"],
+      ["lt", "created_at", "2026-12-04T17:30:00.000Z"],
+    ]),
+  );
+  search.mockReturnValue({ tab: "orders", orderView: "pending" });
+  view.rerenderAccount();
+  await waitFor(() =>
+    expect(mock.summary).toHaveBeenCalledWith("orders", [
+      ["eq", "shop_id", "shop-a"],
+      ["in", "status", ["pending"]],
+    ]),
+  );
+  expect(
+    screen.getByRole("button", { name: translate("en", "of.pending"), pressed: true }),
+  ).toBeVisible();
+});
+
+it.each([
+  ["mkt", "rep.mkt"],
+  ["pos", "rep.pos"],
+] as const)("opens the %s report and retries a failed request", async (channel, label) => {
+  vi.mocked(Route.useSearch).mockReturnValue({ tab: "reports", channel });
+  mount();
+  const tab = await screen.findByRole("tab", { name: translate("en", label), selected: true });
+  expect(tab).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: translate("en", "common.retry") }));
+  const request = channel === "mkt" ? mock.onlineReport : mock.posReport;
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  expect(channel === "mkt" ? mock.posReport : mock.onlineReport).not.toHaveBeenCalled();
 });
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 it("puts Sell ahead of Today on mobile and keeps the sale mounted across widths", async () => {
