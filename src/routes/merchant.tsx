@@ -18,7 +18,7 @@ import {
   BarChart3,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
@@ -68,6 +68,8 @@ import type { Database } from "@/integrations/supabase/types";
 
 type ShopRow = Database["public"]["Tables"]["shops"]["Row"];
 type ProductRow = Database["public"]["Tables"]["products"]["Row"];
+type DraftState = { dirty: boolean; busy: boolean };
+const emptyDraftState: DraftState = { dirty: false, busy: false };
 const TABS = ["sell", "orders", "products", "reports", "chat", "shop"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -100,8 +102,13 @@ export const Route = createFileRoute("/merchant")({
 });
 
 function Merchant() {
-  const { t, session } = useApp();
-  const uid = session!.user.id;
+  const { session } = useApp();
+  const uid = session?.user.id;
+  return uid ? <MerchantWorkspace key={uid} uid={uid} /> : null;
+}
+
+function MerchantWorkspace({ uid }: { uid: string }) {
+  const { t } = useApp();
   const shops = useQuery({
     queryKey: ["my-shops", uid],
     queryFn: async () => {
@@ -111,19 +118,29 @@ function Merchant() {
         .eq("owner_id", uid)
         .order("created_at");
       if (error) throw error;
+      if (!data) throw new Error("Missing shop list");
       return data;
     },
   });
   const [picked, setPicked] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   useEffect(() => {
-    setPicked(localStorage.getItem(`bm.shop.${uid}`));
+    try {
+      setPicked(localStorage.getItem(`bm.shop.${uid}`));
+    } catch {
+      // Shop selection still works when the browser does not allow storage.
+    }
   }, [uid]);
   const pick = (id: string) => {
     setPicked(id);
     setCreating(false);
-    localStorage.setItem(`bm.shop.${uid}`, id);
+    try {
+      localStorage.setItem(`bm.shop.${uid}`, id);
+    } catch {
+      // This preference is optional for the current workspace.
+    }
   };
+  if (shops.isError) return <ErrorBox onRetry={() => void shops.refetch()} />;
   if (shops.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   const list = shops.data ?? [];
@@ -144,7 +161,7 @@ function Merchant() {
       </div>
     );
   const s = list.find((x) => x.id === picked) ?? list[0]!;
-  return <Dash s={s} shops={list} onPick={pick} onNew={() => setCreating(true)} />;
+  return <Dash key={s.id} s={s} shops={list} onPick={pick} onNew={() => setCreating(true)} />;
 }
 
 function ShopSwitcher({
@@ -333,6 +350,26 @@ function Dash({
 }) {
   const { t } = useApp();
   const { tab } = Route.useSearch();
+  const [shopDraft, setShopDraft] = useState(emptyDraftState);
+  const [receiptDraft, setReceiptDraft] = useState(emptyDraftState);
+  const canLeaveShop = () => {
+    if (shopDraft.busy || receiptDraft.busy) {
+      toast.error(t("merchant.shop_settings_saving"));
+      return false;
+    }
+    if (
+      (shopDraft.dirty || receiptDraft.dirty) &&
+      !window.confirm(t("merchant.discard_shop_settings"))
+    )
+      return false;
+    return confirmLeavePos(t);
+  };
+  const openShop = (id: string) => {
+    if (id !== s.id && canLeaveShop()) onPick(id);
+  };
+  const openNew = () => {
+    if (canLeaveShop()) onNew();
+  };
   const alerts = useUnreadCounts();
   const tiles = [
     { id: "sell" as const, label: t("pos.tab"), sub: t("pos.tile"), icon: Store, n: 0 },
@@ -429,7 +466,7 @@ function Dash({
             {shops.length === 1 && (
               <button
                 type="button"
-                onClick={() => confirmLeavePos(t) && onNew()}
+                onClick={openNew}
                 className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-muted"
               >
                 <Plus className="size-4" />
@@ -440,14 +477,7 @@ function Dash({
         </div>
       </aside>
       <div className="min-w-0">
-        {shops.length > 1 && (
-          <ShopSwitcher
-            s={s}
-            shops={shops}
-            onPick={(id) => confirmLeavePos(t) && onPick(id)}
-            onNew={() => confirmLeavePos(t) && onNew()}
-          />
-        )}
+        {shops.length > 1 && <ShopSwitcher s={s} shops={shops} onPick={openShop} onNew={openNew} />}
         <div className="mb-4 flex flex-wrap items-center gap-3 border-b pb-4 md:hidden">
           <div className="size-14 shrink-0 overflow-hidden rounded-xl border bg-muted">
             <MediaImg path={s.logo_url} alt="" className="size-full" />
@@ -477,12 +507,7 @@ function Dash({
               </Link>
             </Button>
             {shops.length === 1 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="rounded-xl"
-                onClick={() => confirmLeavePos(t) && onNew()}
-              >
+              <Button variant="ghost" size="sm" className="rounded-xl" onClick={openNew}>
                 <Plus className="size-4" />
                 {t("merchant.new_shop")}
               </Button>
@@ -535,8 +560,8 @@ function Dash({
         {active === "reports" && <MerchantReports shopId={s.id} />}
         {active === "shop" && (
           <div className="space-y-6">
-            <ShopForm shop={s} />
-            <ReceiptSettingsCard shopId={s.id} shop={s} />
+            <ShopForm shop={s} onDraftState={setShopDraft} />
+            <ReceiptSettingsCard shopId={s.id} shop={s} onDraftState={setReceiptDraft} />
           </div>
         )}
       </div>
@@ -544,12 +569,8 @@ function Dash({
   );
 }
 
-function ShopForm({ shop, onCreated }: { shop?: ShopRow; onCreated?: (id: string) => void }) {
-  const { t, pick, session } = useApp();
-  const qc = useQueryClient();
-  const cats = useQuery(categoriesQuery);
-  const towns = useQuery(townshipsQuery);
-  const [f, setF] = useState({
+function shopFields(shop?: ShopRow) {
+  return {
     name: shop?.name ?? "",
     description: shop?.description ?? "",
     category_id: shop?.category_id ?? "",
@@ -559,20 +580,46 @@ function ShopForm({ shop, onCreated }: { shop?: ShopRow; onCreated?: (id: string
     opening_hours: shop?.opening_hours ?? "",
     offers_delivery: shop?.offers_delivery ?? true,
     offers_pickup: shop?.offers_pickup ?? true,
-    delivery_fee: String(shop?.delivery_fee ?? 0),
     delivery_note: shop?.delivery_note ?? "",
     pickup_info: shop?.pickup_info ?? "",
     logo: shop?.logo_url ? [shop.logo_url] : [],
     cover: shop?.cover_url ? [shop.cover_url] : [],
-  });
+  };
+}
+
+function ShopForm({
+  shop,
+  onCreated,
+  onDraftState,
+}: {
+  shop?: ShopRow;
+  onCreated?: (id: string) => void;
+  onDraftState?: (state: DraftState) => void;
+}) {
+  const { t, pick, session } = useApp();
+  const qc = useQueryClient();
+  const cats = useQuery(categoriesQuery);
+  const towns = useQuery(townshipsQuery);
+  const [draft, setF] = useState<ReturnType<typeof shopFields>>();
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const mounted = useRef(false);
   useEffect(() => {
-    if (!shop && !f.township_id && towns.data) {
-      const b = towns.data.find((x) => x.slug === "bago");
-      if (b) setF((o) => ({ ...o, township_id: b.id }));
-    }
-  }, [shop, towns.data, f.township_id]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const base = shopFields(shop);
+  const f = { ...base, ...draft };
+  if (!shop && !f.township_id) f.township_id = towns.data?.find((x) => x.slug === "bago")?.id ?? "";
+  const dirty = !!shop && !!draft && JSON.stringify(draft) !== JSON.stringify(base);
+  useEffect(() => {
+    onDraftState?.({ dirty, busy });
+  }, [busy, dirty, onDraftState]);
+  useEffect(() => () => onDraftState?.(emptyDraftState), [onDraftState]);
   const save = async () => {
+    if (!session || submitting.current) return;
     if (!f.name.trim()) {
       toast.error(`${t("merchant.shop_name")}: ${t("checkout.required")}`);
       return;
@@ -581,6 +628,7 @@ function ShopForm({ shop, onCreated }: { shop?: ShopRow; onCreated?: (id: string
       toast.error(t("err.METHOD_UNAVAILABLE"));
       return;
     }
+    submitting.current = true;
     setBusy(true);
     const payload = {
       name: f.name.trim(),
@@ -592,40 +640,55 @@ function ShopForm({ shop, onCreated }: { shop?: ShopRow; onCreated?: (id: string
       opening_hours: f.opening_hours || null,
       offers_delivery: f.offers_delivery,
       offers_pickup: f.offers_pickup,
-      delivery_fee: 0,
+      delivery_fee: shop?.delivery_fee ?? 0,
       delivery_note: f.delivery_note || null,
       pickup_info: f.pickup_info || null,
-      is_food: top.find((c) => c.id === f.category_id)?.slug === "food",
+      is_food:
+        shop && f.category_id === base.category_id
+          ? shop.is_food
+          : top.find((c) => c.id === f.category_id)?.slug === "food",
       logo_url: f.logo[0] ?? null,
       cover_url: f.cover[0] ?? null,
     };
-    let error;
-    if (shop) {
-      ({ error } = await supabase
-        .from("shops")
-        .update(payload.name !== shop.name ? { ...payload, slug: slugify(payload.name) } : payload)
-        .eq("id", shop.id));
-    } else {
-      const res = await supabase
-        .from("shops")
-        .insert({ ...payload, owner_id: session!.user.id, slug: slugify(f.name) })
-        .select("id")
-        .single();
-      error = res.error;
-      if (res.data) onCreated?.(res.data.id);
+    try {
+      const auth = `Bearer ${session.access_token}`;
+      const result = shop
+        ? await supabase
+            .from("shops")
+            .update(
+              payload.name !== shop.name ? { ...payload, slug: slugify(payload.name) } : payload,
+            )
+            .eq("id", shop.id)
+            .eq("owner_id", session.user.id)
+            .setHeader("Authorization", auth)
+            .select("id")
+            .maybeSingle()
+        : await supabase
+            .from("shops")
+            .insert({ ...payload, owner_id: session.user.id, slug: slugify(f.name) })
+            .setHeader("Authorization", auth)
+            .select("id")
+            .single();
+      if (result.error || !result.data || (shop && result.data.id !== shop.id)) {
+        if (mounted.current) toast.error(t("err.generic"));
+        return;
+      }
+      await qc.invalidateQueries();
+      if (!mounted.current) return;
+      setF(undefined);
+      toast.success(t("account.saved"));
+      if (!shop) onCreated?.(result.data.id);
+    } catch {
+      if (mounted.current) toast.error(t("err.generic"));
+    } finally {
+      submitting.current = false;
+      if (mounted.current) setBusy(false);
     }
-    setBusy(false);
-    if (error) {
-      toast.error(t("err.generic"));
-      return;
-    }
-    toast.success(t("account.saved"));
-    qc.invalidateQueries();
   };
   const top = (cats.data ?? []).filter((c) => !c.parent_id);
   const sel = "h-9 w-full rounded-md border bg-card px-2 text-sm";
   return (
-    <div className="grid gap-5 border-b pb-6 sm:grid-cols-2">
+    <fieldset disabled={busy} className="grid min-w-0 gap-5 border-b pb-6 sm:grid-cols-2">
       <div className="space-y-1.5 sm:col-span-2">
         <Label>{t("merchant.shop_name")}</Label>
         <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
@@ -718,7 +781,7 @@ function ShopForm({ shop, onCreated }: { shop?: ShopRow; onCreated?: (id: string
           {busy ? t("common.loading") : shop ? t("common.save") : t("merchant.create")}
         </Button>
       </div>
-    </div>
+    </fieldset>
   );
 }
 

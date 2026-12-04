@@ -22,6 +22,7 @@ import { useApp } from "@/lib/app-state";
 import { townshipsQuery } from "@/lib/queries";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { authReturnPath } from "@/lib/domain/auth-return";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { playChime, setSoundOn, soundOn, useUnreadCounts } from "@/lib/notify";
@@ -549,6 +550,7 @@ export function PageShell({ children }: { children: ReactNode }) {
 /** Client-side gate for signed-in pages. Data is still protected by database rules. */
 export function RequireAuth({ role, children }: { role?: "admin"; children: ReactNode }) {
   const { session, authReady, roles, t } = useApp();
+  const returnTo = useRouterState({ select: (state) => authReturnPath(state.location.href) });
   const { data: rolesLoaded } = useQuery({ queryKey: ["roles", session?.user.id], enabled: false });
   if (!authReady)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
@@ -558,6 +560,7 @@ export function RequireAuth({ role, children }: { role?: "admin"; children: Reac
         <p className="mb-4 text-muted-foreground">{t("auth.required")}</p>
         <Link
           to="/auth"
+          search={returnTo ? { returnTo } : {}}
           className="inline-flex h-10 items-center rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground"
         >
           {t("nav.signin")}

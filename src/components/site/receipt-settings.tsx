@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import {
   normalizeReceipt,
-  RECEIPT_DEFAULTS,
   HEADER_MAX,
   FOOTER_MAX,
   type ReceiptSettings,
@@ -17,43 +17,130 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
-export function ReceiptSettingsCard({ shopId, shop }: { shopId: string; shop: PaperShop }) {
+type DraftState = { dirty: boolean; busy: boolean };
+type ReceiptSettingsProps = {
+  shopId: string;
+  shop: PaperShop;
+  onDraftState?: (state: DraftState) => void;
+};
+
+export function ReceiptSettingsCard(props: ReceiptSettingsProps) {
+  const { session } = useApp();
+  const accountId = session?.user.id;
+  return (
+    <ReceiptSettingsSession
+      key={JSON.stringify([accountId, props.shopId])}
+      {...props}
+      accountId={accountId}
+    />
+  );
+}
+
+function ReceiptSettingsSession({
+  shopId,
+  shop,
+  accountId,
+  onDraftState,
+}: ReceiptSettingsProps & { accountId: string | undefined }) {
   const { t } = useApp();
   const qc = useQueryClient();
+  const queryKey = ["receipt-settings", shopId, accountId] as const;
   const q = useQuery({
-    queryKey: ["receipt-settings", shopId],
+    queryKey,
+    enabled: !!accountId,
     queryFn: () => reports.receiptSettings(shopId),
   });
-  const [s, setS] = useState<ReceiptSettings>(RECEIPT_DEFAULTS);
+  const [draft, setDraft] = useState<ReceiptSettings | null>(null);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const active = useRef(true);
+  const notifyDraft = useRef(onDraftState);
+  const fieldsId = useId();
+  const dirty = draft !== null;
+
   useEffect(() => {
-    if (q.data && !q.data.error) setS(normalizeReceipt(q.data.data));
-  }, [q.data]);
-  if (q.isLoading) return null;
-  if (notInstalled(q.data?.error ?? null))
+    notifyDraft.current = onDraftState;
+    onDraftState?.({ dirty, busy });
+  }, [onDraftState, dirty, busy]);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      notifyDraft.current?.({ dirty: false, busy: false });
+    };
+  }, []);
+
+  if (q.isPending && accountId)
     return (
-      <section className="border-t py-6">
+      <section className="border-t py-6" aria-busy="true">
         <h2 className="mb-1 font-semibold">{t("rcpt.title")}</h2>
-        <p className="text-sm text-muted-foreground">{t("rep.setup")}</p>
+        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
       </section>
     );
+  if (!accountId || q.isError || !q.data || q.data.error)
+    return (
+      <section className="space-y-2 border-t py-6">
+        <h2 className="font-semibold">{t("rcpt.title")}</h2>
+        <p className="text-sm text-muted-foreground" role="status">
+          {t(notInstalled(q.data?.error ?? null) ? "rep.setup" : "err.generic")}
+        </p>
+        {accountId && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={q.isFetching}
+            onClick={() => void q.refetch()}
+          >
+            {t("common.retry")}
+          </Button>
+        )}
+      </section>
+    );
+  const loaded = normalizeReceipt(q.data.data);
+  const s = draft ?? loaded;
   const set = <K extends keyof ReceiptSettings>(k: K, v: ReceiptSettings[K]) =>
-    setS((o) => ({ ...o, [k]: v }));
+    setDraft((current) => {
+      const next = { ...(current ?? loaded), [k]: v };
+      return JSON.stringify(next) === JSON.stringify(loaded) ? null : next;
+    });
   const save = async () => {
+    if (saving.current || q.isFetching) return;
+    saving.current = true;
     setBusy(true);
-    const { error } = await reports.saveReceiptSettings(shopId, normalizeReceipt(s));
-    setBusy(false);
-    if (error) {
-      toast.error(t("err.generic"));
-      return;
+    try {
+      const { data: auth, error: authError } = await supabase.auth.getSession();
+      if (!active.current) return;
+      if (authError || auth.session?.user.id !== accountId || !auth.session.access_token) {
+        toast.error(t("err.generic"));
+        return;
+      }
+      const values = normalizeReceipt(s);
+      const { error } = await reports.saveReceiptSettings(
+        shopId,
+        values,
+        auth.session.access_token,
+      );
+      if (!active.current) return;
+      if (error) {
+        toast.error(t("err.generic"));
+        return;
+      }
+      await qc.cancelQueries({ queryKey, exact: true });
+      if (!active.current) return;
+      qc.setQueryData(queryKey, { data: values, error: null });
+      setDraft(null);
+      toast.success(t("rcpt.saved"));
+    } catch {
+      if (active.current) toast.error(t("err.generic"));
+    } finally {
+      saving.current = false;
+      if (active.current) setBusy(false);
     }
-    toast.success(t("rcpt.saved"));
-    qc.invalidateQueries({ queryKey: ["receipt-settings", shopId] });
   };
   const toggle = (k: "show_logo" | "show_phone" | "show_address", label: string) => (
     <label className="flex items-center justify-between gap-3 text-sm">
       <span>{label}</span>
-      <Switch checked={s[k]} onCheckedChange={(v) => set(k, v)} />
+      <Switch checked={s[k]} disabled={busy} onCheckedChange={(v) => set(k, v)} />
     </label>
   );
   return (
@@ -73,6 +160,8 @@ export function ReceiptSettingsCard({ shopId, shop }: { shopId: string; shop: Pa
                 type="button"
                 size="sm"
                 variant={s.lang === l ? "default" : "outline"}
+                disabled={busy}
+                aria-pressed={s.lang === l}
                 onClick={() => set("lang", l)}
               >
                 {l === "my" ? "မြန်မာ" : "English"}
@@ -89,6 +178,8 @@ export function ReceiptSettingsCard({ shopId, shop }: { shopId: string; shop: Pa
                 type="button"
                 size="sm"
                 variant={s.paper_width === w ? "default" : "outline"}
+                disabled={busy}
+                aria-pressed={s.paper_width === w}
                 onClick={() => set("paper_width", w)}
               >
                 {w}mm
@@ -97,26 +188,30 @@ export function ReceiptSettingsCard({ shopId, shop }: { shopId: string; shop: Pa
           </div>
         </div>
         <div className="space-y-1.5">
-          <Label>{t("rcpt.header")}</Label>
+          <Label htmlFor={`${fieldsId}-header`}>{t("rcpt.header")}</Label>
           <Textarea
+            id={`${fieldsId}-header`}
             rows={2}
             maxLength={HEADER_MAX}
             value={s.header_note}
+            disabled={busy}
             onChange={(e) => set("header_note", e.target.value)}
           />
         </div>
         <div className="space-y-1.5">
-          <Label>{t("rcpt.footer")}</Label>
+          <Label htmlFor={`${fieldsId}-footer`}>{t("rcpt.footer")}</Label>
           <Textarea
+            id={`${fieldsId}-footer`}
             rows={2}
             maxLength={FOOTER_MAX}
             value={s.footer_note}
+            disabled={busy}
             onChange={(e) => set("footer_note", e.target.value)}
           />
         </div>
         {toggle("show_phone", t("rcpt.show_phone"))}
         {toggle("show_address", t("rcpt.show_address"))}
-        <Button onClick={save} disabled={busy}>
+        <Button onClick={save} disabled={busy || q.isFetching}>
           {t("common.save")}
         </Button>
       </div>

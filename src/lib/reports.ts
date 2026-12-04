@@ -1,7 +1,7 @@
 // Read-only report calls. Functions come from the pending Milestone A SQL, so they are
 // not in the generated types yet; until applied, notInstalled() is true and the UI says so.
 import { supabase } from "@/integrations/supabase/client";
-import type { DayRange, PosCsvSale, OrderCsvRow } from "@/lib/domain/reports";
+import type { DayRange, PosCsvSale, OrderCsvRow, ReceiptSettings } from "@/lib/domain/reports";
 
 type Err = { message: string; code?: string } | null;
 type Res<T> = Promise<{ data: T | null; error: Err }>;
@@ -45,10 +45,19 @@ export const reports = {
     rpc<OrdersReport>("orders_report_range", args(shopId, r)),
   receiptSettings: async (shopId: string) => {
     const r = await from("shops").select("receipt_settings").eq("id", shopId).maybeSingle();
-    return { data: (r.data?.receipt_settings ?? null) as unknown, error: r.error as Err };
+    const error: Err =
+      r.error ?? (r.data ? null : { message: "Receipt settings shop unavailable" });
+    return { data: (r.data?.receipt_settings ?? null) as unknown, error };
   },
-  saveReceiptSettings: async (shopId: string, s: unknown) => {
-    const r = await from("shops").update({ receipt_settings: s }).eq("id", shopId);
-    return { error: r.error as Err };
+  saveReceiptSettings: async (shopId: string, s: ReceiptSettings, accessToken: string) => {
+    const r = await from("shops")
+      .update({ receipt_settings: s })
+      .eq("id", shopId)
+      .select("id")
+      .maybeSingle()
+      .setHeader("Authorization", `Bearer ${accessToken}`);
+    const error: Err =
+      r.error ?? (r.data?.id === shopId ? null : { message: "Receipt settings shop unavailable" });
+    return { error };
   },
 };

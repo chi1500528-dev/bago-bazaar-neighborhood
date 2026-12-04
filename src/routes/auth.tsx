@@ -5,6 +5,7 @@ import { Eye, EyeOff, Check, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { passwordOk } from "@/lib/domain/rules";
+import { authReturnPath } from "@/lib/domain/auth-return";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +13,10 @@ import { brandingAssets } from "@/lib/branding-assets";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string } => {
+    const returnTo = authReturnPath(search["returnTo"]);
+    return returnTo ? { returnTo } : {};
+  },
   head: () => ({
     meta: [
       { title: "Sign in · Bago Market" },
@@ -30,9 +35,15 @@ type Mode = "in" | "up" | "forgot";
 function AuthPage() {
   const { t, session } = useApp();
   const navigate = useNavigate();
+  const { returnTo } = Route.useSearch();
   const [mode, setMode] = useState<Mode>("in");
   useEffect(() => {
     if (!session) return;
+    if (returnTo) {
+      sessionStorage.setItem("bm-owner-landed", "1");
+      void navigate({ href: returnTo, replace: true });
+      return;
+    }
     let off = false;
     // Shop owners go straight to My Shop; everyone else to the market.
     supabase
@@ -50,7 +61,7 @@ function AuthPage() {
     return () => {
       off = true;
     };
-  }, [session, navigate]);
+  }, [session, navigate, returnTo]);
   const title =
     mode === "in"
       ? t("auth.title")

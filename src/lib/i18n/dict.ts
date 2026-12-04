@@ -253,6 +253,9 @@ const my = {
   "of.cancelled": "ပယ်ဖျက်",
   "merchant.switch_shop": "ဆိုင်ရွေးရန်",
   "merchant.new_shop": "ဆိုင်အသစ် ဖွင့်မည်",
+  "merchant.discard_shop_settings":
+    "မသိမ်းရသေးသော ဆိုင် သို့မဟုတ် ပြေစာ ဆက်တင်များကို ပယ်ဖျက်ပြီး ဆိုင်ပြောင်းမလား။",
+  "merchant.shop_settings_saving": "ဆိုင် သို့မဟုတ် ပြေစာ ဆက်တင် သိမ်းဆည်းပြီးသည်အထိ စောင့်ပါ။",
   "merchant.shop_market": "ဈေးဝယ်ရန် သွားမည်",
   "account.title": "ကျွန်ုပ်၏အကောင့်",
   "account.language": "ဘာသာစကား",
@@ -912,6 +915,8 @@ const en: Record<TKey, string> = {
   "of.cancelled": "Cancelled",
   "merchant.switch_shop": "Choose shop",
   "merchant.new_shop": "Open another shop",
+  "merchant.discard_shop_settings": "Leave this shop and discard unsaved shop or receipt changes?",
+  "merchant.shop_settings_saving": "Wait for the shop or receipt settings to finish saving.",
   "merchant.shop_market": "Go shopping",
   "account.title": "My account",
   "account.language": "Language",
