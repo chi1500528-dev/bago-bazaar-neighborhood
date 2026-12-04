@@ -126,18 +126,22 @@ export function Section({
   children,
   variant = "default",
   icon: Icon,
+  className,
 }: {
-  title: string;
+  title: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   variant?: "default" | "marketplace";
   icon?: LucideIcon;
+  className?: string;
 }) {
   return (
-    <section className={variant === "marketplace" ? "py-3 md:py-4" : "py-8 md:py-12"}>
+    <section
+      className={cn(variant === "marketplace" ? "py-3 md:py-4" : "py-8 md:py-12", className)}
+    >
       <div
         className={cn(
-          "flex items-center justify-between gap-3",
+          "section-heading flex items-center justify-between gap-3",
           variant === "marketplace" ? "mb-3" : "mb-5 border-b border-border/70 pb-3",
         )}
       >

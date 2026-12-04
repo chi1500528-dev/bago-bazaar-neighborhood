@@ -18,6 +18,11 @@ export const emptyCatalogFilters: CatalogFilters = {
   inStock: false,
   method: "",
 };
+
+export function catalogFilterSearchParam(filters: CatalogFilters) {
+  return Object.values(filters).some(Boolean) ? filters : undefined;
+}
+
 export type CatalogScope = {
   q?: string;
   shopId?: string;

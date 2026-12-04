@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "./bits";
+import { MobileHomeSearch } from "./home-search";
 import { useApp } from "@/lib/app-state";
 import { townshipsQuery } from "@/lib/queries";
 import { supabase } from "@/integrations/supabase/client";
@@ -260,7 +261,7 @@ function MyShopLink() {
   );
 }
 
-export function Header() {
+export function Header({ mobileHome = false }: { mobileHome?: boolean } = {}) {
   const { t } = useApp();
   const [searchOpen, setSearchOpen] = useState(false);
   return (
@@ -268,7 +269,7 @@ export function Header() {
       className="site-header sticky top-0 z-40 border-b border-border/70 bg-surface"
       style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
     >
-      <div className="container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3 md:gap-5">
+      <div className="home-logo-row container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3 md:gap-5">
         <div
           className={cn("min-w-0 flex-1 sm:flex-none sm:shrink-0", searchOpen && "hidden md:block")}
         >
@@ -294,17 +295,19 @@ export function Header() {
             searchOpen && "hidden md:flex",
           )}
         >
-          <Button
-            variant="ghost"
-            size="icon"
-            className="md:hidden"
-            title={t("common.search")}
-            aria-label={t("common.search")}
-            aria-expanded={searchOpen}
-            onClick={() => setSearchOpen(true)}
-          >
-            <Search />
-          </Button>
+          {!mobileHome && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              title={t("common.search")}
+              aria-label={t("common.search")}
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen(true)}
+            >
+              <Search />
+            </Button>
+          )}
           <Link
             to="/categories"
             className="hidden h-11 items-center rounded-xl px-3 text-sm font-medium hover:bg-accent lg:inline-flex"
@@ -330,11 +333,16 @@ export function Header() {
           </span>
         </nav>
       </div>
+      {mobileHome && (
+        <div className="container-page pb-2.5 md:hidden">
+          <MobileHomeSearch />
+        </div>
+      )}
     </header>
   );
 }
 
-export function BottomNav() {
+export function BottomNav({ mobileHome = false }: { mobileHome?: boolean } = {}) {
   const { t, cart, roles } = useApp();
   const isOwner = roles.includes("merchant");
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -349,7 +357,7 @@ export function BottomNav() {
       icon: LayoutGrid,
       active: path.startsWith("/categories") || path.startsWith("/c/"),
     },
-    isOwner
+    isOwner && !mobileHome
       ? {
           to: "/merchant",
           label: t("nav.my_shop"),
@@ -376,31 +384,45 @@ export function BottomNav() {
       label: t("nav.account"),
       icon: User,
       active: path.startsWith("/account") || path === "/auth",
-      badge: isOwner ? c.messages : alerts,
+      badge: isOwner && !mobileHome ? c.messages : alerts,
     },
   ];
   return (
     <nav
-      className="marketplace-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t md:hidden"
-      style={{
-        paddingBottom:
-          "max(0.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
-      }}
+      className={cn(
+        "marketplace-bottom-nav fixed inset-x-0 bottom-0 z-40 md:hidden",
+        mobileHome ? "home-bottom-nav" : "border-t",
+      )}
+      style={
+        mobileHome
+          ? undefined
+          : {
+              paddingBottom:
+                "max(0.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
+            }
+      }
     >
-      <ul className="mx-2 grid grid-cols-5 rounded-2xl bg-card shadow-marketplace">
+      <ul
+        className={cn(
+          "grid grid-cols-5 bg-card shadow-marketplace",
+          mobileHome ? "rounded-[2rem] border border-hairline/80" : "mx-2 rounded-2xl",
+        )}
+      >
         {items.map((it) => (
           <li key={it.to}>
             <Link
               to={it.to}
               className={cn(
                 "relative flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 py-0.5 text-xs leading-[18px]",
+                mobileHome && "home-nav-tab rounded-[1.65rem]",
+                mobileHome && it.active && "bg-primary-soft",
                 it.active ? "font-semibold text-primary" : "font-medium text-foreground/70",
               )}
             >
               <span
                 className={cn(
                   "grid h-7 w-11 place-items-center rounded-full",
-                  it.active && "bg-primary-soft",
+                  it.active && !mobileHome && "bg-primary-soft",
                 )}
               >
                 <it.icon className="size-5" strokeWidth={it.active ? 2.4 : 2} />
@@ -528,21 +550,32 @@ const WORKSPACE =
 export function PageShell({ children }: { children: ReactNode }) {
   const { t } = useApp();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const mobileHome = path === "/";
   return (
-    <div className="relative isolate flex min-h-screen min-w-0 flex-col">
-      <MarketplaceBackground workspace={WORKSPACE.test(path)} />
-      <Header />
+    <div
+      className={cn(
+        "relative isolate flex min-h-screen min-w-0 flex-col",
+        mobileHome && "mobile-home-shell",
+      )}
+    >
+      <MarketplaceBackground workspace={WORKSPACE.test(path)} desktopOnly={mobileHome} />
+      <Header key={mobileHome ? "home" : "shared"} mobileHome={mobileHome} />
       <main className="container-page min-w-0 flex-1 pb-8">
         <BackButton />
         {children}
       </main>
-      <div className="container-page pb-24 md:hidden">
-        <nav aria-label={t("footer.utilities")} className="grid grid-cols-2 gap-x-3 border-t py-4">
-          <MobileUtilityLinks />
-        </nav>
-      </div>
+      {!mobileHome && (
+        <div className="container-page pb-24 md:hidden">
+          <nav
+            aria-label={t("footer.utilities")}
+            className="grid grid-cols-2 gap-x-3 border-t py-4"
+          >
+            <MobileUtilityLinks />
+          </nav>
+        </div>
+      )}
       <Footer />
-      <BottomNav />
+      <BottomNav mobileHome={mobileHome} />
     </div>
   );
 }

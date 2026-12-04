@@ -14,7 +14,7 @@ import {
 import { EmptyState, ErrorBox, LoadingGrid } from "./bits";
 import { ProductCard, useAddToCart } from "./cards";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { CatalogFilterFields, CatalogFilterSheet } from "./catalog-filters";
 
 const control =
   "min-h-11 w-full min-w-0 rounded-lg border bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";
@@ -24,13 +24,19 @@ export function ProductBrowser({
   q,
   shopId,
   shopCategories = [],
-}: CatalogScope & { shopCategories?: { id: string; name: string }[] }) {
+  appliedFilters,
+  onFiltersChange,
+}: CatalogScope & {
+  shopCategories?: { id: string; name: string }[];
+  appliedFilters?: CatalogFilters;
+  onFiltersChange?: (filters: CatalogFilters) => void;
+}) {
   const { t, pick } = useApp();
   const { add, dialog } = useAddToCart();
   const categories = useQuery(categoriesQuery);
-  const [filters, setFilters] = useState<CatalogFilters>({ ...emptyCatalogFilters });
-  const [draft, setDraft] = useState<CatalogFilters>({ ...emptyCatalogFilters });
-  const [open, setOpen] = useState(false);
+  const [localFilters, setLocalFilters] = useState(emptyCatalogFilters);
+  const filters = appliedFilters ?? localFilters;
+  const setFilters = onFiltersChange ?? setLocalFilters;
   const [sort, setSort] = useState<CatalogSort>("relevance");
   const [shopSearch, setShopSearch] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
@@ -38,6 +44,7 @@ export function ProductBrowser({
   const options = shopId
     ? shopCategories
     : all.map((c) => ({ id: c.id, name: pick(c.name_my, c.name_en) }));
+  const filterCategories = !categoryIds || shopId ? options : [];
   const selectedIds = filters.category
     ? [filters.category, ...all.filter((c) => c.parent_id === filters.category).map((c) => c.id)]
     : categoryIds;
@@ -50,75 +57,6 @@ export function ProductBrowser({
   const query = useInfiniteQuery(catalogQuery(scope, filters, sort));
   const items = uniqueCatalogProducts(query.data?.pages ?? []);
   const active = Object.entries(filters).filter(([, value]) => Boolean(value));
-  const change = (value: CatalogFilters, mobile: boolean) =>
-    mobile ? setDraft(value) : setFilters(value);
-  const fields = (value: CatalogFilters, mobile: boolean) => (
-    <div className="space-y-5">
-      {(!categoryIds || shopId) && options.length > 0 && (
-        <label className="block space-y-2 text-sm font-semibold">
-          <span>{t(shopId ? "catalog.shop_categories" : "filter.category")}</span>
-          <select
-            aria-label={t("filter.category")}
-            className={control}
-            value={value.category}
-            onChange={(e) => change({ ...value, category: e.target.value }, mobile)}
-          >
-            <option value="">{t("filter.all")}</option>
-            {options.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-semibold">{t("filter.price")}</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {(["min", "max"] as const).map((key) => (
-            <input
-              key={key}
-              aria-label={t(key === "min" ? "filter.min" : "filter.max")}
-              inputMode="numeric"
-              className={control}
-              placeholder={t(key === "min" ? "filter.min" : "filter.max")}
-              value={value[key]}
-              onChange={(e) =>
-                change({ ...value, [key]: e.target.value.replace(/\D/g, "") }, mobile)
-              }
-            />
-          ))}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend className="text-sm font-semibold">{t("filter.availability")}</legend>
-        <label className="flex min-h-11 items-center gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
-            checked={value.inStock}
-            onChange={(e) => change({ ...value, inStock: e.target.checked }, mobile)}
-          />
-          {t("filter.in_stock")}
-        </label>
-      </fieldset>
-      <label className="block space-y-2 text-sm font-semibold">
-        <span>{t("filter.method")}</span>
-        <select
-          aria-label={t("filter.method")}
-          className={control}
-          value={value.method}
-          onChange={(e) =>
-            change({ ...value, method: e.target.value as CatalogFilters["method"] }, mobile)
-          }
-        >
-          <option value="">{t("filter.all")}</option>
-          <option value="delivery">{t("shop.delivery")}</option>
-          <option value="pickup">{t("shop.pickup")}</option>
-        </select>
-      </label>
-    </div>
-  );
   const chipLabel = (key: string, value: string | boolean) =>
     key === "category"
       ? options.find((c) => c.id === value)?.name
@@ -135,7 +73,12 @@ export function ProductBrowser({
           <SlidersHorizontal className="size-5" />
           {t("filter.title")}
         </h3>
-        {fields(filters, false)}
+        <CatalogFilterFields
+          filters={filters}
+          onChange={setFilters}
+          categories={filterCategories}
+          shopCategories={Boolean(shopId)}
+        />
         {active.length > 0 && (
           <Button
             variant="ghost"
@@ -179,18 +122,19 @@ export function ProductBrowser({
           </form>
         )}
         <div className="mb-3 flex min-w-0 items-center gap-2">
-          <Button
-            variant="outline"
-            className="shrink-0 lg:hidden"
-            onClick={() => {
-              setDraft({ ...filters });
-              setOpen(true);
-            }}
-          >
-            <SlidersHorizontal className="size-4" />
-            {t("filter.title")}
-            {active.length > 0 && <span className="tabular-nums">({active.length})</span>}
-          </Button>
+          <CatalogFilterSheet
+            filters={filters}
+            onApply={setFilters}
+            categories={filterCategories}
+            shopCategories={Boolean(shopId)}
+            trigger={
+              <Button variant="outline" className="shrink-0 lg:hidden">
+                <SlidersHorizontal className="size-4" />
+                {t("filter.title")}
+                {active.length > 0 && <span className="tabular-nums">({active.length})</span>}
+              </Button>
+            }
+          />
           <label className="ml-auto flex min-w-0 items-center gap-2 text-sm">
             <span className="hidden sm:inline">{t("filter.sort")}</span>
             <select
@@ -258,34 +202,6 @@ export function ProductBrowser({
           </>
         )}
       </div>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent
-          side="bottom"
-          aria-describedby={undefined}
-          className="catalog-filter-sheet flex max-h-[85dvh] flex-col gap-0 rounded-t-2xl p-0"
-        >
-          <div className="border-b px-5 py-4 pr-12">
-            <SheetTitle className="flex items-center gap-2">
-              <SlidersHorizontal className="size-5 text-primary" />
-              {t("filter.title")}
-            </SheetTitle>
-          </div>
-          <div className="min-h-0 overflow-y-auto p-5">{fields(draft, true)}</div>
-          <div className="catalog-filter-footer grid grid-cols-2 gap-3 border-t bg-surface px-5 pt-4">
-            <Button variant="outline" onClick={() => setDraft({ ...emptyCatalogFilters })}>
-              {t("filter.clear")}
-            </Button>
-            <Button
-              onClick={() => {
-                setFilters({ ...draft });
-                setOpen(false);
-              }}
-            >
-              {t("filter.apply")}
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }

@@ -10,9 +10,21 @@ import { categoriesQuery, SHOP_FIELDS, type Shop } from "@/lib/queries";
 import { Section } from "@/components/site/bits";
 import { ShopCard } from "@/components/site/cards";
 import { ProductBrowser } from "@/components/site/browser";
+import { catalogFilterSearchParam, emptyCatalogFilters } from "@/lib/catalog";
+
+const filterSearch = z
+  .object({
+    category: z.union([z.literal(""), z.string().uuid()]).catch(""),
+    min: z.string().regex(/^\d*$/).catch(""),
+    max: z.string().regex(/^\d*$/).catch(""),
+    inStock: z.boolean().catch(false),
+    method: z.enum(["", "delivery", "pickup"]).catch(""),
+  })
+  .optional()
+  .catch(undefined);
 
 export const Route = createFileRoute("/search")({
-  validateSearch: z.object({ q: z.string().optional().catch("") }),
+  validateSearch: z.object({ q: z.string().optional().catch(""), filters: filterSearch }),
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -35,14 +47,19 @@ export const Route = createFileRoute("/search")({
 });
 
 function SearchPage() {
-  const { q = "" } = Route.useSearch();
+  const { q = "", filters } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { t, pick } = useApp();
   const [input, setInput] = useState(q);
   useEffect(() => setInput(q), [q]);
   useEffect(() => {
+    const nextQuery = input.trim();
+    if (nextQuery === q) return;
     const id = setTimeout(() => {
-      if (input.trim() !== q) navigate({ search: { q: input.trim() }, replace: true });
+      void navigate({
+        search: (previous) => ({ ...previous, q: nextQuery || undefined }),
+        replace: true,
+      });
     }, 350);
     return () => clearTimeout(id);
   }, [input, q, navigate]);
@@ -81,7 +98,7 @@ function SearchPage() {
         <input
           type="search"
           aria-label={t("nav.search_placeholder")}
-          autoFocus
+          autoFocus={!filters}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("nav.search_placeholder")}
@@ -112,7 +129,16 @@ function SearchPage() {
         </Section>
       )}
       <Section variant="marketplace" title={t("search.products")}>
-        <ProductBrowser q={q} />
+        <ProductBrowser
+          q={q}
+          appliedFilters={filters ?? emptyCatalogFilters}
+          onFiltersChange={(next) =>
+            void navigate({
+              search: { q: input.trim() || undefined, filters: catalogFilterSearchParam(next) },
+              replace: true,
+            })
+          }
+        />
       </Section>
     </div>
   );

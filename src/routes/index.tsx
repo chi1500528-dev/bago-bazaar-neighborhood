@@ -80,19 +80,20 @@ function Home() {
   const arrivals = uniqueArrivals(products.data ?? []);
 
   return (
-    <div className="relative isolate min-w-0">
+    <div className="home-content relative isolate min-w-0">
       {dialog}
       <section className="pb-1">
         <div className="homepage-hero overflow-hidden rounded-2xl border border-hairline shadow-marketplace">
           <HomepageHeroArt alt={t("hero.art_alt")} />
           <div className="homepage-hero-copy">
             <h1 className="font-bold text-heading">{t("hero.title")}</h1>
-            <p className="mt-2 text-sm leading-relaxed text-foreground md:text-base">
-              {t("hero.sub")}
+            <p className="homepage-hero-description mt-2 text-sm leading-relaxed text-foreground md:text-base">
+              <span className="md:hidden">{t("hero.sub_mobile")}</span>
+              <span className="hidden md:inline">{t("hero.sub")}</span>
             </p>
             <Button
               asChild
-              className="mt-3 h-auto min-h-11 w-fit max-w-full whitespace-normal rounded-full px-3 py-2 text-sm font-bold md:mt-4 md:px-5 md:text-base"
+              className="homepage-hero-action mt-3 h-auto min-h-11 w-fit max-w-full whitespace-normal rounded-full px-3 py-2 text-sm font-bold md:mt-4 md:px-5 md:text-base"
             >
               <Link to="/search">
                 {t("hero.shop")} <ArrowRight className="shrink-0" />
@@ -105,20 +106,29 @@ function Home() {
       {(top.length > 0 || cats.isLoading || cats.isError) && (
         <Section
           variant="marketplace"
+          className="home-section"
           icon={LayoutGrid}
-          title={t("home.categories")}
+          title={
+            <>
+              <span className="md:hidden">{t("home.categories_mobile")}</span>
+              <span className="hidden md:inline">{t("home.categories")}</span>
+            </>
+          }
           action={<SeeAll to="/categories" />}
         >
           {cats.isError ? (
             <ErrorBox onRetry={() => cats.refetch()} />
           ) : cats.isLoading ? (
-            <div className="flex gap-3" aria-busy="true">
+            <div className="home-category-rail flex gap-3" aria-busy="true">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="size-20 shrink-0 animate-pulse rounded-lg bg-muted" />
+                <div
+                  key={i}
+                  className="home-category-card size-20 shrink-0 animate-pulse rounded-lg bg-muted"
+                />
               ))}
             </div>
           ) : (
-            <ScrollRail>
+            <ScrollRail className="home-category-rail">
               {top.map((c) => {
                 const key = SHORT_CATEGORIES[c.slug];
                 return (
@@ -126,9 +136,9 @@ function Home() {
                     key={c.id}
                     to="/c/$slug"
                     params={{ slug: c.slug }}
-                    className="group flex w-[calc((100%-2rem)/3.5)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-hairline bg-surface p-1.5 text-center shadow-marketplace sm:w-28 md:w-32 lg:w-36"
+                    className="home-category-card group flex w-[calc((100%-2rem)/3.5)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-hairline bg-surface p-1.5 text-center shadow-marketplace sm:w-28 md:w-32 lg:w-36"
                   >
-                    <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-xl bg-surface text-primary">
+                    <span className="home-category-image grid aspect-square w-full place-items-center overflow-hidden rounded-xl bg-surface text-primary">
                       <CategoryArtwork
                         slug={c.slug}
                         icon={c.icon}
@@ -136,8 +146,17 @@ function Home() {
                         variant="square"
                       />
                     </span>
-                    <span className="min-w-0 break-words px-0.5 py-2 text-xs font-semibold leading-relaxed md:text-sm group-hover:text-primary">
-                      {key ? t(key) : pick(c.name_my, c.name_en)}
+                    <span className="home-category-label min-w-0 break-words px-0.5 py-2 text-xs font-semibold leading-relaxed md:text-sm group-hover:text-primary">
+                      {c.slug === "fashion" ? (
+                        <>
+                          <span className="md:hidden">{t("home.cat.fashion_mobile")}</span>
+                          <span className="hidden md:inline">{t("home.cat.fashion")}</span>
+                        </>
+                      ) : key ? (
+                        t(key)
+                      ) : (
+                        pick(c.name_my, c.name_en)
+                      )}
                     </span>
                   </Link>
                 );
@@ -148,7 +167,12 @@ function Home() {
       )}
 
       {(promos.data ?? []).length > 0 && (
-        <Section variant="marketplace" icon={Sparkles} title={t("home.promos")}>
+        <Section
+          variant="marketplace"
+          className="home-section"
+          icon={Sparkles}
+          title={t("home.promos")}
+        >
           <div className="storefront-scroll flex min-w-0 snap-x gap-3 overflow-x-auto pb-1">
             {(promos.data ?? []).map((p) => (
               <a
@@ -176,13 +200,18 @@ function Home() {
       )}
 
       {(featured.length > 0 || shops.isLoading || shops.isError) && (
-        <Section variant="marketplace" icon={Store} title={t("home.featured_shops")}>
+        <Section
+          variant="marketplace"
+          className="home-section home-featured"
+          icon={Store}
+          title={t("home.featured_shops")}
+        >
           {shops.isLoading ? (
             <LoadingGrid />
           ) : shops.isError ? (
             <ErrorBox onRetry={() => shops.refetch()} />
           ) : (
-            <ScrollRail>
+            <ScrollRail className="home-shop-rail">
               {featured.map((shop) => (
                 <ShopCard key={shop.id} s={shop} variant="homepage" />
               ))}
@@ -192,13 +221,18 @@ function Home() {
       )}
 
       {(arrivals.length > 0 || products.isLoading || products.isError) && (
-        <Section variant="marketplace" icon={ShoppingBag} title={t("home.new_arrivals")}>
+        <Section
+          variant="marketplace"
+          className="home-section"
+          icon={ShoppingBag}
+          title={t("home.new_arrivals")}
+        >
           {products.isLoading ? (
             <LoadingGrid />
           ) : products.isError ? (
             <ErrorBox onRetry={() => products.refetch()} />
           ) : (
-            <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            <div className="home-product-grid grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {arrivals.map((p) => (
                 <ProductCard key={p.id} p={p} onAdd={add} />
               ))}
@@ -210,6 +244,7 @@ function Home() {
       {food.length > 0 && (
         <Section
           variant="marketplace"
+          className="home-section"
           icon={Utensils}
           title={t("home.food")}
           action={
@@ -220,7 +255,7 @@ function Home() {
             </Button>
           }
         >
-          <ScrollRail>
+          <ScrollRail className="home-shop-rail">
             {food.map((shop) => (
               <ShopCard key={shop.id} s={shop} variant="homepage" />
             ))}

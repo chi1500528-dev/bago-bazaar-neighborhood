@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export function ScrollRail({ children }: { children: ReactNode }) {
+export function ScrollRail({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [canScroll, setCanScroll] = useState(false);
   const { t } = useApp();
@@ -58,7 +59,10 @@ export function ScrollRail({ children }: { children: ReactNode }) {
         tabIndex={0}
         role="region"
         aria-label={t("carousel.next")}
-        className="storefront-scroll flex min-w-0 max-w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-ring"
+        className={cn(
+          "storefront-scroll flex min-w-0 max-w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-ring",
+          className,
+        )}
       >
         {children}
       </div>

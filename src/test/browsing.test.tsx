@@ -1,5 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { translate } from "@/lib/i18n/dict";
 
@@ -20,6 +28,7 @@ vi.mock("@/lib/app-state", () => ({
 }));
 vi.mock("@/lib/queries", () => ({
   PRODUCT_FIELDS: "id",
+  SHOP_FIELDS: "id",
   categoriesQuery: { queryKey: ["categories"], queryFn: async () => [] },
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -50,6 +59,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         },
         gt: () => builder,
         in: () => builder,
+        limit: async () => ({ data: [], error: null }),
         range: (start: number, end: number) => {
           range = [start, end];
           return builder;
@@ -68,9 +78,12 @@ vi.mock("@/components/site/bits", () => ({
   EmptyState: () => null,
   ErrorBox: () => null,
   LoadingGrid: () => null,
+  Section: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));
 
 import { ProductBrowser } from "@/components/site/browser";
+import { MobileHomeSearch } from "@/components/site/home-search";
+import { Route as SearchRoute } from "@/routes/search";
 
 afterEach(() => {
   cleanup();
@@ -155,7 +168,6 @@ it("mobile draft filters apply only on confirmation, with Clear All remaining ca
   );
   await waitFor(() => expect(catalog.range).toHaveBeenCalled());
   fireEvent.click(screen.getByRole("button", { name: translate("en", "filter.title") }));
-  const { within } = await import("@testing-library/react");
   let sheet = within(screen.getByRole("dialog"));
   fireEvent.change(sheet.getByRole("textbox", { name: translate("en", "filter.min") }), {
     target: { value: "500" },
@@ -178,5 +190,86 @@ it("mobile draft filters apply only on confirmation, with Clear All remaining ca
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.getByRole("textbox", { name: translate("en", "filter.min") })).toHaveValue("900");
+  qc.clear();
+});
+
+it("opens catalog results from Home with or without a query and clears only applied filters", async () => {
+  catalog.range
+    .mockResolvedValueOnce({ data: [{ id: "1", name: "Lower-priced result" }], error: null })
+    .mockResolvedValueOnce({ data: [{ id: "2", name: "Filtered kettle" }], error: null })
+    .mockResolvedValueOnce({ data: [{ id: "3", name: "Other kettle" }], error: null });
+  const root = createRootRoute();
+  const home = createRoute({ getParentRoute: () => root, path: "/", component: MobileHomeSearch });
+  const searchOptions = {
+    ...SearchRoute.options,
+    id: "/search",
+    path: "/search",
+    getParentRoute: () => root,
+  };
+  const router = createRouter({
+    routeTree: root.addChildren([home, SearchRoute.update(searchOptions)]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+
+  const openFilters = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: /^Filter products/ }));
+    return within(await screen.findByRole("dialog", { name: "Filter products" }));
+  };
+  const apply = (sheet: Awaited<ReturnType<typeof openFilters>>) =>
+    fireEvent.click(sheet.getByRole("button", { name: "Apply filters" }));
+  const dismiss = async () => {
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  };
+
+  let sheet = await openFilters();
+  fireEvent.change(sheet.getByRole("textbox", { name: "Max" }), { target: { value: "100" } });
+  apply(sheet);
+  expect(await screen.findByText("Lower-priced result")).toBeVisible();
+  expect(screen.getByRole("searchbox")).toHaveValue("");
+  expect(catalog.upper).toHaveBeenCalledWith("price", 100);
+  expect(catalog.search).not.toHaveBeenCalled();
+
+  await act(() => router.navigate({ to: "/" }));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "kettle" } });
+  sheet = await openFilters();
+  fireEvent.change(sheet.getByRole("textbox", { name: "Min" }), { target: { value: "900" } });
+  await dismiss();
+  expect(screen.getByRole("searchbox")).toHaveValue("kettle");
+  expect(catalog.lower).not.toHaveBeenCalled();
+  expect(router.state.location.pathname).toBe("/");
+
+  sheet = await openFilters();
+  expect(sheet.getByRole("textbox", { name: "Min" })).toHaveValue("");
+  fireEvent.change(sheet.getByRole("textbox", { name: "Min" }), { target: { value: "500" } });
+  apply(sheet);
+  expect(await screen.findByText("Filtered kettle")).toBeVisible();
+  expect(screen.getByRole("searchbox")).toHaveValue("kettle");
+  expect(catalog.lower).toHaveBeenCalledWith("price", 500);
+  expect(catalog.search).toHaveBeenCalledWith("name.ilike.%kettle%,description.ilike.%kettle%");
+
+  sheet = await openFilters();
+  fireEvent.click(sheet.getByRole("button", { name: "Clear all" }));
+  await dismiss();
+  expect(screen.getByText("Filtered kettle")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Remove filter: Min: 500" })).toBeVisible();
+  expect(screen.getByRole("searchbox")).toHaveValue("kettle");
+
+  sheet = await openFilters();
+  fireEvent.click(sheet.getByRole("button", { name: "Clear all" }));
+  catalog.search.mockClear();
+  catalog.lower.mockClear();
+  apply(sheet);
+  expect(await screen.findByText("Other kettle")).toBeVisible();
+  expect(screen.getByRole("searchbox")).toHaveValue("kettle");
+  expect(screen.queryByRole("button", { name: "Remove filter: Min: 500" })).toBeNull();
+  expect(catalog.search).toHaveBeenCalledWith("name.ilike.%kettle%,description.ilike.%kettle%");
+  expect(catalog.lower).not.toHaveBeenCalled();
   qc.clear();
 });

@@ -17,12 +17,11 @@ export function HomepageHeroArt({ alt }: { alt: string }) {
         width={1280}
         height={480}
       />
-      {/* Phones use the same desktop photograph, shown whole (hero.mobile stays in branding assets for future appearance settings). */}
       <source
-        srcSet={artworkSources(brandingAssets.hero.desktop)}
-        sizes="100vw"
-        width={1280}
-        height={480}
+        srcSet={artworkSources(brandingAssets.hero.mobile)}
+        sizes="(min-width: 400px) 192px, 48vw"
+        width={720}
+        height={720}
       />
       <img
         src={brandingAssets.hero.desktop[0].src}
@@ -38,7 +37,13 @@ export function HomepageHeroArt({ alt }: { alt: string }) {
   );
 }
 
-export function MarketplaceBackground({ workspace = false }: { workspace?: boolean }) {
+export function MarketplaceBackground({
+  workspace = false,
+  desktopOnly = false,
+}: {
+  workspace?: boolean;
+  desktopOnly?: boolean;
+}) {
   return (
     <picture
       className={workspace ? "marketplace-art is-workspace" : "marketplace-art"}
@@ -51,7 +56,7 @@ export function MarketplaceBackground({ workspace = false }: { workspace?: boole
         height={900}
       />
       <img
-        src={brandingAssets.background.small.src}
+        src={desktopOnly ? undefined : brandingAssets.background.small.src}
         alt=""
         width={768}
         height={432}

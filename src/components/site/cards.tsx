@@ -81,7 +81,7 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
       <Link
         to="/p/$id"
         params={{ id: p.id }}
-        className="relative block aspect-square shrink-0 overflow-hidden bg-surface"
+        className="marketplace-product-image relative block aspect-square shrink-0 overflow-hidden bg-surface"
       >
         <MediaImg path={p.images[0]} alt={p.name} className="size-full bg-surface object-contain" />
         <HeartButton productId={p.id} className="absolute right-2 top-2" />
@@ -100,7 +100,7 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
           </span>
         )}
       </Link>
-      <div className="flex flex-1 flex-col gap-1.5 p-3">
+      <div className="marketplace-product-details flex flex-1 flex-col gap-1.5 p-3">
         <Link
           to="/p/$id"
           params={{ id: p.id }}
@@ -117,7 +117,7 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
           <span className="truncate">{p.shops.name}</span>
         </Link>
         <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
-          <span className="text-lg font-bold tabular-nums text-price md:text-xl">
+          <span className="marketplace-product-price text-lg font-bold tabular-nums text-price md:text-xl">
             {formatMMK(effectivePrice(p), lang)}
           </span>
           {off > 0 && (
@@ -159,21 +159,21 @@ export function ShopCard({
         params={{ slug: s.slug }}
         className="homepage-shop group flex w-60 shrink-0 snap-start items-center gap-3 rounded-2xl border border-hairline bg-surface p-3 text-left shadow-marketplace md:w-72 md:gap-3 md:p-4"
       >
-        <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-hairline bg-surface md:size-16">
+        <div className="homepage-shop-image size-16 shrink-0 overflow-hidden rounded-xl border border-hairline bg-surface md:size-16">
           <MediaImg
             path={s.logo_url || s.cover_url}
             alt=""
             className="size-full bg-surface object-contain"
           />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="homepage-shop-details flex min-w-0 flex-1 flex-col gap-1">
           <h3 className="break-words text-sm font-bold leading-relaxed md:text-base group-hover:text-primary">
             {s.name}
           </h3>
           {s.township_id && (
             <p className="truncate text-xs text-muted-foreground">{tw(s.township_id)}</p>
           )}
-          <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-primary ">
+          <div className="homepage-shop-services flex flex-wrap gap-x-2 gap-y-1 text-xs text-primary">
             {s.offers_delivery && (
               <span
                 title={t("shop.delivery")}

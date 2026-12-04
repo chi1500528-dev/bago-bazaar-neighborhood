@@ -9,6 +9,7 @@
 @import "@fontsource/figtree/latin-600.css";
 @import "@fontsource/figtree/latin-700.css";
 @import "@fontsource/fraunces/latin-700.css";
+@import "./components/site/home-layout.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -452,22 +453,64 @@ html:lang(my) .homepage-hero-copy h1 {
 html:lang(en) .homepage-hero-copy h1 {
   font-family: "Fraunces", "Figtree", serif;
 }
-@media (width < 768px) {
-  html:lang(my) .homepage-hero-copy {
-    width: 62%;
-    padding-block: 0.75rem;
-  }
-  html:lang(my) .homepage-hero-copy p {
-    font-size: 0.875rem;
-    line-height: 1.6;
-  }
-}
 .product-card-title {
   min-height: 3.5rem;
   line-height: 1.7rem;
 }
 .marketplace-bottom-nav {
   background: var(--card);
+}
+@media (width < 768px) {
+  .mobile-home-shell {
+    --home-canvas: #f3f7f2;
+    --home-nav-gap: 0.625rem;
+    --home-nav-height: 4rem;
+    --home-nav-bottom: calc(
+      var(--home-nav-gap) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+    );
+
+    background: var(--home-canvas);
+  }
+  .dark .mobile-home-shell {
+    --home-canvas: var(--background);
+  }
+  .mobile-home-shell .marketplace-art {
+    display: none;
+  }
+  .mobile-home-shell .site-header {
+    background: var(--home-canvas);
+    border-bottom-color: transparent;
+  }
+  .mobile-home-shell .home-logo-row {
+    height: 3.5rem;
+  }
+  .mobile-home-shell > main {
+    /* Leave room for the fixed pill and a small gap below the last action. */
+    padding-bottom: calc(var(--home-nav-height) + 2px + var(--home-nav-bottom) + 0.75rem);
+  }
+  .home-bottom-nav {
+    inset-inline-start: max(var(--home-nav-gap), env(safe-area-inset-left, 0px));
+    inset-inline-end: max(var(--home-nav-gap), env(safe-area-inset-right, 0px));
+    bottom: var(--home-nav-bottom);
+    background: transparent;
+  }
+  .home-bottom-nav > ul {
+    padding-inline: 0.25rem;
+    box-shadow: 0 6px 20px color-mix(in oklab, var(--scrim) 14%, transparent);
+  }
+  .home-nav-tab {
+    height: var(--home-nav-height);
+    font-size: 0.6875rem;
+  }
+  .home-nav-tab[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    bottom: 0.25rem;
+    inline-size: 1.5rem;
+    block-size: 2px;
+    border-radius: 1px;
+    background: currentColor;
+  }
 }
 .homepage-shop {
   min-height: 0;
@@ -511,30 +554,5 @@ html:lang(en) .homepage-hero-copy h1 {
   }
   .homepage-hero-copy h1 {
     font-size: 1.875rem;
-  }
-}
-
-@media (width < 768px) {
-  /* Phones: whole photograph on top at its own ratio, text below. */
-  .homepage-hero-art {
-    position: static;
-    display: block;
-    height: auto;
-  }
-  .homepage-hero-art img {
-    position: static;
-    width: 100%;
-    height: auto;
-    max-width: 100%;
-    object-fit: fill;
-  }
-  .homepage-hero::after {
-    display: none;
-  }
-  .homepage-hero-copy,
-  html:lang(my) .homepage-hero-copy {
-    width: 100%;
-    min-height: 0;
-    padding: 0.875rem 1rem 1rem;
   }
 }
