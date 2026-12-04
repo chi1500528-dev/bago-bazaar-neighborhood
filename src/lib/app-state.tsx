@@ -30,7 +30,7 @@ interface AppState {
   addToCart: (l: CartLine, opts?: { replace?: boolean }) => "ok" | "other_shop" | "out_of_stock";
   setQty: (productId: string, qty: number) => void;
   removeLine: (productId: string) => void;
-  clearCart: () => void;
+  clearCart: () => boolean;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -78,7 +78,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [qc]);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem("bm.cart", JSON.stringify(cart));
+    if (!hydrated) return;
+    try {
+      localStorage.setItem("bm.cart", JSON.stringify(cart));
+    } catch {
+      // The current tab can still use its cart if persistent storage is unavailable.
+    }
   }, [cart, hydrated]);
 
   useEffect(() => {
@@ -156,7 +161,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ),
         ),
       removeLine: (id) => setCart((c) => c.filter((l) => l.productId !== id)),
-      clearCart: () => setCart([]),
+      clearCart: () => {
+        setCart([]);
+        try {
+          // Persist the empty cart before a confirmed order drops its recovery key.
+          localStorage.setItem("bm.cart", "[]");
+          return true;
+        } catch {
+          return false;
+        }
+      },
     }),
     [lang, setLang, township, setTownship, session, authReady, roles, cart],
   );

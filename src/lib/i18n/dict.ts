@@ -133,6 +133,7 @@ const my = {
   "cart.empty": "ခြင်းထဲတွင် ပစ္စည်းမရှိသေးပါ။",
   "cart.subtotal": "ပစ္စည်းတန်ဖိုး",
   "cart.delivery_fee": "ပို့ခ",
+  "cart.delivery_fee_pending": "ပို့ခကို ဆိုင်က အတည်ပြုပါမည်။",
   "cart.delivery_fee_note":
     "ပို့ခကို ဆိုင်နှင့် အတည်ပြုရန် လိုအပ်ပါသည်။ ပစ္စည်းတန်ဖိုးတွင် ပို့ခ မပါဝင်ပါ။",
   "cart.total": "စုစုပေါင်း (ခန့်မှန်း)",
@@ -160,6 +161,16 @@ const my = {
   "checkout.place": "အော်ဒါတင်မည်",
   "checkout.placing": "အော်ဒါတင်နေသည်…",
   "checkout.success": "အော်ဒါတင်ပြီးပါပြီ",
+  "checkout.shop_unavailable":
+    "ဤဆိုင်ကို ဖွင့်၍မရပါ။ ထပ်ကြိုးစားပါ သို့မဟုတ် ခြင်းသို့ ပြန်သွားပါ။",
+  "checkout.price_review":
+    "ဈေးနှုန်း ပြောင်းလဲသွားပါသည်။ အော်ဒါမတင်မီ ဈေးနှုန်းအသစ်နှင့် စုစုပေါင်းကို စစ်ဆေးပါ။",
+  "checkout.confirm_price": "ဈေးနှုန်းအသစ်ကို အတည်ပြုပြီး အော်ဒါတင်မည်",
+  "checkout.retry_order": "အော်ဒါကို စစ်ဆေးရန် ထပ်ကြိုးစားမည်",
+  "checkout.order_unconfirmed": "အော်ဒါရလဒ် မသေချာသေးပါ။ အော်ဒါအသစ်မတင်မီ မူလအော်ဒါကို ပြန်စစ်ပါ။",
+  "checkout.recovery_unavailable":
+    "အော်ဒါပြန်လည်စစ်ဆေးရန် မှတ်တမ်းကို အသုံးပြု၍မရပါ။ အော်ဒါအသစ် မတင်ခဲ့ပါ။",
+  "checkout.address_save_failed": "အော်ဒါတင်ပြီးပါပြီ။ လိပ်စာကိုမူ သိမ်းဆည်း၍ မရပါ။",
   "checkout.signin_needed": "အော်ဒါတင်ရန် အကောင့်ဝင်ပါ။",
   "checkout.required": "ဖြည့်ရန်လိုအပ်သည်",
   "checkout.phone_invalid": "ဖုန်းနံပါတ် မှန်ကန်စွာ ထည့်ပါ",
@@ -796,6 +807,7 @@ const en: Record<TKey, string> = {
   "cart.empty": "Your cart is empty.",
   "cart.subtotal": "Subtotal",
   "cart.delivery_fee": "Delivery fee",
+  "cart.delivery_fee_pending": "Delivery fee pending shop confirmation.",
   "cart.delivery_fee_note":
     "Delivery fee: to be confirmed with the shop. Merchandise subtotal excludes any delivery fee.",
   "cart.total": "Estimated total",
@@ -822,6 +834,16 @@ const en: Record<TKey, string> = {
   "checkout.place": "Place order",
   "checkout.placing": "Placing order…",
   "checkout.success": "Order placed",
+  "checkout.shop_unavailable": "This shop is unavailable. Try again or return to your cart.",
+  "checkout.price_review":
+    "Prices changed. Review the updated prices and subtotal before placing your order.",
+  "checkout.confirm_price": "Confirm new prices and place order",
+  "checkout.retry_order": "Check order or retry",
+  "checkout.order_unconfirmed":
+    "Order result unconfirmed. Check or retry the same order before placing another.",
+  "checkout.recovery_unavailable":
+    "Order recovery storage is unavailable. No new order was submitted.",
+  "checkout.address_save_failed": "Your order was placed, but the address could not be saved.",
   "checkout.signin_needed": "Please sign in to place your order.",
   "checkout.required": "Required",
   "checkout.phone_invalid": "Enter a valid phone number",

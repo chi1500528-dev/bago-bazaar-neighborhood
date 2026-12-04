@@ -81,9 +81,11 @@ async function fixture(sql) {
 }
 
 function purchase(sql, kind, item, hooks = {}) {
-  const account = kind === "pos" ? item.owner : item.customer;
-  const items = JSON.stringify([{ product_id: item.product, quantity: 1 }]);
-  const key = `inventory-race-${item.product}-${kind}`;
+  const account = hooks.account ?? (kind === "pos" ? item.owner : item.customer);
+  const line = { product_id: item.product, quantity: 1 };
+  if (hooks.expectedUnitPrice !== undefined) line.expected_unit_price = hooks.expectedUnitPrice;
+  const items = JSON.stringify([line]);
+  const key = hooks.key ?? `inventory-race-${item.product}-${kind}`;
   return sql.begin(async (tx) => {
     await tx`set local role authenticated`;
     await tx`set local statement_timeout = '8s'`;
@@ -114,36 +116,53 @@ async function waitForContention(sql, winner, contender) {
   assert.fail("The two purchase RPCs did not contend for the last unit concurrently.");
 }
 
-async function testLastUnit(sql, winnerKind) {
-  const loserKind = winnerKind === "pos" ? "online" : "pos";
-  const item = await fixture(sql);
+async function competingPurchases(sql, item, winnerKind, contenderKind, expectedUnitPrice) {
   const winnerRan = Promise.withResolvers();
   const contenderStarted = Promise.withResolvers();
   const releaseWinner = Promise.withResolvers();
 
   const winner = purchase(sql, winnerKind, item, {
+    expectedUnitPrice,
     beforeCommit(id, pid) {
       winnerRan.resolve({ id, pid });
       return releaseWinner.promise;
     },
   });
   // Fail promptly if the RPC errors before reaching the commit barrier.
-  const winning = await Promise.race([winnerRan.promise, winner.then(() => assert.fail())]);
-  const loser = purchase(sql, loserKind, item, { onStart: contenderStarted.resolve });
-  const rejected = assert.rejects(loser, /OUT_OF_STOCK/);
-  try {
-    const contender = await Promise.race([
-      contenderStarted.promise,
-      loser.then(() =>
-        assert.fail("Contender committed before the purchase holding the last unit"),
-      ),
-    ]);
-    assert.notEqual(contender, winning.pid, "Purchases use independent PostgreSQL sessions");
-    await waitForContention(sql, winning.pid, contender);
-  } finally {
-    releaseWinner.resolve();
-    await Promise.all([winner, rejected]);
-  }
+  const winning = await Promise.race([
+    winnerRan.promise,
+    winner.then(() => assert.fail("The first purchase did not reach the commit barrier")),
+  ]);
+  const contender = purchase(sql, contenderKind, item, {
+    expectedUnitPrice,
+    onStart: contenderStarted.resolve,
+  });
+  const [contention, result] = await Promise.allSettled([
+    (async () => {
+      try {
+        const contenderPid = await Promise.race([
+          contenderStarted.promise,
+          contender.then(() => assert.fail("The second purchase did not start a transaction")),
+        ]);
+        assert.notEqual(contenderPid, winning.pid, "Purchases use independent PostgreSQL sessions");
+        await waitForContention(sql, winning.pid, contenderPid);
+      } finally {
+        releaseWinner.resolve();
+        await winner;
+      }
+    })(),
+    contender,
+  ]);
+  if (contention.status === "rejected") throw contention.reason;
+  return { id: winning.id, contender: result };
+}
+
+async function testLastUnit(sql, winnerKind) {
+  const loserKind = winnerKind === "pos" ? "online" : "pos";
+  const item = await fixture(sql);
+  const winning = await competingPurchases(sql, item, winnerKind, loserKind);
+  assert.equal(winning.contender.status, "rejected");
+  assert.match(winning.contender.reason.message, /OUT_OF_STOCK/);
 
   assert.equal(await purchase(sql, winnerKind, item), winning.id, "A replay returns the same ID");
   const [result] = await sql`
@@ -199,6 +218,97 @@ async function testStockReceiptReplay(sql) {
   console.log("stock receipt replay returns the original ID and adds stock only once");
 }
 
+async function orderState(sql, item) {
+  const [state] = await sql`select stock,
+    (select count(*)::int from public.orders where shop_id = ${item.shop}) as orders,
+    (select count(*)::int from public.stock_movements where product_id = ${item.product}
+      and reason = 'online_order') as movements,
+    (select sum(line.unit_price)::int from public.order_items line
+      join public.orders placed on placed.id = line.order_id where placed.shop_id = ${item.shop}) as unit_price,
+    (select sum(total)::int from public.orders where shop_id = ${item.shop}) as order_total
+    from public.products where id = ${item.product}`;
+  return state;
+}
+
+async function testCheckoutPriceGuard(sql) {
+  const item = await fixture(sql);
+  await sql`update public.products set sale_price = 80 where id = ${item.product}`;
+
+  await assert.rejects(purchase(sql, "online", item, { expectedUnitPrice: 100 }), {
+    errno: "P0001",
+    message: "PRICE_CHANGED",
+  });
+  assert.deepEqual(await orderState(sql, item), {
+    stock: 1,
+    orders: 0,
+    movements: 0,
+    unit_price: null,
+    order_total: null,
+  });
+
+  const orderId = await purchase(sql, "online", item, { expectedUnitPrice: 80 });
+  await sql`update public.products set sale_price = null where id = ${item.product}`;
+  const replay = await purchase(sql, "online", item, { expectedUnitPrice: 80 });
+  assert.equal(replay, orderId, "Replay resolves the existing order before checking today's price");
+  assert.deepEqual(await orderState(sql, item), {
+    stock: 0,
+    orders: 1,
+    movements: 1,
+    unit_price: 80,
+    order_total: 80,
+  });
+  console.log(
+    "stale price leaves stock unchanged; confirmation and replay retain the quoted total",
+  );
+}
+
+async function testConcurrentOrderReplay(sql) {
+  const item = await fixture(sql);
+  const winning = await competingPurchases(sql, item, "online", "online", 100);
+  if (winning.contender.status === "rejected") throw winning.contender.reason;
+  assert.equal(winning.contender.value, winning.id);
+  assert.deepEqual(await orderState(sql, item), {
+    stock: 0,
+    orders: 1,
+    movements: 1,
+    unit_price: 100,
+    order_total: 100,
+  });
+  console.log("simultaneous requests sharing a checkout key return one order and move stock once");
+}
+
+async function reproduceLegacyCheckoutGaps(sql) {
+  const quoted = await fixture(sql);
+  await sql`update public.products set sale_price = 80 where id = ${quoted.product}`;
+  await purchase(sql, "online", quoted, { expectedUnitPrice: 100 });
+  assert.equal((await orderState(sql, quoted)).unit_price, 80);
+
+  const duplicate = await fixture(sql);
+  const winning = await competingPurchases(sql, duplicate, "online", "online", 100);
+  assert.equal(winning.contender.status, "rejected");
+  assert.equal(winning.contender.reason.errno, "23505");
+  assert.equal((await orderState(sql, duplicate)).orders, 1);
+  console.log("tracked SQL reproduces stale-price acceptance and a concurrent duplicate-key error");
+}
+
+async function testCheckoutScopeAndCompatibility(sql) {
+  const original = await fixture(sql);
+  const another = await fixture(sql);
+  const key = crypto.randomUUID();
+  const order = await purchase(sql, "online", original, { key });
+  assert.equal(await purchase(sql, "online", original, { key }), order);
+
+  await assert.rejects(purchase(sql, "online", another, { account: original.customer, key }), {
+    errno: "P0001",
+    message: "IDEMPOTENCY_MISMATCH",
+  });
+  assert.equal((await orderState(sql, another)).stock, 1);
+  const separateOrder = await purchase(sql, "online", another, { key });
+  assert.notEqual(separateOrder, order);
+  assert.equal((await orderState(sql, another)).order_total, 100);
+  console.log("legacy payloads work and replay is scoped to the original account and shop");
+}
+
 const parent = await realpath(tmpdir());
 const directory = await realpath(await mkdtemp(join(parent, "bago-pg-test-")));
 assert.equal(
@@ -248,6 +358,14 @@ try {
   await testLastUnit(sql, "pos");
   await testLastUnit(sql, "online");
   await testStockReceiptReplay(sql);
+  await reproduceLegacyCheckoutGaps(sql);
+  const pendingCheckout = fileURLToPath(
+    new URL("../pending/checkout-price-and-replay.sql", import.meta.url),
+  );
+  await sql.unsafe(await readFile(pendingCheckout, "utf8"));
+  await testConcurrentOrderReplay(sql);
+  await testCheckoutPriceGuard(sql);
+  await testCheckoutScopeAndCompatibility(sql);
 } finally {
   await sql?.close({ timeout: 3 });
   if (

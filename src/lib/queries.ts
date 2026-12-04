@@ -74,13 +74,14 @@ export function useCartShop(shopId: string | undefined) {
     queryKey: ["cart-shop", shopId],
     enabled: !!shopId,
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("shops")
         .select(
           "id, name, slug, offers_delivery, offers_pickup, delivery_fee, pickup_info, address, township_id, phone",
         )
         .eq("id", shopId!)
         .maybeSingle();
+      if (error) throw error;
       return data;
     },
   });

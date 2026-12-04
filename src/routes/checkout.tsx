@@ -5,7 +5,22 @@ import { toast } from "sonner";
 import { Truck, Store } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
-import { cartTotals, errorKey, formatMMK, type DeliveryMethod } from "@/lib/domain/rules";
+import {
+  cartTotals,
+  errorKey,
+  formatMMK,
+  type CartLine,
+  type DeliveryMethod,
+} from "@/lib/domain/rules";
+import {
+  matchesOrderCart,
+  orderRecoveryKey,
+  orderRecoveryPrefix,
+  orderRejection,
+  parseOrderIntent,
+  quoteCheckout,
+  type OrderIntent,
+} from "@/lib/domain/checkout";
 import { townshipsQuery, useCartShop } from "@/lib/queries";
 import { addressesQueryKey, addressesTable, fetchAddresses, type Address } from "@/lib/addresses";
 import { EmptyState, StickyActionBar } from "@/components/site/bits";
@@ -36,7 +51,60 @@ export const Route = createFileRoute("/checkout")({
   ),
 });
 
+type Recovery = OrderIntent | "unavailable" | null;
+const orderIdPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
+function readRecovery(accountId: string): Recovery {
+  try {
+    const storage = window.sessionStorage;
+    const prefix = orderRecoveryPrefix(accountId);
+    let intent: OrderIntent | null = null;
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key?.startsWith(prefix)) continue;
+      const raw = storage.getItem(key);
+      if (intent || !raw) return "unavailable";
+      intent = parseOrderIntent(raw, accountId, key);
+    }
+    return intent;
+  } catch {
+    return "unavailable";
+  }
+}
+
+function sameCartItems(a: CartLine[], b: CartLine[]) {
+  return (
+    a.length === b.length &&
+    a.every((line, i) => {
+      const other = b[i];
+      return (
+        other?.productId === line.productId &&
+        other.shopId === line.shopId &&
+        other.quantity === line.quantity
+      );
+    })
+  );
+}
+
+async function fetchQuote(cart: CartLine[], shopId: string) {
+  const { data, error } = await supabase
+    .from("products")
+    .select("id,shop_id,price,sale_price,stock,is_active")
+    .eq("shop_id", shopId)
+    .in(
+      "id",
+      cart.map((item) => item.productId),
+    );
+  if (error || !data) throw error ?? new Error("Missing product quote");
+  return quoteCheckout(cart, data, shopId);
+}
+
 function Checkout() {
+  const accountId = useApp().session?.user.id;
+  return accountId ? <CheckoutForAccount key={accountId} accountId={accountId} /> : null;
+}
+
+function CheckoutForAccount({ accountId }: { accountId: string }) {
   const { t, lang, pick, cart, clearCart, session, township } = useApp();
   const navigate = useNavigate();
   const shop = useCartShop(cart[0]?.shopId);
@@ -55,6 +123,19 @@ function Checkout() {
   >({});
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
+  const mounted = useRef(false);
+  const cartRef = useRef(cart);
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const [recovery, setRecovery] = useState<Recovery>(() => readRecovery(accountId));
+  const [revised, setRevised] = useState<CartLine[] | null>(null);
   const [sections, setSections] = useState({
     customer: null as boolean | null,
     address: true,
@@ -72,7 +153,6 @@ function Checkout() {
     enabled: !!session,
     queryFn: fetchAddresses,
   });
-  const key = useRef<string>("");
   const pickAddr = (a: Address) => {
     setAddrId(a.id);
     setForm((f) => ({
@@ -90,10 +170,10 @@ function Checkout() {
   }, [addrs.data]);
 
   useEffect(() => {
-    key.current = crypto.randomUUID();
-  }, []);
-  useEffect(() => {
-    if (shop.data && method === null) setMethod(shop.data.offers_delivery ? "delivery" : "pickup");
+    if (shop.data && method === null) {
+      if (shop.data.offers_delivery) setMethod("delivery");
+      else if (shop.data.offers_pickup) setMethod("pickup");
+    }
   }, [shop.data, method]);
   useEffect(() => {
     if (!session) return;
@@ -112,19 +192,176 @@ function Checkout() {
       });
   }, [session]);
 
-  if (cart.length === 0)
-    return (
-      <div className="py-10">
-        <EmptyState text={t("cart.empty")} />
-      </div>
-    );
-  if (!shop.data)
-    return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   const s = shop.data;
-  const totals = cartTotals(cart);
+  const reviewed = revised && sameCartItems(cart, revised) ? revised : null;
+  const displayLines = reviewed ?? cart;
+  const totals = cartTotals(displayLines);
+  const placeLabel = t(reviewed ? "checkout.confirm_price" : "checkout.place");
 
-  const submit = async () => {
-    if (submitting.current) return;
+  const showQuote = (lines: CartLine[]) => {
+    setRevised(lines);
+    setSections((previous) => ({ ...previous, items: true }));
+    toast.warning(t("checkout.price_review"));
+  };
+
+  const release = (intent: OrderIntent) => {
+    try {
+      const storage = window.sessionStorage;
+      const key = orderRecoveryKey(accountId, intent.payload.p_shop_id);
+      const raw = storage.getItem(key);
+      if (
+        raw &&
+        parseOrderIntent(raw, accountId, key).payload.p_idempotency_key ===
+          intent.payload.p_idempotency_key
+      ) {
+        storage.removeItem(key);
+      }
+      if (mounted.current) setRecovery(readRecovery(accountId));
+      return true;
+    } catch {
+      if (mounted.current) setRecovery("unavailable");
+      return false;
+    }
+  };
+
+  const dispatch = async (intent: OrderIntent, retry: boolean, token: string) => {
+    const { data, error, status } = await supabase
+      .rpc("place_order", {
+        ...intent.payload,
+        // The generated Supabase type does not express the RPC's nullable UUID argument.
+        p_township_id: intent.payload.p_township_id as string,
+      })
+      .setHeader("Authorization", "Bearer " + token);
+    if (error || typeof data !== "string" || !orderIdPattern.test(data)) {
+      const rejection = error && orderRejection(error, status, retry);
+      if (!rejection) {
+        if (mounted.current) toast.warning(t("checkout.order_unconfirmed"));
+        return;
+      }
+      release(intent);
+      if (!mounted.current) return;
+      if (rejection === "PRICE_CHANGED" && matchesOrderCart(cartRef.current, intent)) {
+        try {
+          const fresh = await fetchQuote(cartRef.current, intent.payload.p_shop_id);
+          if (!mounted.current) return;
+          if ("lines" in fresh) showQuote(fresh.lines);
+          else toast.error(t(errorKey(fresh.error)));
+        } catch {
+          if (mounted.current) toast.error(t("err.generic"));
+        }
+      } else {
+        toast.error(t(errorKey(rejection)));
+      }
+      return;
+    }
+
+    if (!mounted.current) return;
+    const current = (await supabase.auth.getSession()).data.session;
+    if (current?.user.id !== accountId || !mounted.current) return;
+    const cartPersisted = !matchesOrderCart(cartRef.current, intent) || clearCart();
+    const released = cartPersisted && release(intent);
+    toast.success(t("checkout.success"));
+    const { payload } = intent;
+    if (released && intent.saveAddress && payload.p_method === "delivery") {
+      try {
+        const { error: addressError } = await addressesTable()
+          .insert({
+            user_id: accountId,
+            recipient_name: payload.p_recipient_name.trim(),
+            phone: payload.p_phone.trim(),
+            township_id: payload.p_township_id,
+            address: payload.p_address.trim(),
+            is_default: intent.defaultAddress,
+          })
+          .setHeader("Authorization", "Bearer " + current.access_token);
+        if (addressError && mounted.current) toast.warning(t("checkout.address_save_failed"));
+      } catch {
+        if (mounted.current) toast.warning(t("checkout.address_save_failed"));
+      }
+    } else if (intent.saveAddress && payload.p_method === "delivery") {
+      toast.warning(t("checkout.address_save_failed"));
+    }
+    if (mounted.current) await navigate({ to: "/orders/$id", params: { id: data } });
+  };
+
+  const send = async (intent?: OrderIntent, quote?: CartLine[]) => {
+    if (submitting.current || recovery === "unavailable") return;
+    submitting.current = true;
+    setBusy(true);
+    let submitted = false;
+    try {
+      const current = (await supabase.auth.getSession()).data.session;
+      if (current?.user.id !== accountId || !mounted.current || !current.access_token) return;
+      const saved = readRecovery(accountId);
+      if (saved === "unavailable") {
+        setRecovery(saved);
+        return;
+      }
+      if (intent) {
+        if (saved?.payload.p_idempotency_key !== intent.payload.p_idempotency_key) {
+          setRecovery(saved);
+          return;
+        }
+      } else {
+        if (saved) {
+          setRecovery(saved);
+          return;
+        }
+        if (!s || !method || !quote) return;
+        const fresh = await fetchQuote(quote, s.id);
+        if (!mounted.current || !sameCartItems(quote, cartRef.current)) return;
+        if ("error" in fresh) {
+          toast.error(t(errorKey(fresh.error)));
+          return;
+        }
+        if (fresh.lines.some((line, i) => line.unitPrice !== quote[i]?.unitPrice)) {
+          showQuote(fresh.lines);
+          return;
+        }
+        intent = {
+          accountId,
+          shopName: s.name,
+          saveAddress: saveAddr,
+          defaultAddress: addrs.isSuccess && !addrs.data?.length,
+          payload: {
+            p_shop_id: s.id,
+            p_items: fresh.lines.map((line) => ({
+              product_id: line.productId,
+              quantity: line.quantity,
+              expected_unit_price: line.unitPrice,
+            })),
+            p_method: method,
+            p_recipient_name: form.name,
+            p_phone: form.phone,
+            p_township_id: (method === "delivery" ? form.township : s.township_id) || null,
+            p_address: method === "delivery" ? form.address : "",
+            p_note: form.note,
+            p_idempotency_key: crypto.randomUUID(),
+          },
+        };
+        const key = orderRecoveryKey(accountId, s.id);
+        try {
+          const raw = JSON.stringify(intent);
+          parseOrderIntent(raw, accountId, key);
+          window.sessionStorage.setItem(key, raw);
+        } catch {
+          setRecovery("unavailable");
+          return;
+        }
+        setRecovery(intent);
+      }
+      submitted = true;
+      await dispatch(intent, !!saved, current.access_token);
+    } catch {
+      if (mounted.current) toast.error(t(submitted ? "checkout.order_unconfirmed" : "err.generic"));
+    } finally {
+      submitting.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  };
+
+  const submit = () => {
+    if (submitting.current || !s || recovery) return;
     const e: { name?: string; phone?: string; address?: string; township?: string } = {};
     if (!form.name.trim()) e.name = t("checkout.required");
     if (!/^[0-9+\-\s]{6,20}$/.test(form.phone.trim())) e.phone = t("checkout.phone_invalid");
@@ -141,45 +378,57 @@ function Checkout() {
       requestAnimationFrame(() => document.getElementById(first)?.focus());
       return;
     }
-    submitting.current = true;
-    setBusy(true);
-    try {
-      const { data, error } = await supabase.rpc("place_order", {
-        p_shop_id: s.id,
-        p_items: cart.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
-        p_method: method,
-        p_recipient_name: form.name,
-        p_phone: form.phone,
-        p_township_id:
-          (method === "delivery" ? form.township : s.township_id) || (null as unknown as string),
-        p_address: method === "delivery" ? form.address : "",
-        p_note: form.note,
-        p_idempotency_key: key.current,
-      });
-      if (error || !data) {
-        toast.error(t(errorKey(error?.message)));
-        return;
-      }
-      if (saveAddr && method === "delivery" && session) {
-        await addressesTable().insert({
-          user_id: session.user.id,
-          recipient_name: form.name.trim(),
-          phone: form.phone.trim(),
-          township_id: form.township || null,
-          address: form.address.trim(),
-          is_default: !(addrs.data ?? []).length,
-        });
-      }
-      clearCart();
-      toast.success(t("checkout.success"));
-      navigate({ to: "/orders/$id", params: { id: data } });
-    } catch {
-      toast.error(t("err.generic"));
-    } finally {
-      submitting.current = false;
-      setBusy(false);
-    }
+    void send(undefined, displayLines);
   };
+
+  if (recovery) {
+    return (
+      <section className="surface mx-auto my-8 max-w-lg space-y-4 p-5">
+        <h1 className="text-xl font-bold">{t("checkout.title")}</h1>
+        {recovery !== "unavailable" && <p className="font-medium">{recovery.shopName}</p>}
+        <p role="status" className="text-sm">
+          {t(
+            recovery === "unavailable"
+              ? "checkout.recovery_unavailable"
+              : busy
+                ? "checkout.placing"
+                : "checkout.order_unconfirmed",
+          )}
+        </p>
+        {recovery !== "unavailable" && (
+          <Button disabled={busy} onClick={() => void send(recovery)}>
+            {t("checkout.retry_order")}
+          </Button>
+        )}
+        <Link to="/orders" className="block text-sm text-primary underline">
+          {t("orders.title")}
+        </Link>
+      </section>
+    );
+  }
+  if (cart.length === 0)
+    return (
+      <div className="py-10">
+        <EmptyState text={t("cart.empty")} />
+      </div>
+    );
+  if (!s) {
+    if (shop.isLoading)
+      return (
+        <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
+      );
+    return (
+      <div className="space-y-3 py-10 text-center">
+        <p role="alert">{t("checkout.shop_unavailable")}</p>
+        <Button variant="outline" onClick={() => void shop.refetch()}>
+          {t("common.retry")}
+        </Button>
+        <Link to="/cart" className="block text-sm text-primary underline">
+          {t("cart.title")}
+        </Link>
+      </div>
+    );
+  }
 
   const field = (k: keyof typeof form, label: string, el: React.ReactNode) => (
     <div className="space-y-1.5">
@@ -195,7 +444,7 @@ function Checkout() {
 
   return (
     <div className="grid gap-6 py-6 lg:grid-cols-[1fr_22rem]">
-      <div className="space-y-6">
+      <fieldset disabled={busy} className="min-w-0 space-y-6">
         <h1 className="text-2xl font-bold">{t("checkout.title")}</h1>
         <ol className="flex flex-wrap gap-3 text-sm">
           <li className="text-muted-foreground">
@@ -222,6 +471,7 @@ function Checkout() {
               <button
                 key={m}
                 disabled={!ok}
+                aria-pressed={method === m}
                 onClick={() => setMethod(m)}
                 className={cn(
                   "surface flex min-h-16 items-start gap-3 rounded-2xl p-4 text-left transition-colors disabled:opacity-40",
@@ -382,17 +632,32 @@ function Checkout() {
         >
           <p className="text-sm">{t("checkout.payment_cod")}</p>
         </CheckoutSection>
-      </div>
+      </fieldset>
       <aside className="h-fit space-y-4 lg:sticky lg:top-24">
         <h2 className="font-semibold">{t("checkout.summary")}</h2>
         <p className="text-sm text-muted-foreground">{s.name}</p>
+        {reviewed && (
+          <div role="status" className="surface space-y-2 p-3 text-sm">
+            <p className="font-medium">{t("checkout.price_review")}</p>
+            {reviewed.map((line, i) => (
+              <p key={line.productId}>
+                {line.name} · {formatMMK(line.unitPrice, lang)}
+                {line.unitPrice !== cart[i]?.unitPrice && (
+                  <del className="ml-2 text-muted-foreground">
+                    {formatMMK(cart[i]!.unitPrice, lang)}
+                  </del>
+                )}
+              </p>
+            ))}
+          </div>
+        )}
         <CheckoutSection
           title={t("orders.items")}
           open={sections.items}
           onToggle={() => toggle("items")}
         >
           <ul className="space-y-1.5 text-sm">
-            {cart.map((l) => (
+            {displayLines.map((l) => (
               <li key={l.productId} className="flex justify-between gap-3">
                 <span className="line-clamp-1">
                   {l.quantity} × {l.name}
@@ -421,7 +686,7 @@ function Checkout() {
           disabled={busy || !method}
           onClick={submit}
         >
-          {busy ? t("checkout.placing") : t("checkout.place")}
+          {busy ? t("checkout.placing") : placeLabel}
         </Button>
         <Link
           to="/cart"
@@ -436,9 +701,19 @@ function Checkout() {
             {t(method === "delivery" ? "cart.subtotal" : "cart.total")}
           </span>
           <span className="text-lg font-bold text-price">{formatMMK(totals.total, lang)}</span>
+          {method === "delivery" && (
+            <span className="block text-xs leading-snug text-muted-foreground">
+              {t("cart.delivery_fee_pending")}
+            </span>
+          )}
         </span>
-        <Button size="lg" className="h-12 shrink-0" disabled={busy || !method} onClick={submit}>
-          {busy ? t("checkout.placing") : t("checkout.place")}
+        <Button
+          size="lg"
+          className="min-h-12 max-w-[58%] shrink-0 whitespace-normal"
+          disabled={busy || !method}
+          onClick={submit}
+        >
+          {busy ? t("checkout.placing") : placeLabel}
         </Button>
       </StickyActionBar>
     </div>

@@ -54,6 +54,14 @@ function CartPage() {
             </span>
           </Link>
         )}
+        {shop.isError && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm" role="alert">
+            <span className="text-destructive">{t("common.error")}</span>
+            <Button variant="outline" size="sm" onClick={() => void shop.refetch()}>
+              {t("common.retry")}
+            </Button>
+          </div>
+        )}
         <p className="mt-2 text-xs text-muted-foreground">{t("cart.one_shop_hint")}</p>
         <ul className="mt-4 divide-y rounded-2xl border bg-card">
           {cart.map((l) => (
@@ -82,7 +90,7 @@ function CartPage() {
                     <button
                       className="grid size-10 place-items-center"
                       onClick={() => setQty(l.productId, l.quantity - 1)}
-                      aria-label="-"
+                      aria-label={t("pos.decrease")}
                     >
                       <Minus className="size-4" />
                     </button>
@@ -90,7 +98,7 @@ function CartPage() {
                     <button
                       className="grid size-10 place-items-center"
                       onClick={() => setQty(l.productId, l.quantity + 1)}
-                      aria-label="+"
+                      aria-label={t("pos.increase")}
                     >
                       <Plus className="size-4" />
                     </button>
