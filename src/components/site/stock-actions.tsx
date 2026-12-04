@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PackagePlus, ClipboardCheck } from "lucide-react";
@@ -36,14 +36,19 @@ function errText(t: (k: TKey) => string, m: string) {
 /** Current stock (read-only), current cost, and the only two ways to change stock. */
 export function StockActions({
   product,
+  shopId,
   onChanged,
   compact = false,
 }: {
   product: P;
+  shopId: string;
   onChanged?: () => void;
   compact?: boolean;
 }) {
-  const { t, lang } = useApp();
+  const { t, lang, session } = useApp();
+  const accountId = session?.user.id;
+  const receiptScope =
+    accountId && `bm.stock-receive.v1:${JSON.stringify([accountId, shopId, product.id])}`;
   const [mode, setMode] = useState<"receive" | "adjust" | null>(null);
   const cost = useQuery({
     queryKey: ["product-cost", product.id],
@@ -90,6 +95,9 @@ export function StockActions({
           </DialogHeader>
           {mode === "receive" && (
             <ReceiveForm
+              key={receiptScope ?? "signed-out"}
+              scope={receiptScope}
+              accessToken={session?.access_token}
               product={product}
               onDone={() => {
                 setMode(null);
@@ -117,57 +125,181 @@ function useDone() {
   return () => qc.invalidateQueries();
 }
 
-function ReceiveForm({ product, onDone }: { product: P; onDone: () => void }) {
+type ReceiptFields = { qty: string; unitCost: string; supplier: string; reference: string };
+type ReceiptIntent = { key: string; fields: ReceiptFields };
+type ReceiptRecovery = ReceiptIntent | null | "unavailable";
+
+const emptyReceipt: ReceiptFields = { qty: "", unitCost: "", supplier: "", reference: "" };
+const receiptIdPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
+function readReceipt(scope: string): ReceiptRecovery {
+  try {
+    const saved = localStorage.getItem(scope);
+    if (saved === null) return null;
+    const parsed = JSON.parse(saved) as Partial<ReceiptIntent> | null;
+    const fields = parsed?.fields;
+    if (
+      typeof parsed?.key === "string" &&
+      parsed.key.length >= 8 &&
+      parsed.key.length <= 100 &&
+      fields &&
+      typeof fields.qty === "string" &&
+      typeof fields.unitCost === "string" &&
+      typeof fields.supplier === "string" &&
+      typeof fields.reference === "string" &&
+      validateReceive(fields).length === 0
+    ) {
+      return { key: parsed.key, fields };
+    }
+  } catch {
+    // Keep an unreadable record intact. It can still represent a submitted receipt.
+  }
+  return "unavailable";
+}
+
+function withReceiptLock<T>(scope: string, update: () => T): Promise<T> {
+  // Concurrent dialogs or tabs should reuse the durable intent already associated with the product.
+  return navigator.locks ? navigator.locks.request(scope, update) : Promise.resolve().then(update);
+}
+
+async function releaseReceipt(scope: string, key: string) {
+  await withReceiptLock(scope, () => {
+    const saved = readReceipt(scope);
+    if (saved === "unavailable") throw new Error("Receipt recovery is unavailable");
+    if (saved?.key === key) localStorage.removeItem(scope);
+  });
+}
+
+function ReceiveForm({
+  product,
+  scope,
+  accessToken,
+  onDone,
+}: {
+  product: P;
+  scope: string | undefined;
+  accessToken: string | undefined;
+  onDone: () => void;
+}) {
   const { t } = useApp();
   const done = useDone();
-  const [f, setF] = useState({ qty: "", unitCost: "", supplier: "", reference: "" });
-  const key = useRef(newStockKey());
-  useEffect(() => {
-    key.current = newStockKey();
-  }, [f.qty, f.unitCost]);
-  const errs = validateReceive(f);
+  const id = useId();
+  const [pending, setPending] = useState<ReceiptRecovery>(() =>
+    scope ? readReceipt(scope) : null,
+  );
+  const [draft, setDraft] = useState(emptyReceipt);
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const recoveryUnavailable = !scope || !accessToken || pending === "unavailable";
+  const current = pending === "unavailable" ? null : pending;
+  const f = current?.fields ?? draft;
+  const errs = validateReceive(f);
+  const locked = busy || pending !== null;
+
   const go = async () => {
+    if (!scope || !accessToken || recoveryUnavailable || submitting.current) return;
     if (errs.length) {
       toast.error(t(`stk.v.${errs[0]}` as TKey));
       return;
     }
+    submitting.current = true;
     setBusy(true);
-    const { error } = await stock.receive(
-      product.id,
-      Number(f.qty),
-      parseUnitCost(f.unitCost),
-      f.supplier.trim(),
-      f.reference.trim(),
-      key.current,
-    );
-    setBusy(false);
-    if (error) {
-      toast.error(errText(t, error.message));
-      return;
+    let intent: ReceiptIntent | undefined;
+    try {
+      const { saved, needsReview } = await withReceiptLock(scope, () => {
+        const stored = readReceipt(scope);
+        if (stored) {
+          return {
+            saved: stored,
+            needsReview: stored !== "unavailable" && stored.key !== current?.key,
+          };
+        }
+        const request = current ?? {
+          key: newStockKey(),
+          fields: { ...f, supplier: f.supplier.trim(), reference: f.reference.trim() },
+        };
+        localStorage.setItem(scope, JSON.stringify(request));
+        return { saved: request, needsReview: false };
+      });
+      if (!mounted.current) return;
+      setPending(saved);
+      if (saved === "unavailable" || needsReview) return;
+      intent = saved;
+      const { fields, key } = intent;
+      const result = await stock.receive(
+        product.id,
+        Number(fields.qty),
+        parseUnitCost(fields.unitCost),
+        fields.supplier,
+        fields.reference,
+        key,
+        accessToken,
+      );
+      const confirmed =
+        !result.error && typeof result.data === "string" && receiptIdPattern.test(result.data);
+      // The RPC checks for an existing receipt before these two exact validation errors.
+      const rejected =
+        result.data === null &&
+        result.error?.code === "P0001" &&
+        (result.error.message === "INVALID_QUANTITY" || result.error.message === "INVALID_COST");
+      if (!confirmed && !rejected) return;
+      if (confirmed) void done();
+      try {
+        await releaseReceipt(scope, key);
+      } catch {
+        if (mounted.current) {
+          if (confirmed) toast.success(t("stk.received_ok"));
+          setPending("unavailable");
+        }
+        return;
+      }
+      if (!mounted.current) return;
+      setDraft(fields);
+      setPending(null);
+      if (confirmed) {
+        toast.success(t("stk.received_ok"));
+        onDone();
+      } else if (result.error) {
+        toast.error(errText(t, result.error.message));
+      }
+    } catch {
+      if (mounted.current) {
+        toast.error(t(intent || current ? "stk.receive_uncertain" : "stk.receive_storage"));
+      }
+    } finally {
+      submitting.current = false;
+      if (mounted.current) setBusy(false);
     }
-    toast.success(t("stk.received_ok"));
-    done();
-    onDone();
   };
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label>{t("stk.qty")}</Label>
+          <Label htmlFor={`${id}-qty`}>{t("stk.qty")}</Label>
           <Input
+            id={`${id}-qty`}
+            disabled={locked}
             inputMode="numeric"
             value={f.qty}
-            onChange={(e) => setF({ ...f, qty: digits(e.target.value) })}
+            onChange={(e) => setDraft({ ...f, qty: digits(e.target.value) })}
           />
         </div>
         <div className="space-y-1.5">
-          <Label>{t("stk.unit_cost")}</Label>
+          <Label htmlFor={`${id}-unit-cost`}>{t("stk.unit_cost")}</Label>
           <Input
+            id={`${id}-unit-cost`}
+            disabled={locked}
             inputMode="numeric"
             placeholder={t("stk.optional")}
             value={f.unitCost}
-            onChange={(e) => setF({ ...f, unitCost: digits(e.target.value) })}
+            onChange={(e) => setDraft({ ...f, unitCost: digits(e.target.value) })}
           />
         </div>
       </div>
@@ -175,28 +307,45 @@ function ReceiveForm({ product, onDone }: { product: P; onDone: () => void }) {
         {t("stk.cost_hint")}
       </p>
       <div className="space-y-1.5">
-        <Label>{t("stk.supplier")}</Label>
+        <Label htmlFor={`${id}-supplier`}>{t("stk.supplier")}</Label>
         <Input
+          id={`${id}-supplier`}
+          disabled={locked}
           maxLength={80}
           placeholder={t("stk.optional")}
           value={f.supplier}
-          onChange={(e) => setF({ ...f, supplier: e.target.value })}
+          onChange={(e) => setDraft({ ...f, supplier: e.target.value })}
         />
       </div>
       <div className="space-y-1.5">
-        <Label>{t("stk.reference")}</Label>
+        <Label htmlFor={`${id}-reference`}>{t("stk.reference")}</Label>
         <Input
+          id={`${id}-reference`}
+          disabled={locked}
           maxLength={60}
           placeholder={t("stk.optional")}
           value={f.reference}
-          onChange={(e) => setF({ ...f, reference: e.target.value })}
+          onChange={(e) => setDraft({ ...f, reference: e.target.value })}
         />
       </div>
-      {f.qty && !errs.length && (
+      {!pending && f.qty && !errs.length && (
         <p className="text-sm">{t("stk.after", { n: product.stock + Number(f.qty) })}</p>
       )}
-      <Button className="h-11 w-full" disabled={busy || !!errs.length} onClick={go}>
-        {busy ? t("common.loading") : t("stk.receive_save")}
+      {recoveryUnavailable ? (
+        <p role="status" className="text-sm text-destructive">
+          {t("stk.receive_recovery_unavailable")}
+        </p>
+      ) : current && !busy ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("stk.receive_uncertain")}
+        </p>
+      ) : null}
+      <Button
+        className="h-11 w-full"
+        disabled={busy || recoveryUnavailable || !!errs.length}
+        onClick={go}
+      >
+        {busy ? t("common.loading") : current ? t("pos.retry") : t("stk.receive_save")}
       </Button>
     </div>
   );

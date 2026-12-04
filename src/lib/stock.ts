@@ -5,11 +5,13 @@ import type { AdjustReason, CostFigures } from "@/lib/domain/stock";
 import type { DayRange } from "@/lib/domain/reports";
 
 type Err = { message: string; code?: string } | null;
-type Res<T> = Promise<{ data: T | null; error: Err }>;
+type Request<T> = PromiseLike<{ data: T | null; error: Err }> & {
+  setHeader(name: string, value: string): Request<T>;
+};
 const rpc = supabase.rpc.bind(supabase) as unknown as <T>(
   fn: string,
   args: Record<string, unknown>,
-) => Res<T>;
+) => Request<T>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const from = (t: string) => (supabase.from as any).call(supabase, t);
 
@@ -24,6 +26,7 @@ export const stock = {
     supplier: string,
     reference: string,
     key: string,
+    accessToken: string,
   ) =>
     rpc<string>("receive_stock", {
       p_product_id: productId,
@@ -32,7 +35,7 @@ export const stock = {
       p_supplier: supplier,
       p_reference: reference,
       p_idempotency_key: key,
-    }),
+    }).setHeader("Authorization", `Bearer ${accessToken}`),
   adjust: (
     productId: string,
     newCount: number,
@@ -56,6 +59,6 @@ export const stock = {
       .maybeSingle();
     return { data: (r.data?.cost_price ?? null) as number | null, error: r.error as Err };
   },
-  profit: (shopId: string, r: DayRange) =>
+  profit: async (shopId: string, r: DayRange) =>
     rpc<ProfitReport>("profit_report_range", { p_shop_id: shopId, p_start: r.start, p_end: r.end }),
 };

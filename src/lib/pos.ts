@@ -3,11 +3,16 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { PayMethod } from "@/lib/domain/rules";
 
-type Res<T> = Promise<{ data: T | null; error: { message: string; code?: string } | null }>;
+type Res<T> = Promise<{
+  data: T | null;
+  error: { message: string; code?: string } | null;
+  status?: number;
+}>;
+type RpcRequest<T> = Res<T> & { setHeader(name: string, value: string): Res<T> };
 const rpc = supabase.rpc.bind(supabase) as unknown as <T>(
   fn: string,
   args: Record<string, unknown>,
-) => Res<T>;
+) => RpcRequest<T>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const from = (t: string) => (supabase.from as any).call(supabase, t);
 
@@ -70,14 +75,17 @@ export const notInstalled = (e: { message: string; code?: string } | null) =>
 export const pos = {
   day: (shopId: string, day?: string) =>
     rpc<Day>("pos_day", { p_shop_id: shopId, p_day: day ?? null }),
-  checkout: (a: {
-    shopId: string;
-    items: { product_id: string; quantity: number }[];
-    payment: PayMethod;
-    cash: number | null;
-    expectedTotal: number;
-    key: string;
-  }) =>
+  checkout: (
+    a: {
+      shopId: string;
+      items: { product_id: string; quantity: number }[];
+      payment: PayMethod;
+      cash: number | null;
+      expectedTotal: number;
+      key: string;
+    },
+    accessToken: string,
+  ) =>
     rpc<CheckoutResult>("pos_checkout", {
       p_shop_id: a.shopId,
       p_items: a.items,
@@ -85,7 +93,7 @@ export const pos = {
       p_cash_received: a.cash,
       p_expected_total: a.expectedTotal,
       p_idempotency_key: a.key,
-    }),
+    }).setHeader("Authorization", `Bearer ${accessToken}`),
   void: (saleId: string, reason: string, returned: boolean) =>
     rpc<null>("pos_void_sale", { p_sale_id: saleId, p_reason: reason, p_items_returned: returned }),
   sale: async (id: string) => {

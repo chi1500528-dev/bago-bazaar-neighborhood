@@ -6,6 +6,7 @@ import { translate } from "@/lib/i18n/dict";
 const writes = vi.hoisted(() => ({ checkout: vi.fn(), receive: vi.fn() }));
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({
+    session: { user: { id: "test-user" } },
     lang: "en",
     t: (key: Parameters<typeof translate>[1], vars?: Parameters<typeof translate>[2]) =>
       translate("en", key, vars),
@@ -98,7 +99,10 @@ describe("workspace validation without writes", () => {
     const qc = client();
     render(
       <QueryClientProvider client={qc}>
-        <StockActions product={{ id: "test-product", name: "Test item", stock: 4 }} />
+        <StockActions
+          shopId="test-shop"
+          product={{ id: "test-product", name: "Test item", stock: 4 }}
+        />
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: translate("en", "stk.receive") }));

@@ -504,12 +504,14 @@ const my = {
   "pos.void_note":
     "ငွေသား၊ KBZPay၊ Wave ပြန်အမ်းခြင်းကို ဆိုင်ရှင်ကိုယ်တိုင် သီးခြားဆောင်ရွက်ရပါမည်။ လက်ကျန်ကိုသာ ပြန်ထည့်ပေးပါမည်။",
   "pos.void_ok": "ပယ်ဖျက်ပြီး လက်ကျန် ပြန်ထည့်ပြီးပါပြီ",
-  "pos.retrying": "ကွန်ရက် ပြတ်သွားသည်။ ထပ်ကြိုးစားပါ — နှစ်ခါ မရောင်းမိစေပါ",
+  "pos.retrying": "အရောင်းရလဒ်ကို အတည်မပြုရသေးပါ။ ဤအရောင်းကို ပြန်စစ်ရန် ထပ်ကြိုးစားပါ။",
   "pos.setup": "ဆိုင်မှာရောင်းခြင်းကို စီစဉ်နေဆဲဖြစ်သည်။ မကြာမီ အသုံးပြုနိုင်ပါမည်။",
   "pos.print": "ပုံနှိပ်ရန်",
   "pos.zero_price": "ဈေးနှုန်း သတ်မှတ်ထားခြင်း မရှိ၍ ရောင်း၍ မရပါ",
-  "pos.mismatch": "ဤရောင်းချမှုကို ပြောင်းလဲထားသဖြင့် အသစ်အဖြစ် ထပ်နှိပ်ပါ",
+  "pos.mismatch": "မူလအရောင်းနှင့် ကိုက်ညီမှုမရှိပါ။ အရောင်းမှတ်တမ်းကို စစ်ဆေးပါ။",
   "pos.locked": "ရလဒ် မသေချာသေးပါ။ ပစ္စည်းများ မပြောင်းဘဲ ထပ်ကြိုးစားပါ",
+  "pos.recovery_unavailable":
+    "အရောင်းကို ပြန်စစ်ရန် မှတ်တမ်းသိမ်း၍ မရပါ။ ထပ်မံရောင်းချမိခြင်းမှ ကာကွယ်ရန် ခေတ္တရပ်ထားပါသည်။",
   "pos.retry": "ထပ်ကြိုးစားမည်",
   "pos.width": "စက္ကူအကျယ်",
   "pos.sale_no": "အရောင်းအမှတ်",
@@ -528,6 +530,12 @@ const my = {
   "stk.receive": "ပစ္စည်းဝင်",
   "stk.adjust": "အရေအတွက် ပြင်",
   "stk.receive_save": "ပစ္စည်းဝင် မှတ်မည်",
+  "stk.receive_uncertain":
+    "ပစ္စည်းဝင်ရလဒ်ကို အတည်မပြုရသေးပါ။ မူလမှတ်တမ်းကို ပြန်စစ်ရန် ထပ်ကြိုးစားပါ။",
+  "stk.receive_storage":
+    "ပြန်စစ်ရန် မှတ်တမ်းကို ဤစက်တွင် သိမ်း၍ မရပါ။ လက်ကျန် ပြောင်းလဲရန် မပေးပို့ခဲ့ပါ။",
+  "stk.receive_recovery_unavailable":
+    "ပစ္စည်းဝင်မှတ်တမ်းကို ပြန်စစ်၍ မရပါ။ လက်ကျန်မှတ်တမ်းကို အရင်စစ်ဆေးပါ။",
   "stk.adjust_save": "ပြင်ဆင်ချက် သိမ်းမည်",
   "stk.qty": "ဝင်လာသော အရေအတွက်",
   "stk.unit_cost": "တစ်ခုချင်း အရင်းဈေး (ကျပ်)",
@@ -1155,12 +1163,14 @@ const en: Record<TKey, string> = {
   "pos.void_note":
     "Cash, KBZPay or Wave refunds must be handled by you separately. Only stock is restored.",
   "pos.void_ok": "Sale voided and stock restored",
-  "pos.retrying": "Connection dropped. Try again — the sale won’t be counted twice",
+  "pos.retrying": "Sale result unconfirmed. Try again to check the same sale.",
   "pos.setup": "In-store selling is still being set up and will be available soon.",
   "pos.print": "Print",
   "pos.zero_price": "No price set, can’t be sold",
-  "pos.mismatch": "This sale was changed. Press Finish sale again to save it as new",
+  "pos.mismatch": "This request does not match the original sale. Check the sales history.",
   "pos.locked": "Result not confirmed yet. Retry without changing the items",
+  "pos.recovery_unavailable":
+    "Sale recovery storage is unavailable. Checkout is paused to prevent duplicate sales.",
   "pos.retry": "Try again",
   "pos.width": "Paper width",
   "pos.sale_no": "Sale no.",
@@ -1179,6 +1189,12 @@ const en: Record<TKey, string> = {
   "stk.receive": "Receive stock",
   "stk.adjust": "Correct count",
   "stk.receive_save": "Save received stock",
+  "stk.receive_uncertain":
+    "Stock receipt confirmation is pending. Try again to check the same receipt.",
+  "stk.receive_storage":
+    "Could not save a retry record on this device. No stock change was submitted.",
+  "stk.receive_recovery_unavailable":
+    "Stock receipt recovery is unavailable. Check the stock history before continuing.",
   "stk.adjust_save": "Save correction",
   "stk.qty": "Quantity received",
   "stk.unit_cost": "Unit cost (MMK)",

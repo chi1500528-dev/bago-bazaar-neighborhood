@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus, Printer, Trash2, Ban, Maximize2, Minimize2 } from "lucide-react";
@@ -16,13 +16,15 @@ import {
 } from "@/lib/domain/rules";
 import { pos, notInstalled, type Movement } from "@/lib/pos";
 import {
-  afterCheckoutError,
   canApplyScan,
+  confirmedPosRejection,
+  decodePosRecovery,
   escapeExitsFullscreen,
   inputAfterFailedScan,
   leaveDecision,
-  payloadToSend,
-  type CheckoutPayload,
+  posRecoveryKey,
+  type PendingPosSale,
+  type PosSaleLine,
 } from "@/lib/domain/pos-session";
 import type { TKey } from "@/lib/i18n/dict";
 import { MediaImg, EmptyState } from "@/components/site/bits";
@@ -34,19 +36,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-type Line = {
-  productId: string;
-  name: string;
-  image: string | null;
-  unitPrice: number;
-  quantity: number;
-  stock: number;
-};
-const newKey = () => crypto.randomUUID();
-/** No answer from the server (dropped connection, timeout, relay error): outcome unknown. */
-const isNetwork = (e: { message: string; code?: string }) =>
-  !e.code &&
-  /failed to fetch|networkerror|network request failed|load failed|aborted/i.test(e.message ?? "");
+function readPendingSale(accountId: string, shopId: string) {
+  const raw = window.localStorage.getItem(posRecoveryKey(accountId, shopId));
+  return raw === null ? null : decodePosRecovery(raw, accountId, shopId);
+}
+
+function withRecoveryLock<T>(storageKey: string, work: () => T): Promise<T> {
+  return navigator.locks ? navigator.locks.request(storageKey, work) : Promise.resolve().then(work);
+}
 
 /** Current sale state, read by merchant navigation so an unfinished sale is never silently dropped. */
 export const posGuard = { state: "idle" as "idle" | "dirty" | "busy" | "uncertain" };
@@ -62,6 +59,12 @@ export function confirmLeavePos(t: (k: TKey) => string) {
 export const CASH_STEPS = [500, 1000, 5000, 10000, 20000] as const;
 
 export function PosSell({ shopId }: { shopId: string }) {
+  const { session } = useApp();
+  const accountId = session?.user.id;
+  return <PosSellSession key={JSON.stringify([accountId, shopId])} {...{ accountId, shopId }} />;
+}
+
+function PosSellSession({ accountId, shopId }: { accountId: string | undefined; shopId: string }) {
   const { t, lang } = useApp();
   const qc = useQueryClient();
   const products = useQuery({
@@ -78,31 +81,52 @@ export function PosSell({ shopId }: { shopId: string }) {
   });
   const day = useQuery({ queryKey: ["pos-day", shopId], queryFn: () => pos.day(shopId) });
   const [q, setQ] = useState("");
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<PosSaleLine[]>([]);
   const [method, setMethod] = useState<PayMethod>("cash");
   const [cash, setCash] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [changed, setChanged] = useState<string[]>([]);
-  // true after a network failure with unknown outcome: the cart is frozen so the retry sends the exact same request.
   const [uncertain, setUncertain] = useState(false);
+  const [recovery, setRecovery] = useState<"loading" | "ready" | "unavailable">("loading");
   const [done, setDone] = useState<{ id: string; n: number; change: number | null } | null>(null);
-  const key = useRef(newKey()); // same key for this cart across retries
   const [full, setFull] = useState(false);
-  const linesRef = useRef<Line[]>([]);
-  linesRef.current = lines;
+  const linesRef = useRef<PosSaleLine[]>([]);
   const scanQueue = useRef<Promise<void>>(Promise.resolve());
+  const scanSequence = useRef(0);
   const locked = busy || uncertain;
   // Live lock: set synchronously when checkout starts so async scan results can't slip in before a render.
   const lockRef = useRef<"busy" | "uncertain" | null>(null);
-  const pending = useRef<CheckoutPayload | null>(null);
+  const pending = useRef<PendingPosSale | null>(null);
   const mounted = useRef(true);
   const qRef = useRef("");
-  qRef.current = q;
-  const syncGuard = () => {
+  const syncGuard = useCallback(() => {
     posGuard.state = lockRef.current ?? (linesRef.current.length ? "dirty" : "idle");
+  }, []);
+  const updateLines = useCallback(
+    (next: PosSaleLine[]) => {
+      linesRef.current = next;
+      setLines(next);
+      syncGuard();
+    },
+    [syncGuard],
+  );
+  const updateQuery = (next: string) => {
+    qRef.current = next;
+    setQ(next);
   };
-  useEffect(syncGuard, [uncertain, busy, lines.length]);
+  const showPending = useCallback(
+    (record: PendingPosSale) => {
+      pending.current = record;
+      lockRef.current = "uncertain";
+      updateLines(record.lines);
+      setMethod(record.payload.payment);
+      setCash(record.payload.cash === null ? "" : String(record.payload.cash));
+      setChanged([]);
+      setUncertain(true);
+    },
+    [updateLines],
+  );
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -110,6 +134,19 @@ export function PosSell({ shopId }: { shopId: string }) {
       posGuard.state = "idle";
     };
   }, []);
+  useEffect(() => {
+    if (!accountId) {
+      setRecovery("unavailable");
+      return;
+    }
+    try {
+      const record = readPendingSale(accountId, shopId);
+      if (record) showPending(record);
+      setRecovery("ready");
+    } catch {
+      setRecovery("unavailable");
+    }
+  }, [accountId, shopId, showPending]);
   // Covers merchant tabs, storefront/market links, header links and browser back; refresh/close gets the browser prompt.
   useBlocker({
     shouldBlockFn: () => !confirmLeavePos(t),
@@ -152,7 +189,7 @@ export function PosSell({ shopId }: { shopId: string }) {
     stock: number;
     images: string[];
   };
-  const add = (p: P) => {
+  const add = (p: P, clearSearch = true) => {
     if (lockRef.current) return;
     if (effectivePrice(p) <= 0) {
       toast.error(`${t("pos.zero_price")}: ${p.name}`);
@@ -171,26 +208,28 @@ export function PosSell({ shopId }: { shopId: string }) {
           {
             productId: p.id,
             name: p.name,
-            image: p.images[0] ?? null,
             unitPrice: effectivePrice(p),
             quantity: 1,
             stock: p.stock,
           },
         ];
-    linesRef.current = next;
-    setLines(next);
-    setQ("");
-    focusSearch();
+    updateLines(next);
+    if (clearSearch) {
+      updateQuery("");
+      focusSearch();
+    }
   };
   // Scans are queued so rapid scanner input is processed one at a time against the latest sale lines.
   const onEnter = () => {
-    const code = q.trim();
+    const code = qRef.current.trim();
     if (!code || lockRef.current) return;
-    setQ("");
+    const sequence = ++scanSequence.current;
+    updateQuery("");
     const scanShop = shopId;
     const fail = (msg: string) => {
+      if (!mounted.current || lockRef.current) return;
       toast.error(msg);
-      setQ(inputAfterFailedScan(qRef.current, code));
+      if (sequence === scanSequence.current) updateQuery(inputAfterFailedScan(qRef.current, code));
     };
     scanQueue.current = scanQueue.current
       .then(async () => {
@@ -214,11 +253,11 @@ export function PosSell({ shopId }: { shopId: string }) {
         }
         if (error) return fail(t("pos.lookup_failed"));
         if (data.length > 1) return fail(t("pos.ambiguous"));
-        if (data.length === 1) return add(data[0]!);
+        if (data.length === 1) return add(data[0]!, false);
         const lc = code.toLowerCase();
         const sku = (products.data ?? []).filter((p) => (p.sku ?? "").toLowerCase() === lc);
         const hit = sku.length === 1 ? sku[0] : matches.length === 1 ? matches[0] : undefined;
-        if (hit) add(hit);
+        if (hit) add(hit, false);
         else fail(t("pos.not_found"));
       })
       .catch(() => fail(t("pos.lookup_failed")));
@@ -231,7 +270,7 @@ export function PosSell({ shopId }: { shopId: string }) {
       } else if (e.key === "F4") {
         e.preventDefault();
         document.getElementById("pos-pay")?.focus();
-      } else if ((e.key === "F8" || e.key === "F9") && !locked) {
+      } else if ((e.key === "F8" || e.key === "F9") && !lockRef.current) {
         e.preventDefault();
         setMethod(e.key === "F8" ? "cash" : "kbzpay");
         if (e.key === "F9") setCash("");
@@ -244,82 +283,144 @@ export function PosSell({ shopId }: { shopId: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [locked, full]);
+  }, [full]);
   if (notInstalled(day.data?.error ?? null)) return <EmptyState text={t("pos.setup")} />;
   const setQty = (id: string, n: number) =>
     !lockRef.current &&
-    setLines(
+    updateLines(
       n <= 0
-        ? lines.filter((l) => l.productId !== id)
-        : lines.map((l) => (l.productId === id ? { ...l, quantity: Math.min(n, l.stock) } : l)),
+        ? linesRef.current.filter((l) => l.productId !== id)
+        : linesRef.current.map((l) =>
+            l.productId === id ? { ...l, quantity: Math.min(n, l.stock) } : l,
+          ),
     );
 
   const finish = async () => {
-    if (lockRef.current === "busy" || (change === "too_low" && !pending.current) || !lines.length)
+    if (
+      !accountId ||
+      recovery !== "ready" ||
+      lockRef.current === "busy" ||
+      (change === "too_low" && !pending.current) ||
+      !linesRef.current.length
+    )
       return;
-    const wasUncertain = lockRef.current === "uncertain";
+    const isRetry = pending.current !== null;
+    const storageKey = posRecoveryKey(accountId, shopId);
     lockRef.current = "busy";
     syncGuard();
     setBusy(true);
-    const unlock = () => {
+    const release = async (record: PendingPosSale) => {
+      // Another tab may already have resolved this sale and saved a different one.
+      try {
+        await withRecoveryLock(storageKey, () => {
+          if (readPendingSale(accountId, shopId)?.payload.key === record.payload.key)
+            window.localStorage.removeItem(storageKey);
+        });
+      } catch {
+        if (mounted.current) setRecovery("unavailable");
+      }
       lockRef.current = null;
       pending.current = null;
-      setUncertain(false);
+      if (mounted.current) setUncertain(false);
     };
     try {
-      if (!changed.length && !wasUncertain) {
-        // Refresh prices first; if any differ, show them and ask before selling.
+      const draft = linesRef.current;
+      if (!isRetry) {
+        // Recheck even after price confirmation in case the catalog changed again.
         const { data: fresh, error } = await supabase
           .from("products")
           .select("id,price,sale_price,stock")
           .in(
             "id",
-            lines.map((l) => l.productId),
+            draft.map((l) => l.productId),
           );
+        if (!mounted.current) return;
         if (error) {
-          // Nothing was sent to the sale RPC yet: safe to unlock and try again.
-          unlock();
           toast.error(t("pos.lookup_failed"));
           return;
         }
         const cur = Object.fromEntries((fresh ?? []).map((p) => [p.id, effectivePrice(p)]));
-        const diff = changedPrices(lines, cur);
+        const diff = changedPrices(draft, cur);
         if (diff.length) {
-          setLines(lines.map((l) => ({ ...l, unitPrice: cur[l.productId] ?? l.unitPrice })));
+          updateLines(draft.map((l) => ({ ...l, unitPrice: cur[l.productId] ?? l.unitPrice })));
           setChanged(diff.map((d) => d.productId));
-          key.current = newKey();
           toast.warning(t("pos.price_changed"));
           return;
         }
       }
-      // Freeze the exact request before sending; an uncertain retry resends it verbatim.
-      const payload = payloadToSend(pending.current, () => ({
-        shopId,
-        items: lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
-        payment: method,
-        cash: received,
-        expectedTotal: total,
-        key: key.current,
-      }));
-      pending.current = payload;
-      const { data, error } = await pos.checkout(payload as Parameters<typeof pos.checkout>[0]);
-      if (error) {
-        if (isNetwork(error)) throw error;
-        const code = error.message.split(":")[0] ?? "";
-        const pid = error.message.split(":")[1];
-        const next = afterCheckoutError(code);
-        if (!next.unlock) {
-          // A sale may already exist under this key: stay locked, keep the key, never discard silently.
-          lockRef.current = "uncertain";
-          setUncertain(true);
-          toast.error(t("pos.mismatch"));
+
+      // Pin the checked account's bearer token to this RPC, including when the SDK awaits auth.
+      const { data: auth } = await supabase.auth.getSession();
+      if (!mounted.current) return;
+      if (auth.session?.user.id !== accountId || !auth.session.access_token) {
+        toast.error(t(pending.current ? "pos.retrying" : "err.generic"));
+        if (pending.current) lockRef.current = "uncertain";
+        return;
+      }
+
+      let record = pending.current;
+      if (!record) {
+        if (
+          !Number.isSafeInteger(total) ||
+          total <= 0 ||
+          (received !== null && !Number.isSafeInteger(received))
+        ) {
+          toast.error(t("err.generic"));
           return;
         }
-        unlock();
-        if (next.newKey) key.current = newKey();
+        const proposed: PendingPosSale = {
+          accountId,
+          payload: {
+            shopId,
+            items: draft.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
+            payment: method,
+            cash: received,
+            expectedTotal: total,
+            key: crypto.randomUUID(),
+          },
+          lines: draft,
+        };
+        try {
+          record = await withRecoveryLock(storageKey, () => {
+            const existing = readPendingSale(accountId, shopId);
+            if (existing) return existing;
+            window.localStorage.setItem(storageKey, JSON.stringify(proposed));
+            return proposed;
+          });
+        } catch {
+          if (!mounted.current) return;
+          setRecovery("unavailable");
+          toast.error(t("pos.recovery_unavailable"));
+          return;
+        }
+        if (!mounted.current) return;
+        if (record !== proposed) {
+          // Recover the other tab's sale only after the user has seen its frozen details.
+          showPending(record);
+          toast.warning(t("pos.locked"));
+          return;
+        }
+        pending.current = record;
+      }
+
+      const { data, error, status } = await pos.checkout(record.payload, auth.session.access_token);
+      if (error) {
+        const code = confirmedPosRejection(error, status, isRetry);
+        if (!code) {
+          if (mounted.current) {
+            showPending(record);
+            toast.error(
+              t(error.message === "IDEMPOTENCY_MISMATCH" ? "pos.mismatch" : "pos.retrying"),
+            );
+          }
+          return;
+        }
+        await release(record);
+        if (!mounted.current) return;
+        const pid = error.message.split(":")[1];
         if (code === "ZERO_PRICE") {
           toast.error(
-            `${t("pos.zero_price")}: ${lines.find((l) => l.productId === pid)?.name ?? ""}`,
+            `${t("pos.zero_price")}: ${draft.find((l) => l.productId === pid)?.name ?? ""}`,
           );
           return;
         }
@@ -333,7 +434,7 @@ export function PosSell({ shopId }: { shopId: string }) {
           qc.invalidateQueries({ queryKey: ["pos-products", shopId] });
           qc.invalidateQueries({ queryKey: ["my-products", shopId] });
           toast.error(
-            `${t("pos.no_stock")}: ${lines.find((l) => l.productId === pid)?.name ?? ""}`,
+            `${t("pos.no_stock")}: ${draft.find((l) => l.productId === pid)?.name ?? ""}`,
           );
           return;
         }
@@ -341,44 +442,44 @@ export function PosSell({ shopId }: { shopId: string }) {
           toast.error(t("pos.too_low"));
           return;
         }
-        console.error("pos_checkout", error);
-        toast.error(`${t("err.generic")} (${error.code || ""} ${error.message})`.trim());
+        toast.error(t("err.generic"));
         return;
       }
-      setDone({ id: data!.sale_id, n: data!.sale_number, change: data!.change_due });
-      setLines([]);
+      if (
+        !data ||
+        typeof data.sale_id !== "string" ||
+        !data.sale_id ||
+        !Number.isSafeInteger(data.sale_number) ||
+        data.sale_number < 1 ||
+        data.total !== record.payload.expectedTotal ||
+        (data.change_due !== null && !Number.isSafeInteger(data.change_due))
+      ) {
+        throw new Error("Invalid POS checkout result");
+      }
+      await release(record);
+      if (!mounted.current) return;
+      setDone({ id: data.sale_id, n: data.sale_number, change: data.change_due });
+      updateLines([]);
       setCash("");
       setChanged([]);
-      unlock();
-      key.current = newKey();
       qc.invalidateQueries({ queryKey: ["pos-day", shopId] });
       qc.invalidateQueries({ queryKey: ["pos-products", shopId] });
       qc.invalidateQueries({ queryKey: ["my-products", shopId] });
-    } catch (e) {
-      console.error("pos_checkout network", e);
-      lockRef.current = "uncertain";
-      setUncertain(true); // frozen payload and key kept: retry returns the saved sale instead of a second one
-      toast.error(
-        `${t("pos.retrying")} (${e instanceof Error ? e.message : ((e as { message?: string })?.message ?? "")})`,
-      );
+    } catch {
+      if (!mounted.current) return;
+      if (pending.current) {
+        showPending(pending.current);
+        toast.error(t("pos.retrying"));
+      } else {
+        toast.error(t("pos.lookup_failed"));
+      }
     } finally {
-      if (lockRef.current === "busy") lockRef.current = null;
-      setBusy(false);
-      syncGuard();
+      if (mounted.current) {
+        if (lockRef.current === "busy") lockRef.current = null;
+        setBusy(false);
+        syncGuard();
+      }
     }
-  };
-  // Explicit, confirmed release of an unresolved sale after the cashier checked today's sales list.
-  const discardUnresolved = () => {
-    if (!window.confirm(t("pos.discard_confirm"))) return;
-    lockRef.current = null;
-    pending.current = null;
-    key.current = newKey();
-    setUncertain(false);
-    setLines([]);
-    setCash("");
-    setChanged([]);
-    qc.invalidateQueries({ queryKey: ["pos-day", shopId] });
-    setTimeout(syncGuard, 0);
   };
 
   if (done)
@@ -550,19 +651,14 @@ export function PosSell({ shopId }: { shopId: string }) {
       )}
       {change === "too_low" && <p className="text-sm text-destructive">{t("pos.too_low")}</p>}
       {uncertain && (
-        <div className="space-y-2 rounded-md bg-gold-soft/60 p-2 text-sm">
-          <p>{t("pos.locked")}</p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="min-h-10"
-            disabled={busy}
-            onClick={discardUnresolved}
-          >
-            {t("pos.discard_unresolved")}
-          </Button>
-        </div>
+        <p role="status" className="rounded-md bg-gold-soft/60 p-2 text-sm">
+          {t("pos.locked")}
+        </p>
+      )}
+      {recovery === "unavailable" && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("pos.recovery_unavailable")}
+        </p>
       )}
       {changed.length > 0 && (
         <p className="text-sm text-gold-foreground">{t("pos.price_changed")}</p>
@@ -570,7 +666,7 @@ export function PosSell({ shopId }: { shopId: string }) {
       <div className="pos-finish">
         <Button
           className="h-12 w-full text-base"
-          disabled={busy || !lines.length || change === "too_low"}
+          disabled={recovery !== "ready" || busy || !lines.length || change === "too_low"}
           onClick={finish}
         >
           {uncertain ? t("pos.retry") : changed.length ? t("pos.confirm_new") : t("pos.finish")}
@@ -613,7 +709,7 @@ export function PosSell({ shopId }: { shopId: string }) {
             className="h-12 rounded-xl text-base"
             placeholder={t("pos.search")}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => updateQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -675,7 +771,7 @@ export function PosSell({ shopId }: { shopId: string }) {
               <span className="tabular-nums">
                 {t("pos.items_n", { n: itemCount })} · {formatMMK(total, lang)}
               </span>
-              <span>{t("pos.finish")}</span>
+              <span>{t(uncertain ? "pos.retry" : "pos.finish")}</span>
             </Button>
           </div>
         )}

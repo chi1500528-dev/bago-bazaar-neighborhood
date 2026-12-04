@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  afterCheckoutError,
   canApplyScan,
+  confirmedPosRejection,
+  decodePosRecovery,
   escapeExitsFullscreen,
   inputAfterFailedScan,
   inventoryQuery,
   leaveDecision,
-  payloadToSend,
   type CheckoutPayload,
 } from "@/lib/domain/pos-session";
 
@@ -28,22 +28,37 @@ describe("POS session safety", () => {
     expect(inputAfterFailedScan("", "00123")).toBe("00123");
     expect(inputAfterFailedScan("00456", "00123")).toBe("00456");
   });
-  it("uncertain retries reuse the frozen payload and key", () => {
+  it("deserializes the exact frozen payload only for its owning account and shop", () => {
     const frozen: CheckoutPayload = {
       shopId: "a",
       items: [{ product_id: "p", quantity: 2 }],
       payment: "cash",
       cash: 20000,
       expectedTotal: 15000,
-      key: "k1",
+      key: "pos-test-key",
     };
-    const sent = payloadToSend(frozen, () => ({ ...frozen, payment: "kbzpay", key: "k2" }));
-    expect(sent).toBe(frozen);
-    expect(payloadToSend(null, () => ({ ...frozen, key: "k2" })).key).toBe("k2");
+    const snapshot = {
+      accountId: "cashier-a",
+      payload: frozen,
+      lines: [{ productId: "p", name: "A product", unitPrice: 7500, quantity: 2, stock: 9 }],
+    };
+    expect(decodePosRecovery(JSON.stringify(snapshot), "cashier-a", "a")).toEqual(snapshot);
+    expect(() => decodePosRecovery(JSON.stringify(snapshot), "cashier-b", "a")).toThrow();
+    expect(() => decodePosRecovery(JSON.stringify(snapshot), "cashier-a", "b")).toThrow();
+    snapshot.lines[0]!.quantity = 4;
+    expect(() => decodePosRecovery(JSON.stringify(snapshot), "cashier-a", "a")).toThrow();
   });
-  it("idempotency mismatch keeps the sale locked with the same key", () => {
-    expect(afterCheckoutError("IDEMPOTENCY_MISMATCH")).toEqual({ unlock: false, newKey: false });
-    expect(afterCheckoutError("OUT_OF_STOCK")).toEqual({ unlock: true, newKey: true });
+  it("keeps ambiguous responses and pre-lookup retry errors frozen", () => {
+    const outOfStock = { code: "P0001", message: "OUT_OF_STOCK:product" };
+    const forbidden = { code: "P0001", message: "FORBIDDEN" };
+    expect(
+      confirmedPosRejection({ code: "P0001", message: "IDEMPOTENCY_MISMATCH" }, 400, true),
+    ).toBeNull();
+    expect(confirmedPosRejection(outOfStock, 400, true)).toBe("OUT_OF_STOCK");
+    expect(confirmedPosRejection(outOfStock, 502, false)).toBeNull();
+    expect(confirmedPosRejection({ message: "Bad Gateway" }, 502, true)).toBeNull();
+    expect(confirmedPosRejection(forbidden, 400, true)).toBeNull();
+    expect(confirmedPosRejection(forbidden, 400, false)).toBe("FORBIDDEN");
   });
   it("unfinished sales ask, busy or uncertain sales block", () => {
     expect(leaveDecision("idle")).toBe("allow");

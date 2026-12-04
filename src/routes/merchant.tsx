@@ -872,7 +872,7 @@ function MerchantProducts({ shop }: { shop: ShopRow }) {
                       >
                         {t("common.edit")}
                       </Button>
-                      <StockActions product={p} compact />
+                      <StockActions shopId={shop.id} product={p} compact />
                     </div>
                   </div>
                 </li>
@@ -1147,6 +1147,7 @@ function ProductForm({
       {product && (
         <>
           <StockActions
+            shopId={shopId}
             product={{ id: product.id, name: product.name, stock: liveStock ?? product.stock }}
           />
           <p className="text-xs text-muted-foreground">{t("stk.stock_locked")}</p>
