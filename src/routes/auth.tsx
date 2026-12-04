@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { passwordOk } from "@/lib/domain/rules";
 import { authReturnPath } from "@/lib/domain/auth-return";
+import { authFeedback } from "@/lib/domain/auth-feedback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,7 +39,8 @@ function AuthPage() {
   const { returnTo } = Route.useSearch();
   const [mode, setMode] = useState<Mode>("in");
   useEffect(() => {
-    if (!session) return;
+    // Verifying a recovery code starts a session before the password write.
+    if (!session || mode === "forgot") return;
     if (returnTo) {
       sessionStorage.setItem("bm-owner-landed", "1");
       void navigate({ href: returnTo, replace: true });
@@ -61,7 +63,7 @@ function AuthPage() {
     return () => {
       off = true;
     };
-  }, [session, navigate, returnTo]);
+  }, [session, navigate, returnTo, mode]);
   const title =
     mode === "in"
       ? t("auth.title")
@@ -170,11 +172,14 @@ function SignIn({ onForgot }: { onForgot: () => void }) {
   }, []);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error } = await supabase.auth
+      .signInWithPassword({ email: email.trim(), password })
+      .catch(() => ({ error: {} }));
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(t(authFeedback(error)));
       return;
     }
     sessionStorage.removeItem("bm-owner-landed"); // owners land on My Shop right after signing in
@@ -242,6 +247,7 @@ function SignUp() {
   const mismatch = f.confirm.length > 0 && f.confirm !== f.password;
 
   const sendCode = async () => {
+    if (busy || wait > 0) return;
     const email = f.email.trim();
     if (!email || !f.name.trim()) {
       toast.error(t("checkout.required"));
@@ -260,48 +266,55 @@ function SignUp() {
       return;
     }
     setBusy("send");
-    const res =
+    const res = await (
       sentTo === email
-        ? await supabase.auth.resend({
+        ? supabase.auth.resend({
             type: "signup",
             email,
             options: { emailRedirectTo: window.location.origin },
           })
-        : await supabase.auth.signUp({
+        : supabase.auth.signUp({
             email,
             password: f.password,
             options: {
               emailRedirectTo: window.location.origin,
               data: { full_name: f.name.trim() },
             },
-          });
+          })
+    ).catch(() => ({ error: {} }));
     setBusy(null);
     if (res.error) {
-      toast.error(res.error.message);
+      const message = authFeedback(res.error);
+      if (message === "auth.rate_limited") setWait(60);
+      toast.error(t(message));
       return;
     }
     setSentTo(email);
+    setF((current) => ({ ...current, code: "" }));
     setWait(60);
     toast.success(t("auth.otp_sent"));
   };
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!terms) {
       toast.error(t("auth.terms_required"));
       return;
     }
-    if (!sentTo || f.code.length < 6) {
+    if (!sentTo || sentTo !== f.email.trim() || f.code.length < 6) {
       toast.error(t("auth.code_needed"));
       return;
     }
     setBusy("verify");
-    const { error } = await supabase.auth.verifyOtp({
-      email: sentTo,
-      token: f.code,
-      type: "signup",
-    });
+    const { error } = await supabase.auth
+      .verifyOtp({
+        email: sentTo,
+        token: f.code,
+        type: "signup",
+      })
+      .catch(() => ({ error: {} }));
     setBusy(null);
-    if (error) toast.error(t("auth.otp_invalid"));
+    if (error) toast.error(t(authFeedback(error)));
   };
   return (
     <form onSubmit={verify} className="space-y-4" noValidate>
@@ -399,11 +412,12 @@ function SignUp() {
             className="h-11 shrink-0"
             onClick={sendCode}
             disabled={busy !== null || wait > 0}
+            aria-label={wait > 0 ? t("auth.resend_wait", { seconds: wait }) : undefined}
           >
             {busy === "send"
               ? t("common.loading")
               : wait > 0
-                ? `${wait}s`
+                ? t("auth.resend_wait_short", { seconds: wait })
                 : sentTo
                   ? t("auth.otp_resend")
                   : t("auth.send_code")}
@@ -422,7 +436,7 @@ function SignUp() {
       <Button
         type="submit"
         className="h-11 w-full"
-        disabled={busy !== null || !sentTo || f.code.length < 6 || !terms}
+        disabled={busy !== null || sentTo !== f.email.trim() || f.code.length < 6 || !terms}
       >
         {busy === "verify" ? t("common.loading") : t("auth.signup")}
       </Button>
@@ -431,11 +445,12 @@ function SignUp() {
 }
 
 function Forgot({ onBack }: { onBack: () => void }) {
-  const { t } = useApp();
+  const { t, session } = useApp();
   const [f, setF] = useState({ email: "", code: "", password: "", confirm: "" });
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
   const [busy, setBusy] = useState<"send" | "save" | null>(null);
+  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
   useEffect(() => {
     if (wait <= 0) return;
     const id = setTimeout(() => setWait((w) => w - 1), 1000);
@@ -444,6 +459,7 @@ function Forgot({ onBack }: { onBack: () => void }) {
   const pwBad = f.password.length > 0 && !passwordOk(f.password);
   const mismatch = f.confirm.length > 0 && f.confirm !== f.password;
   const sendCode = async () => {
+    if (busy || wait > 0 || verifiedUserId) return;
     const email = f.email.trim();
     if (!email) {
       toast.error(t("checkout.required"));
@@ -451,19 +467,23 @@ function Forgot({ onBack }: { onBack: () => void }) {
     }
     setBusy("send");
     // No redirect link is used: the email shows a code ({{ .Token }}) typed in here.
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    const { error } = await supabase.auth.resetPasswordForEmail(email).catch(() => ({ error: {} }));
     setBusy(null);
     if (error) {
-      toast.error(error.message);
+      const message = authFeedback(error);
+      if (message === "auth.rate_limited") setWait(60);
+      toast.error(t(message));
       return;
     }
     setSentTo(email);
+    setF((current) => ({ ...current, code: "" }));
     setWait(60);
     toast.success(t("auth.otp_sent"));
   };
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!sentTo || f.code.length < 6) {
+    if (busy) return;
+    if (!verifiedUserId && (!sentTo || sentTo !== f.email.trim() || f.code.length < 6)) {
       toast.error(t("auth.code_needed"));
       return;
     }
@@ -476,20 +496,54 @@ function Forgot({ onBack }: { onBack: () => void }) {
       return;
     }
     setBusy("save");
-    const v = await supabase.auth.verifyOtp({ email: sentTo, token: f.code, type: "recovery" });
-    if (v.error) {
+    try {
+      if (verifiedUserId) {
+        if (session?.user.id !== verifiedUserId) {
+          setVerifiedUserId(null);
+          toast.error(t("auth.reset_invalid"));
+          return;
+        }
+      } else if (sentTo) {
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: sentTo,
+          token: f.code,
+          type: "recovery",
+        });
+        if (error || !data.session) {
+          toast.error(t(authFeedback(error ?? {})));
+          return;
+        }
+        setVerifiedUserId(data.session.user.id);
+        setF((current) => ({ ...current, code: "" }));
+      }
+      const { error } = await supabase.auth.updateUser({ password: f.password });
+      if (error) {
+        toast.error(t(authFeedback(error)));
+        return;
+      }
+      sessionStorage.removeItem("bm-owner-landed");
+      toast.success(t("auth.reset_done"));
+      onBack();
+    } catch {
+      toast.error(t("auth.service_error"));
+    } finally {
       setBusy(null);
-      toast.error(t("auth.otp_invalid"));
-      return;
     }
-    const { error } = await supabase.auth.updateUser({ password: f.password });
-    setBusy(null);
-    if (error) {
-      toast.error(error.message);
-      return;
+  };
+  const leaveRecovery = async () => {
+    if (busy) return;
+    if (verifiedUserId && session?.user.id === verifiedUserId) {
+      setBusy("save");
+      const { error } = await supabase.auth
+        .signOut({ scope: "local" })
+        .catch(() => ({ error: {} }));
+      setBusy(null);
+      if (error) {
+        toast.error(t(authFeedback(error)));
+        return;
+      }
     }
-    sessionStorage.removeItem("bm-owner-landed");
-    toast.success(t("auth.reset_done"));
+    onBack();
   };
   return (
     <form onSubmit={save} className="space-y-4" noValidate>
@@ -502,6 +556,7 @@ function Forgot({ onBack }: { onBack: () => void }) {
           autoComplete="email"
           className="h-11"
           value={f.email}
+          disabled={!!verifiedUserId || busy !== null}
           onChange={(e) => setF({ ...f, email: e.target.value })}
           required
         />
@@ -518,7 +573,7 @@ function Forgot({ onBack }: { onBack: () => void }) {
             autoComplete="one-time-code"
             maxLength={8}
             placeholder="••••••"
-            disabled={!sentTo}
+            disabled={!sentTo || !!verifiedUserId}
             value={f.code}
             onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, "").slice(0, 8) })}
             className="h-11 flex-1 text-center text-lg tracking-[0.4em]"
@@ -528,12 +583,13 @@ function Forgot({ onBack }: { onBack: () => void }) {
             variant="outline"
             className="h-11 shrink-0"
             onClick={sendCode}
-            disabled={busy !== null || wait > 0}
+            disabled={busy !== null || wait > 0 || !!verifiedUserId}
+            aria-label={wait > 0 ? t("auth.resend_wait", { seconds: wait }) : undefined}
           >
             {busy === "send"
               ? t("common.loading")
               : wait > 0
-                ? `${wait}s`
+                ? t("auth.resend_wait_short", { seconds: wait })
                 : sentTo
                   ? t("auth.otp_resend")
                   : t("auth.forgot_send")}
@@ -575,13 +631,16 @@ function Forgot({ onBack }: { onBack: () => void }) {
       <Button
         type="submit"
         className="h-11 w-full"
-        disabled={busy !== null || !sentTo || f.code.length < 6}
+        disabled={
+          busy !== null || (!verifiedUserId && (sentTo !== f.email.trim() || f.code.length < 6))
+        }
       >
         {busy === "save" ? t("common.loading") : t("auth.reset_save")}
       </Button>
       <button
         type="button"
-        onClick={onBack}
+        onClick={leaveRecovery}
+        disabled={busy !== null}
         className="block w-full text-center text-sm text-muted-foreground hover:underline"
       >
         {t("auth.back_signin")}

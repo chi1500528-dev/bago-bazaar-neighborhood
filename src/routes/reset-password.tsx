@@ -1,9 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { passwordOk } from "@/lib/domain/rules";
+import { authFeedback } from "@/lib/domain/auth-feedback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +37,7 @@ function ResetPassword() {
   }, []);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy || !session) return;
     if (!passwordOk(pw)) {
       toast.error(t("auth.pw_weak"));
       return;
@@ -45,10 +47,10 @@ function ResetPassword() {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.auth.updateUser({ password: pw });
+    const { error } = await supabase.auth.updateUser({ password: pw }).catch(() => ({ error: {} }));
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(t(authFeedback(error)));
       return;
     }
     toast.success(t("auth.reset_done"));
@@ -59,9 +61,14 @@ function ResetPassword() {
       <h1 className="mb-6 text-center font-display text-2xl font-bold">{t("auth.reset_title")}</h1>
       <div className="surface p-5 sm:p-6">
         {!session ? (
-          <p className="text-center text-sm text-muted-foreground">
-            {authReady && waited ? t("auth.reset_invalid") : t("common.loading")}
-          </p>
+          <div className="space-y-3 text-center text-sm text-muted-foreground">
+            <p>{authReady && waited ? t("auth.reset_invalid") : t("common.loading")}</p>
+            {authReady && waited && (
+              <Link to="/auth" className="inline-flex min-h-11 items-center text-primary underline">
+                {t("auth.back_signin")}
+              </Link>
+            )}
+          </div>
         ) : (
           <form onSubmit={save} className="space-y-4">
             <div className="space-y-1.5">
