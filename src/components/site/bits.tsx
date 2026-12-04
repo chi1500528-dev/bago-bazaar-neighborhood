@@ -81,19 +81,24 @@ export function MediaImg({
   alt,
   className,
   eager,
+  fallback,
 }: {
   path?: string | null | undefined;
   alt: string;
   className?: string | undefined;
   eager?: boolean | undefined;
+  fallback?: ReactNode;
 }) {
   const isUrl = !!path && path.startsWith("http");
   const { data, isPending } = useMediaUrl(isUrl ? null : path);
   const src = isUrl ? path : data;
   const [loaded, setLoaded] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string>();
+  if (fallback && src && failedSrc === src) return fallback;
   if (!src) {
     if (path && isPending)
       return <div className={cn("animate-pulse bg-muted", className)} aria-label={alt} />;
+    if (fallback) return fallback;
     return (
       <div
         className={cn("grid place-items-center bg-muted text-muted-foreground", className)}
@@ -111,6 +116,7 @@ export function MediaImg({
       fetchPriority={eager ? "high" : "auto"}
       decoding="async"
       onLoad={() => setLoaded(true)}
+      onError={fallback ? () => setFailedSrc(src) : undefined}
       className={cn(
         "object-cover bg-muted transition-opacity duration-300 motion-reduce:transition-none",
         loaded ? "opacity-100" : "opacity-0",

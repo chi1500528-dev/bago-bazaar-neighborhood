@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { SlidersHorizontal, X, Search } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { categoriesQuery } from "@/lib/queries";
@@ -26,10 +26,16 @@ export function ProductBrowser({
   shopCategories = [],
   appliedFilters,
   onFiltersChange,
+  appliedSort,
+  onSortChange,
+  emptyAction,
 }: CatalogScope & {
   shopCategories?: { id: string; name: string }[];
   appliedFilters?: CatalogFilters;
   onFiltersChange?: (filters: CatalogFilters) => void;
+  appliedSort?: CatalogSort;
+  onSortChange?: (sort: CatalogSort) => void;
+  emptyAction?: ReactNode;
 }) {
   const { t, pick } = useApp();
   const { add, dialog } = useAddToCart();
@@ -37,7 +43,9 @@ export function ProductBrowser({
   const [localFilters, setLocalFilters] = useState(emptyCatalogFilters);
   const filters = appliedFilters ?? localFilters;
   const setFilters = onFiltersChange ?? setLocalFilters;
-  const [sort, setSort] = useState<CatalogSort>("relevance");
+  const [localSort, setLocalSort] = useState<CatalogSort>("relevance");
+  const sort = appliedSort ?? localSort;
+  const setSort = onSortChange ?? setLocalSort;
   const [shopSearch, setShopSearch] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
   const all = categories.data ?? [];
@@ -172,13 +180,17 @@ export function ProductBrowser({
           <ErrorBox onRetry={() => query.refetch()} />
         ) : items.length === 0 ? (
           <EmptyState
-            text={t("search.none")}
+            text={t(
+              categoryIds && active.length === 0 ? "categories.empty_products" : "search.none",
+            )}
             action={
               active.length > 0 ? (
                 <Button variant="outline" onClick={() => setFilters({ ...emptyCatalogFilters })}>
                   {t("filter.clear")}
                 </Button>
-              ) : undefined
+              ) : (
+                emptyAction
+              )
             }
           />
         ) : (

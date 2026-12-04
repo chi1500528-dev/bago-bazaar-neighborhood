@@ -18,6 +18,7 @@ const catalog = vi.hoisted(() => ({
   search: vi.fn(),
   lower: vi.fn(),
   upper: vi.fn(),
+  included: vi.fn(),
 }));
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({
@@ -30,6 +31,11 @@ vi.mock("@/lib/queries", () => ({
   PRODUCT_FIELDS: "id",
   SHOP_FIELDS: "id",
   categoriesQuery: { queryKey: ["categories"], queryFn: async () => [] },
+  categoryShopsQuery: (id: string) => ({
+    queryKey: ["category-shops", id],
+    queryFn: async () => [],
+  }),
+  warm: (queries: Promise<unknown>[]) => Promise.all(queries),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -58,7 +64,10 @@ vi.mock("@/integrations/supabase/client", () => ({
           return builder;
         },
         gt: () => builder,
-        in: () => builder,
+        in: (field: string, values: string[]) => {
+          catalog.included(field, values);
+          return builder;
+        },
         limit: async () => ({ data: [], error: null }),
         range: (start: number, end: number) => {
           range = [start, end];
@@ -75,7 +84,12 @@ vi.mock("@/components/site/cards", () => ({
   ProductCard: ({ p }: { p: { name: string } }) => <span>{p.name}</span>,
 }));
 vi.mock("@/components/site/bits", () => ({
-  EmptyState: () => null,
+  EmptyState: ({ text, action }: { text: string; action?: ReactNode }) => (
+    <div>
+      {text}
+      {action}
+    </div>
+  ),
   ErrorBox: () => null,
   LoadingGrid: () => null,
   Section: ({ children }: { children: ReactNode }) => <section>{children}</section>,
@@ -83,8 +97,88 @@ vi.mock("@/components/site/bits", () => ({
 
 import { ProductBrowser } from "@/components/site/browser";
 import { MobileHomeSearch } from "@/components/site/home-search";
+import { Route as CategoryRoute } from "@/routes/c.$slug";
 import { Route as SearchRoute } from "@/routes/search";
 
+it("browses a parent and its leaf, then offers Categories from an empty leaf", async () => {
+  catalog.range
+    .mockResolvedValueOnce({ data: [{ id: "1", name: "Kettle" }], error: null })
+    .mockResolvedValue({ data: [], error: null });
+  const root = createRootRoute();
+  const categories = createRoute({ getParentRoute: () => root, path: "/categories" });
+  const options = {
+    ...CategoryRoute.options,
+    id: "/c/$slug",
+    path: "/c/$slug",
+    getParentRoute: () => root,
+  };
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createRouter({
+    routeTree: root.addChildren([CategoryRoute.update(options), categories]),
+    history: createMemoryHistory({ initialEntries: ["/c/kitchen"] }),
+    context: { queryClient: qc },
+  });
+  qc.setQueryDefaults(["categories"], { staleTime: Infinity });
+  qc.setQueryData(
+    ["categories"],
+    [
+      { id: "parent", slug: "kitchen", name_en: "Kitchen", parent_id: null },
+      { id: "leaf", slug: "cookware", name_en: "Cookware", parent_id: "parent" },
+    ],
+  );
+  render(
+    <QueryClientProvider client={qc}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Kettle")).toBeVisible();
+  expect(catalog.included).toHaveBeenCalledWith("category_id", ["parent", "leaf"]);
+  await act(() => router.navigate({ to: "/c/$slug", params: { slug: "cookware" } }));
+  expect(await screen.findByText("There are no products in this category yet.")).toBeVisible();
+  expect(catalog.included).toHaveBeenCalledWith("category_id", ["leaf"]);
+  expect(screen.getByRole("link", { name: "Kitchen" })).toBeVisible();
+  expect(screen.getAllByRole("link", { name: "Categories" })).toHaveLength(2);
+  qc.clear();
+});
+
+it("restores the catalog sort, query and applied filter after Back", async () => {
+  catalog.range.mockResolvedValue({ data: [], error: null });
+  const root = createRootRoute();
+  const detail = createRoute({ getParentRoute: () => root, path: "/about" });
+  const options = {
+    ...SearchRoute.options,
+    id: "/search",
+    path: "/search",
+    getParentRoute: () => root,
+  };
+  const router = createRouter({
+    routeTree: root.addChildren([SearchRoute.update(options), detail]),
+    history: createMemoryHistory({ initialEntries: ['/search?q=kettle&filters={"max":"90000"}'] }),
+  });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  const sortLabel = translate("en", "filter.sort");
+  const sort = await screen.findByRole("combobox", { name: sortLabel });
+  sort.focus();
+  fireEvent.change(sort, { target: { value: "price_asc" } });
+  await waitFor(() => expect(catalog.order).toHaveBeenCalledWith("price", { ascending: true }));
+  expect(sort).toHaveFocus();
+  await act(() => router.navigate({ to: "/about" }));
+  act(() => router.history.back());
+  expect(await screen.findByRole("combobox", { name: sortLabel })).toHaveValue("price_asc");
+  expect(screen.getByRole("searchbox")).toHaveValue("kettle");
+  expect(screen.getByRole("button", { name: "Remove filter: Max: 90000" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Remove filter: Max: 90000" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Remove filter: Max: 90000" })).toBeNull(),
+  );
+  expect(screen.getByRole("combobox", { name: sortLabel })).toHaveValue("price_asc");
+  qc.clear();
+});
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();

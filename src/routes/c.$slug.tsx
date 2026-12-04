@@ -8,6 +8,7 @@ import { EmptyState, ErrorBox, Section } from "@/components/site/bits";
 import { CategoryArtwork } from "@/components/site/artwork";
 import { ShopCard } from "@/components/site/cards";
 import { ProductBrowser } from "@/components/site/browser";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/c/$slug")({
@@ -48,6 +49,11 @@ function CategoryPage() {
   const ids = cat ? [cat.id, ...all.filter((c) => c.parent_id === cat.id).map((c) => c.id)] : [];
 
   const shops = useQuery(categoryShopsQuery(parent?.id));
+  const browseCategories = (
+    <Button variant="outline" asChild>
+      <Link to="/categories">{t("nav.categories")}</Link>
+    </Button>
+  );
 
   if (cats.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
@@ -55,7 +61,7 @@ function CategoryPage() {
   if (!cat)
     return (
       <div className="py-10">
-        <EmptyState text={t("search.none")} />
+        <EmptyState text={t("categories.unavailable")} action={browseCategories} />
       </div>
     );
 
@@ -120,8 +126,9 @@ function CategoryPage() {
           ))}
         </div>
       )}
-      {(shops.data?.length ?? 0) > 0 && (
+      {(shops.isError || (shops.data?.length ?? 0) > 0) && (
         <Section variant="marketplace" title={t("search.shops")}>
+          {shops.isError && <ErrorBox onRetry={() => shops.refetch()} />}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {(shops.data ?? []).map((s) => (
               <ShopCard key={s.id} s={s} />
@@ -130,7 +137,7 @@ function CategoryPage() {
         </Section>
       )}
       <Section variant="marketplace" title={t("search.products")}>
-        <ProductBrowser categoryIds={ids} />
+        <ProductBrowser key={cat.id} categoryIds={ids} emptyAction={browseCategories} />
       </Section>
     </div>
   );

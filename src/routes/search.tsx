@@ -7,7 +7,7 @@ import { Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { categoriesQuery, SHOP_FIELDS, type Shop } from "@/lib/queries";
-import { Section } from "@/components/site/bits";
+import { ErrorBox, Section } from "@/components/site/bits";
 import { ShopCard } from "@/components/site/cards";
 import { ProductBrowser } from "@/components/site/browser";
 import { catalogFilterSearchParam, emptyCatalogFilters } from "@/lib/catalog";
@@ -24,7 +24,11 @@ const filterSearch = z
   .catch(undefined);
 
 export const Route = createFileRoute("/search")({
-  validateSearch: z.object({ q: z.string().optional().catch(""), filters: filterSearch }),
+  validateSearch: z.object({
+    q: z.string().optional().catch(""),
+    filters: filterSearch,
+    sort: z.enum(["relevance", "newest", "price_asc", "price_desc"]).optional().catch(undefined),
+  }),
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -47,7 +51,7 @@ export const Route = createFileRoute("/search")({
 });
 
 function SearchPage() {
-  const { q = "", filters } = Route.useSearch();
+  const { q = "", filters, sort } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { t, pick } = useApp();
   const [input, setInput] = useState(q);
@@ -119,8 +123,9 @@ function SearchPage() {
           ))}
         </div>
       )}
-      {(shops.data?.length ?? 0) > 0 && (
+      {(shops.isError || (shops.data?.length ?? 0) > 0) && (
         <Section variant="marketplace" title={t("search.shops")}>
+          {shops.isError && <ErrorBox onRetry={() => shops.refetch()} />}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {(shops.data ?? []).map((s) => (
               <ShopCard key={s.id} s={s} />
@@ -132,9 +137,24 @@ function SearchPage() {
         <ProductBrowser
           q={q}
           appliedFilters={filters ?? emptyCatalogFilters}
+          appliedSort={sort ?? "relevance"}
           onFiltersChange={(next) =>
             void navigate({
-              search: { q: input.trim() || undefined, filters: catalogFilterSearchParam(next) },
+              search: (previous) => ({
+                ...previous,
+                q: input.trim() || undefined,
+                filters: catalogFilterSearchParam(next),
+              }),
+              replace: true,
+            })
+          }
+          onSortChange={(next) =>
+            void navigate({
+              search: (previous) => ({
+                ...previous,
+                q: input.trim() || undefined,
+                sort: next === "relevance" ? undefined : next,
+              }),
               replace: true,
             })
           }

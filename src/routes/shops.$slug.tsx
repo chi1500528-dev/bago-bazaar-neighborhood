@@ -64,7 +64,20 @@ function ShopPage() {
     <div className="py-5">
       <div className="min-w-0 border-b bg-surface">
         <div className="relative aspect-[3/1] max-h-64 w-full overflow-hidden rounded-2xl bg-muted md:aspect-[4/1]">
-          <MediaImg path={s.cover_url} alt={s.name} className="size-full" eager />
+          <MediaImg
+            path={s.cover_url}
+            alt={s.name}
+            className="size-full"
+            eager
+            fallback={
+              <div
+                aria-hidden
+                className="grid size-full place-items-center bg-linear-to-br from-primary-soft to-surface text-primary"
+              >
+                <Store className="size-10 md:size-14" strokeWidth={1.5} />
+              </div>
+            }
+          />
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 bg-linear-to-t from-scrim/25 to-transparent"
@@ -101,39 +114,43 @@ function ShopPage() {
             <ChatWithShop shopId={s.id} shopName={s.name} className="rounded-xl" />
           </div>
         </div>
-        <dl className="grid min-w-0 gap-3 border-t px-4 py-4 text-sm leading-relaxed sm:grid-cols-2 lg:grid-cols-3 md:px-5">
-          {(s.township_id || s.address) && (
-            <div className="flex min-w-0 gap-2">
-              <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
-              <div>
-                <dt className="sr-only">{t("shop.address")}</dt>
-                <dd className="break-words">{addressLabel(s.address, tw(s.township_id))}</dd>
+        {(s.township_id || s.address || s.opening_hours || s.phone || s.delivery_note) && (
+          <dl className="grid min-w-0 gap-3 border-t px-4 py-3 text-sm leading-relaxed sm:grid-cols-2 lg:grid-cols-3 md:px-5">
+            {(s.township_id || s.address) && (
+              <div className="flex min-w-0 gap-2">
+                <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                <div>
+                  <dt className="sr-only">{t("shop.address")}</dt>
+                  <dd className="break-words">{addressLabel(s.address, tw(s.township_id))}</dd>
+                </div>
               </div>
-            </div>
-          )}
-          {s.opening_hours && (
-            <div className="flex min-w-0 gap-2">
-              <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
-              <dd>{s.opening_hours}</dd>
-            </div>
-          )}
-          {s.phone && (
-            <div className="flex min-w-0 gap-2">
-              <Phone className="mt-0.5 size-4 shrink-0 text-primary" />
-              <dd>
-                <a
-                  href={`tel:${s.phone}`}
-                  className="inline-flex min-h-11 items-center tabular-nums hover:underline"
-                >
-                  {s.phone}
-                </a>
-              </dd>
-            </div>
-          )}
-          {s.delivery_note && (
-            <div className="text-xs leading-relaxed text-muted-foreground">{s.delivery_note}</div>
-          )}
-        </dl>
+            )}
+            {s.opening_hours && (
+              <div className="flex min-w-0 gap-2">
+                <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
+                <dt className="sr-only">{t("shop.hours")}</dt>
+                <dd className="min-w-0 break-words">{s.opening_hours}</dd>
+              </div>
+            )}
+            {s.phone && (
+              <div className="flex min-w-0 gap-2">
+                <Phone className="mt-0.5 size-4 shrink-0 text-primary" />
+                <dt className="sr-only">{t("shop.phone")}</dt>
+                <dd>
+                  <a
+                    href={`tel:${s.phone}`}
+                    className="inline-flex min-h-11 items-center tabular-nums hover:underline"
+                  >
+                    {s.phone}
+                  </a>
+                </dd>
+              </div>
+            )}
+            {s.delivery_note && (
+              <div className="text-xs leading-relaxed text-muted-foreground">{s.delivery_note}</div>
+            )}
+          </dl>
+        )}
         {s.description && (
           <details className="border-t px-4 py-3 md:px-5">
             <summary className="min-h-11 cursor-pointer text-sm font-semibold text-primary">
