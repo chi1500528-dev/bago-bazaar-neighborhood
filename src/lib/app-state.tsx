@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -12,8 +13,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { translate, type Lang, type TKey } from "@/lib/i18n/dict";
 import { addToCart as addRule, type CartLine } from "@/lib/domain/rules";
+import { rolesQuery, type Role } from "@/lib/roles";
 
-type Role = "admin" | "merchant" | "customer";
+const noRoles: Role[] = [];
 
 interface AppState {
   lang: Lang;
@@ -91,14 +93,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const uid = session?.user.id;
-  const { data: roles = [] } = useQuery({
-    queryKey: ["roles", uid],
-    enabled: !!uid,
-    queryFn: async () => {
-      const { data } = await supabase.from("user_roles").select("role").eq("user_id", uid!);
-      return (data ?? []).map((r) => r.role as Role);
-    },
-  });
+  const roleResult = useQuery(rolesQuery(session));
+  const roles = roleResult.isError ? noRoles : (roleResult.data ?? noRoles);
+  const previousUid = useRef(uid);
+  useEffect(() => {
+    const previous = previousUid.current;
+    previousUid.current = uid;
+    if (!previous || previous === uid) return;
+    qc.removeQueries({ queryKey: ["roles", previous], exact: true });
+    qc.removeQueries({ queryKey: ["admin", previous] });
+  }, [qc, uid]);
 
   // Load saved profile language once signed in.
   useEffect(() => {

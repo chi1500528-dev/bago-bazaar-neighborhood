@@ -77,7 +77,7 @@ async function fixture(sql) {
     await tx`insert into public.products (id, shop_id, name, price, stock)
       values (${product}, ${shop}, 'Last unit', 100, 1)`;
   });
-  return { owner, customer, shop, product };
+  return { owner, customer, admin, shop, product };
 }
 
 function purchase(sql, kind, item, hooks = {}) {
@@ -155,6 +155,28 @@ async function competingPurchases(sql, item, winnerKind, contenderKind, expected
   ]);
   if (contention.status === "rejected") throw contention.reason;
   return { id: winning.id, contender: result };
+}
+
+async function testAdminCancellation(sql) {
+  const item = await fixture(sql);
+  const id = await purchase(sql, "online", item);
+  const change = (account, status) =>
+    sql.begin(async (tx) => {
+      await tx`set local role authenticated`;
+      await tx`select set_config('request.jwt.claim.sub', ${account}, true)`;
+      await tx`select public.update_order_status(${id}::uuid, ${status}::public.order_status)`;
+    });
+  await change(item.admin, "confirmed");
+  await assert.rejects(() => change(item.customer, "cancelled"), /INVALID_TRANSITION/);
+  await assert.rejects(() => change(crypto.randomUUID(), "cancelled"), /FORBIDDEN/);
+  await change(item.admin, "cancelled");
+  await assert.rejects(() => change(item.admin, "cancelled"), /INVALID_TRANSITION/);
+  const [order] = await sql`select status from public.orders where id = ${id}`;
+  const movements = await sql`select delta, stock_after from public.stock_movements
+    where ref_id = ${id} and reason = 'order_cancelled'`;
+  assert.equal(order.status, "cancelled");
+  assert.deepEqual(movements, [{ delta: 1, stock_after: 1 }]);
+  console.log("administrator cancellation restores stock once and writes one ledger movement");
 }
 
 async function testLastUnit(sql, winnerKind) {
@@ -355,17 +377,20 @@ try {
     "Refusing to write to a cluster not created by this run",
   );
   await bootstrap(sql);
-  await testLastUnit(sql, "pos");
-  await testLastUnit(sql, "online");
-  await testStockReceiptReplay(sql);
-  await reproduceLegacyCheckoutGaps(sql);
-  const pendingCheckout = fileURLToPath(
-    new URL("../pending/checkout-price-and-replay.sql", import.meta.url),
-  );
-  await sql.unsafe(await readFile(pendingCheckout, "utf8"));
-  await testConcurrentOrderReplay(sql);
-  await testCheckoutPriceGuard(sql);
-  await testCheckoutScopeAndCompatibility(sql);
+  await testAdminCancellation(sql);
+  if (!process.argv.includes("--admin-cancellation")) {
+    await testLastUnit(sql, "pos");
+    await testLastUnit(sql, "online");
+    await testStockReceiptReplay(sql);
+    await reproduceLegacyCheckoutGaps(sql);
+    const pendingCheckout = fileURLToPath(
+      new URL("../pending/checkout-price-and-replay.sql", import.meta.url),
+    );
+    await sql.unsafe(await readFile(pendingCheckout, "utf8"));
+    await testConcurrentOrderReplay(sql);
+    await testCheckoutPriceGuard(sql);
+    await testCheckoutScopeAndCompatibility(sql);
+  }
 } finally {
   await sql?.close({ timeout: 3 });
   if (

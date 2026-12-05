@@ -17,9 +17,10 @@ import {
   User,
   X,
 } from "lucide-react";
-import { Logo } from "./bits";
+import { ErrorBox, Logo } from "./bits";
 import { MobileHomeSearch } from "./home-search";
 import { useApp } from "@/lib/app-state";
+import { rolesQuery } from "@/lib/roles";
 import { townshipsQuery } from "@/lib/queries";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -582,9 +583,9 @@ export function PageShell({ children }: { children: ReactNode }) {
 
 /** Client-side gate for signed-in pages. Data is still protected by database rules. */
 export function RequireAuth({ role, children }: { role?: "admin"; children: ReactNode }) {
-  const { session, authReady, roles, t } = useApp();
+  const { session, authReady, t } = useApp();
   const returnTo = useRouterState({ select: (state) => authReturnPath(state.location.href) });
-  const { data: rolesLoaded } = useQuery({ queryKey: ["roles", session?.user.id], enabled: false });
+  const roles = useQuery({ ...rolesQuery(session), enabled: false });
   if (!authReady)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   if (!session)
@@ -600,10 +601,11 @@ export function RequireAuth({ role, children }: { role?: "admin"; children: Reac
         </Link>
       </div>
     );
-  if (role && !roles.includes(role))
+  if (role && roles.isError) return <ErrorBox onRetry={() => void roles.refetch()} />;
+  if (role && !roles.data?.includes(role))
     return (
       <p className="py-16 text-center text-sm text-muted-foreground">
-        {rolesLoaded === undefined ? t("common.loading") : t("auth.forbidden")}
+        {roles.data === undefined ? t("common.loading") : t("auth.forbidden")}
       </p>
     );
   return <>{children}</>;
