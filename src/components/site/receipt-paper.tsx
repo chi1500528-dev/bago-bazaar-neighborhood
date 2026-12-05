@@ -44,7 +44,7 @@ export function ReceiptPaper({
   const w = width ?? s.paper_width;
   return (
     <div
-      className="receipt mx-auto bg-card p-3 font-mono text-xs leading-relaxed text-foreground"
+      className="receipt mx-auto max-w-full break-words bg-card p-3 font-mono text-xs leading-relaxed text-foreground"
       style={{ width: `${w}mm` }}
     >
       {s.show_logo && shop.logo_url && (

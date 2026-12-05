@@ -275,9 +275,30 @@ select {
     left: 0;
     top: 0;
     padding: 0;
+    max-width: none;
+    color: black;
+    background: white;
   }
   .no-print {
     display: none;
+  }
+  body:has(.sale-receipt) {
+    background: white;
+  }
+  body:has(.sale-receipt) :not(.receipt, .receipt *, :has(.receipt)) {
+    display: none;
+  }
+  body:has(.sale-receipt),
+  body:has(.sale-receipt) :has(.receipt) {
+    display: block;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .sale-receipt .receipt {
+    position: static;
+    margin: 0;
+    padding: 2mm;
   }
 }
 

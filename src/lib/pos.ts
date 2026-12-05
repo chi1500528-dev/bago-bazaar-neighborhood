@@ -96,15 +96,30 @@ export const pos = {
     }).setHeader("Authorization", `Bearer ${accessToken}`),
   void: (saleId: string, reason: string, returned: boolean) =>
     rpc<null>("pos_void_sale", { p_sale_id: saleId, p_reason: reason, p_items_returned: returned }),
-  sale: async (id: string) => {
-    const s = await from("pos_sales").select("*").eq("id", id).maybeSingle();
+  sale: async (id: string, accessToken: string) => {
+    const authorization = `Bearer ${accessToken}`;
+    const s = await from("pos_sales")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle()
+      .setHeader("Authorization", authorization);
+    const sale = s.data as Sale | null;
+    if (s.error || !sale) return { sale: null, items: [], complete: false, error: s.error };
     const i = await from("pos_sale_items")
-      .select("id,name,sku,unit_price,quantity,line_total")
-      .eq("sale_id", id);
+      .select("id,name,sku,unit_price,quantity,line_total", { count: "exact" })
+      .eq("sale_id", id)
+      .order("id")
+      .setHeader("Authorization", authorization);
+    const items = (i.data ?? []) as SaleItem[];
     return {
-      sale: s.data as Sale | null,
-      items: (i.data ?? []) as SaleItem[],
-      error: s.error ?? i.error,
+      sale,
+      items,
+      complete:
+        !i.error &&
+        items.length > 0 &&
+        i.count === items.length &&
+        items.reduce((sum, item) => sum + item.line_total, 0) === sale.subtotal,
+      error: i.error,
     };
   },
   movements: async (productId: string) => {

@@ -33,39 +33,60 @@ export const Route = createFileRoute("/receipt/$id")({
 
 function Receipt() {
   const { id } = Route.useParams();
-  const { t } = useApp();
+  const { t, session } = useApp();
   const [w, setW] = useState<58 | 80 | null>(null);
   const q = useQuery({
-    queryKey: ["receipt", id],
+    queryKey: ["receipt", id, session?.user.id],
+    enabled: !!session,
+    staleTime: 0,
+    retry: false,
     queryFn: async () => {
-      const r = await pos.sale(id);
-      let shop: (PaperShop & { receipt_settings?: unknown }) | null = null;
-      if (r.sale) {
-        const full = await (supabase.from("shops") as any)
-          .select("name,phone,address,logo_url,receipt_settings")
+      const token = session!.access_token;
+      const authorization = `Bearer ${token}`;
+      const r = await pos.sale(id, token);
+      if (!r.sale) return { issue: "err.generic" as const };
+      if (!r.complete) return { issue: "rcpt.incomplete" as const };
+
+      const full = await (supabase.from("shops") as any)
+        .select("name,phone,address,logo_url,receipt_settings")
+        .eq("id", r.sale.shop_id)
+        .maybeSingle()
+        .setHeader("Authorization", authorization);
+      let shop: (PaperShop & { receipt_settings?: unknown }) | null = full.data;
+      // Older databases may not have the receipt-settings column.
+      if (full.error?.code === "42703") {
+        const fallback = await supabase
+          .from("shops")
+          .select("name,phone,address,logo_url")
           .eq("id", r.sale.shop_id)
-          .maybeSingle();
-        // Before the receipt-settings column exists, fall back to the plain shop fields.
-        shop = full.error
-          ? (
-              await supabase
-                .from("shops")
-                .select("name,phone,address,logo_url")
-                .eq("id", r.sale.shop_id)
-                .maybeSingle()
-            ).data
-          : full.data;
+          .maybeSingle()
+          .setHeader("Authorization", authorization);
+        shop = fallback.error ? null : fallback.data;
+      }
+      if (!shop || (full.error && full.error.code !== "42703")) {
+        return { issue: "err.generic" as const };
       }
       return { ...r, shop, settings: normalizeReceipt(shop?.receipt_settings) };
     },
   });
-  if (q.isLoading)
+  if (q.isFetching)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
-  const s = q.data?.sale;
-  if (!s || !q.data?.shop) return <EmptyState text={t("err.generic")} />;
+  if (q.isError || !q.data || q.data.issue)
+    return (
+      <div className="no-print">
+        <EmptyState
+          text={t(q.data?.issue ?? "err.generic")}
+          action={
+            <Button variant="outline" onClick={() => void q.refetch()}>
+              {t("common.retry")}
+            </Button>
+          }
+        />
+      </div>
+    );
   const width = w ?? q.data.settings.paper_width;
   return (
-    <div className="mx-auto max-w-md py-6">
+    <div className="sale-receipt mx-auto max-w-md py-6">
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
         <span className="ml-auto text-sm text-muted-foreground">{t("pos.width")}</span>
         {([58, 80] as const).map((x) => (
@@ -73,6 +94,7 @@ function Receipt() {
             key={x}
             size="sm"
             variant={width === x ? "default" : "outline"}
+            aria-pressed={width === x}
             onClick={() => setW(x)}
           >
             {x}mm
@@ -85,7 +107,7 @@ function Receipt() {
       </div>
       <ReceiptPaper
         shop={q.data.shop}
-        sale={s}
+        sale={q.data.sale}
         items={q.data.items}
         s={q.data.settings}
         width={width}

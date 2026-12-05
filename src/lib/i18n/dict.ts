@@ -720,6 +720,7 @@ const my = {
   "rcpt.show_address": "ဆိုင်လိပ်စာ ပြမည်",
   "rcpt.preview": "နမူနာ",
   "rcpt.saved": "ဘောင်ချာ ဆက်တင် သိမ်းပြီး",
+  "rcpt.incomplete": "ဘောင်ချာတွင် ကုန်ပစ္စည်းစာရင်း မပြည့်စုံသေးပါ။ ပုံနှိပ်ရန် ပြန်လည်ရယူပါ။",
   "rcpt.sample": "နမူနာ ပစ္စည်း",
 };
 
@@ -1437,6 +1438,8 @@ const en: Record<TKey, string> = {
   "rcpt.show_address": "Show shop address",
   "rcpt.preview": "Preview",
   "rcpt.saved": "Receipt settings saved",
+  "rcpt.incomplete":
+    "The receipt is missing item details. Retry to load the complete receipt before printing.",
   "rcpt.sample": "Sample item",
 };
 
