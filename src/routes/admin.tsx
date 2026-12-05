@@ -113,7 +113,7 @@ function Admin() {
         value={tab}
         onValueChange={(value) => void navigate({ search: { tab: value as AdminTab } })}
       >
-        <TabsList className="flex h-auto flex-wrap justify-start">
+        <TabsList className="flex h-auto flex-wrap justify-start gap-1 border border-hairline bg-surface shadow-marketplace [&_[data-state=active]]:bg-primary-soft [&_[data-state=active]]:text-primary [&_[data-state=active]]:shadow-none">
           <TabsTrigger value="overview">{t("admin.overview")}</TabsTrigger>
           <TabsTrigger value="shops">{t("admin.shops")}</TabsTrigger>
           <TabsTrigger value="products">{t("admin.products")}</TabsTrigger>
@@ -191,7 +191,7 @@ function Overview({ account, authorization }: AdminScope) {
       {specs.map(({ label, search }, index) => {
         const count = counts[index]!;
         return (
-          <div key={label} className="surface space-y-1 p-4">
+          <div key={label} className="surface space-y-1 p-4 shadow-marketplace">
             <Link
               to="/admin"
               search={search}
@@ -207,7 +207,7 @@ function Overview({ account, authorization }: AdminScope) {
                 </Button>
               </div>
             ) : (
-              <p className="text-2xl font-bold" aria-live="polite">
+              <p className="text-2xl font-bold text-heading tabular-nums" aria-live="polite">
                 {count.data ?? <span className="text-sm">{t("common.loading")}</span>}
               </p>
             )}
@@ -303,7 +303,7 @@ function ListFilters({
         {t("common.search")}
       </Button>
       <select
-        className="rounded-md border bg-card px-2 text-sm"
+        className="field-select"
         aria-label={t("admin.filter")}
         value={filter}
         onChange={(event) => {
@@ -450,7 +450,7 @@ function Shops(scope: AdminScope) {
       />
       <ListResults result={result} empty="common.none_yet">
         {(shops) => (
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="surface divide-y shadow-marketplace">
             {shops.map((shop) => (
               <li key={shop.id} className="flex flex-wrap items-center gap-3 p-3">
                 <MediaImg path={shop.logo_url} alt="" className="size-12 rounded" />
@@ -593,7 +593,7 @@ function Products(scope: AdminScope) {
       />
       <ListResults result={result} empty="product.empty">
         {(products) => (
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="surface divide-y shadow-marketplace">
             {products.map((product) => (
               <li key={product.id} className="flex flex-wrap items-center gap-3 p-3">
                 <MediaImg path={product.images[0]} alt="" className="size-12 rounded" />
@@ -656,7 +656,7 @@ function Orders(scope: AdminScope) {
       />
       <ListResults result={result} empty="orders.empty">
         {(orders) => (
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="surface divide-y shadow-marketplace">
             {orders.map((order) => (
               <li key={order.id}>
                 <button

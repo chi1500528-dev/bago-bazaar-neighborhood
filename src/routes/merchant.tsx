@@ -493,7 +493,7 @@ function Dash({
   return (
     <div className="mx-auto min-w-0 max-w-7xl py-4 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-5 md:py-6">
       <aside className="hidden md:block">
-        <div className="merchant-sidebar sticky space-y-3 rounded-2xl border border-border/70 bg-card p-3">
+        <div className="merchant-sidebar surface sticky space-y-3 p-3 shadow-marketplace">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="size-10 shrink-0 overflow-hidden rounded-lg border bg-muted">
               <MediaImg path={s.logo_url} alt="" className="size-full" />
@@ -616,7 +616,7 @@ function Dash({
         )}
         <nav
           aria-label={t("nav.my_shop")}
-          className="merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-border/70 bg-background md:hidden"
+          className="merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden"
         >
           <div className="grid grid-cols-3 gap-1 py-2">
             {TABS.map((id) => tiles.find((x) => x.id === id))

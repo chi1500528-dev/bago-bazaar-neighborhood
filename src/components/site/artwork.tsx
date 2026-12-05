@@ -30,37 +30,6 @@ export function HomepageHeroArt({ alt }: { alt: string }) {
   );
 }
 
-export function MarketplaceBackground({
-  workspace = false,
-  desktopOnly = false,
-}: {
-  workspace?: boolean;
-  desktopOnly?: boolean;
-}) {
-  return (
-    <picture
-      className={workspace ? "marketplace-art is-workspace" : "marketplace-art"}
-      aria-hidden="true"
-    >
-      <source
-        media="(min-width: 768px)"
-        srcSet={brandingAssets.background.large.src}
-        width={1600}
-        height={900}
-      />
-      <img
-        src={desktopOnly ? undefined : brandingAssets.background.small.src}
-        alt=""
-        width={768}
-        height={432}
-        decoding="async"
-        loading="lazy"
-        className="size-full object-cover object-center"
-      />
-    </picture>
-  );
-}
-
 export function CategoryArtwork({
   slug,
   icon,

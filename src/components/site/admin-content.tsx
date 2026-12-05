@@ -170,7 +170,7 @@ export function Categories(scope: AdminScope) {
       </Button>
       {!all.length && <EmptyState text={t("common.none_yet")} />}
       {roots.length > 0 && (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="surface divide-y shadow-marketplace">
           {roots.flatMap((root) => [
             row(root),
             ...all
@@ -183,7 +183,7 @@ export function Categories(scope: AdminScope) {
         <div className="mt-4 space-y-2">
           <h2 className="text-sm font-semibold">{t("admin.category_recovery")}</h2>
           <p className="text-sm text-muted-foreground">{t("admin.category_recovery_help")}</p>
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="surface divide-y shadow-marketplace">
             {legacy.map((category) => row(category))}
           </ul>
         </div>
@@ -219,7 +219,7 @@ export function Categories(scope: AdminScope) {
                 <label className="block space-y-1.5 text-sm font-medium">
                   <span>{t("admin.parent")}</span>
                   <select
-                    className="h-9 w-full rounded-md border bg-card px-2"
+                    className="field-select w-full"
                     value={edit.parent_id ?? ""}
                     onChange={(event) =>
                       setEdit({ ...edit, parent_id: event.target.value || null })
@@ -386,7 +386,7 @@ export function Promotions(scope: AdminScope) {
       {!q.data?.length ? (
         <EmptyState text={t("common.none_yet")} />
       ) : (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="surface divide-y shadow-marketplace">
           {q.data.map((promotion) => {
             const state = !promotion.is_active
               ? "common.inactive"
@@ -397,7 +397,7 @@ export function Promotions(scope: AdminScope) {
                   : "admin.promo_public";
             return (
               <li key={promotion.id} className="flex flex-wrap items-center gap-3 p-3">
-                <MediaImg path={promotion.image_url} alt="" className="h-12 w-24 rounded" />
+                <MediaImg path={promotion.image_url} alt="" className="h-12 w-24 rounded-lg" />
                 <div className="min-w-0 flex-1 break-words text-sm">
                   <p className="font-medium">{pick(promotion.title_my, promotion.title_en)}</p>
                   <p className="text-xs text-muted-foreground">
@@ -510,7 +510,7 @@ export function Promotions(scope: AdminScope) {
                 </label>
                 {(edit.image_url || edit.title_my || edit.title_en) && (
                   <section
-                    className="space-y-2 rounded-lg border p-3"
+                    className="surface space-y-2 p-3 shadow-marketplace"
                     aria-label={t("admin.promo_preview")}
                   >
                     <h2 className="text-sm font-semibold">{t("admin.promo_preview")}</h2>

@@ -1,4 +1,3 @@
-import { MarketplaceBackground } from "@/components/site/artwork";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -545,9 +544,6 @@ function MobileUtilityLinks() {
   );
 }
 
-const WORKSPACE =
-  /^\/(merchant|admin|cart|checkout|auth|orders|receipt|reset-password|messages|addresses)(\/|$)/;
-
 export function PageShell({ children }: { children: ReactNode }) {
   const { t } = useApp();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -555,11 +551,10 @@ export function PageShell({ children }: { children: ReactNode }) {
   return (
     <div
       className={cn(
-        "relative isolate flex min-h-screen min-w-0 flex-col",
+        "relative isolate flex min-h-screen min-w-0 flex-col bg-page-canvas print:bg-transparent",
         mobileHome && "mobile-home-shell",
       )}
     >
-      <MarketplaceBackground workspace={WORKSPACE.test(path)} desktopOnly={mobileHome} />
       <Header key={mobileHome ? "home" : "shared"} mobileHome={mobileHome} />
       <main className="container-page min-w-0 flex-1 pb-8">
         <BackButton />

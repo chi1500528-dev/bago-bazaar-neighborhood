@@ -242,7 +242,7 @@ function Thread({
         role="region"
         aria-label={t("chat.title")}
         tabIndex={0}
-        className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-4 [overflow-anchor:none]"
+        className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-page-canvas p-4 [overflow-anchor:none]"
       >
         {history.newest.isPending && !rows.length && (
           <p role="status" className="text-center text-sm text-muted-foreground">
@@ -284,7 +284,7 @@ function Thread({
                   "max-w-[85%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2 text-sm",
                   mine
                     ? "rounded-br-sm bg-primary text-primary-foreground"
-                    : "rounded-bl-sm bg-muted text-foreground",
+                    : "rounded-bl-sm border border-hairline bg-card text-foreground shadow-soft",
                 )}
               >
                 {message.body}
@@ -312,14 +312,14 @@ function Thread({
         })}
       </div>
       <form
-        className="shrink-0 border-t bg-card p-3"
+        className="shrink-0 border-t border-hairline bg-card p-3"
         onSubmit={(event) => {
           event.preventDefault();
           void send();
         }}
       >
         {attach && !pending && (
-          <div className="mb-2 flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-1.5 text-xs">
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-primary-soft px-3 py-1.5 text-xs">
             <span className="truncate">
               {t("chat.about")}: <b>{attach.name}</b>
             </span>
@@ -365,7 +365,7 @@ function Thread({
             aria-label={t("chat.placeholder")}
             placeholder={t("chat.placeholder")}
             readOnly={!!pending}
-            className="h-11 min-w-0 flex-1 rounded-full border bg-background px-4 text-sm focus:border-primary"
+            className="h-11 min-w-0 flex-1 rounded-full border border-hairline bg-page-canvas px-4 text-sm focus:border-primary"
           />
           {delivery === "unconfirmed" ? (
             <Button type="submit" size="sm">
@@ -534,13 +534,13 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
     return <ErrorBox onRetry={() => void list.newest.refetch()} />;
   if (!list.records.length)
     return (
-      <p className="surface p-8 text-center text-sm text-muted-foreground">
+      <p className="surface p-8 text-center text-sm text-muted-foreground shadow-marketplace">
         {t("chat.no_conversations")}
       </p>
     );
 
   return (
-    <div className="surface grid h-[70dvh] min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden md:grid-cols-[280px_minmax(0,1fr)]">
+    <div className="surface grid h-[70dvh] min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden shadow-marketplace md:grid-cols-[280px_minmax(0,1fr)]">
       <ul
         ref={listBox}
         className={cn(
@@ -560,8 +560,8 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
               onClick={() => setSelected(row)}
               aria-current={selectedId === row.id || undefined}
               className={cn(
-                "flex w-full flex-col items-start gap-0.5 border-b px-4 py-3 text-left hover:bg-accent",
-                selectedId === row.id && "bg-accent",
+                "flex w-full flex-col items-start gap-0.5 border-b border-hairline px-4 py-3 text-left hover:bg-primary-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                selectedId === row.id && "bg-primary-soft",
               )}
             >
               <span className="flex w-full items-center gap-2 text-sm font-semibold">
@@ -605,7 +605,7 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
       <div className={cn("min-h-0 min-w-0 flex-col", selectedId ? "flex" : "hidden md:flex")}>
         {current ? (
           <>
-            <div className="flex shrink-0 items-center gap-3 border-b px-3 py-2">
+            <div className="flex shrink-0 items-center gap-3 border-b border-hairline px-3 py-2">
               <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
                 ← {t("chat.back")}
               </Button>

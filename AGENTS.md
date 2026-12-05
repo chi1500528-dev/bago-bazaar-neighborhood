@@ -11,6 +11,13 @@
 
 <!-- LOVABLE:END -->
 
+## Approved visual reference
+
+- The mobile homepage at `8849201` is the final visual reference for the app. Its mobile rendering at `335ef76` is the current equivalent. These checkpoints supersede older conflicting visual instructions and mockups. Preserve the mobile homepage as approved.
+- The 390 px Myanmar and English reference captures are in the local review folder `Bago Market Repair Review/screenshots/approved-homepage-full-page`.
+- Use the same pale sage page canvas, white cards, existing primary green, local Myanmar and English fonts, and shared spacing, radii, shadows and controls across viewport sizes. Keep each page's layout and workflow, including the desktop homepage hero, category art and green footer.
+- Keep scenic artwork inside approved content such as the homepage hero. The page canvas and areas behind footers use the shared theme without scenic artwork. Preserve the existing dark-mode token overrides.
+
 ## Architecture rules
 
 - UI text lives only in `src/lib/i18n/dict.ts` (Myanmar default, English second); never hard-code labels — keeps both languages in sync and reusable by a future native app.
@@ -37,7 +44,7 @@
 - Merchant navigation defaults to Sell and keeps the existing query-param tabs; mobile checkout shares the desktop controls in a sheet so checkout logic cannot diverge.
 - Fixed phone checkout bars use the shared shell bar dimension tokens, including safe-area insets, so the bottom navigation never overlaps them.
 
-- Shared controls and surfaces use semantic CSS tokens; the single-row phone header swaps its logo/actions for search rather than stacking a second search row.
+- Shared controls and surfaces use semantic CSS tokens. The final mobile homepage keeps its always-visible search row and floating navigation.
 
 - Shop address deduplication is presentation-only in `src/components/site/address-label.ts`; never rewrite the saved merchant address to tidy repeated locality names.
 
@@ -52,4 +59,3 @@
 
 - AccountLayout preserves merchant registration, badges and sign-out; customer order pagination is user-scoped with stable date/ID order.
 - POS safety + inventory filter rules live in `src/lib/domain/pos-session.ts`; PosSell's router blocker is the one leave guard, so no sale is dropped silently.
-- PageShell alone renders the decorative background (marketplace vs workspace by path).

@@ -23,6 +23,7 @@
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
   --color-background: var(--background);
+  --color-page-canvas: var(--page-canvas);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-brand-surface: var(--brand-surface);
@@ -75,7 +76,8 @@
 
 :root {
   --radius: 0.5rem;
-  --background: #f5faf4;
+  --background: var(--brand-surface);
+  --page-canvas: #f3f7f2;
   --ivory: var(--background);
   --sage: var(--primary-soft);
   --shadow-marketplace-v: 0 3px 14px color-mix(in oklab, var(--primary) 9%, transparent);
@@ -89,7 +91,7 @@
   --shadow-lift-v: 0 3px 12px oklch(0.22 0.01 160 / 0.08);
   --foreground: #182019;
   --surface: #ffffff;
-  --brand-surface: var(--background);
+  --brand-surface: #f5faf4;
   --hairline: #e2ebe1;
   --scrim: oklch(0.16 0.01 155);
   --overlay: oklch(0.16 0.01 155 / 0.45);
@@ -201,6 +203,15 @@
   background-color: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-2xl);
+}
+
+@utility field-select {
+  @apply min-h-11 rounded-xl border border-hairline bg-surface px-3 text-sm text-foreground;
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 @utility lift {
@@ -340,6 +351,7 @@ select {
 
 .dark {
   --background: oklch(0.17 0.008 155);
+  --page-canvas: var(--background);
   --surface: oklch(0.21 0.008 155);
   --foreground: oklch(0.94 0.005 150);
   --card-foreground: var(--foreground);
@@ -352,6 +364,7 @@ select {
   --hero-sky: var(--primary-soft);
   --primary-foreground: oklch(0.19 0.015 155);
   --primary-soft: oklch(0.28 0.035 155);
+  --forest: var(--primary-soft);
   --hairline: oklch(0.32 0.006 150);
   --input: oklch(0.38 0.008 150);
   --muted: oklch(0.25 0.007 155);
@@ -373,38 +386,9 @@ input[type="date"] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Decorative photography is restricted to the homepage, never transactional pages. */
-/* Stationary full-viewport decorative layer: z-index 0 inside the page's isolated stack,
-   content sits above it via .marketplace-art ~ * (no negative z-index behind opaque roots). */
-.marketplace-art {
-  position: fixed;
-  inset: 0;
-  z-index: -1; /* behind content inside PageShell's isolated stack, above the page colour */
-  pointer-events: none;
-  opacity: 0.7;
-}
-.marketplace-art.is-workspace {
-  opacity: 0.2;
-}
-@media print {
-  .marketplace-art {
-    display: none;
-  }
-}
 .site-header {
-  background:
-    radial-gradient(
-      ellipse 22rem 5rem at 0% 0%,
-      color-mix(in oklab, var(--primary-soft) 95%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 18rem 4rem at 100% 100%,
-      color-mix(in oklab, var(--primary-soft) 80%, transparent),
-      transparent 70%
-    ),
-    var(--surface);
-  border-bottom-color: color-mix(in oklab, var(--primary) 22%, var(--border));
+  background: var(--page-canvas);
+  border-bottom-color: var(--hairline);
 }
 .merchant-sidebar {
   top: calc(var(--shell-header-height) + 1rem);
@@ -413,9 +397,6 @@ input[type="date"] {
   .inventory-row {
     grid-template-columns: minmax(0, 2.2fr) 7rem 5rem 6rem minmax(0, 2fr);
   }
-}
-.dark .marketplace-art {
-  opacity: 0.05;
 }
 
 /* Integrated artwork: feather the photograph into the same semantic surface. */
@@ -483,7 +464,7 @@ html:lang(en) .homepage-hero-copy h1 {
 }
 @media (width < 768px) {
   .mobile-home-shell {
-    --home-canvas: #f3f7f2;
+    --home-canvas: var(--page-canvas);
     --home-nav-gap: 0.625rem;
     --home-nav-height: 4rem;
     --home-nav-inner-inset: 0.25rem;
@@ -492,12 +473,6 @@ html:lang(en) .homepage-hero-copy h1 {
     );
 
     background: var(--home-canvas);
-  }
-  .dark .mobile-home-shell {
-    --home-canvas: var(--background);
-  }
-  .mobile-home-shell .marketplace-art {
-    display: none;
   }
   .mobile-home-shell .site-header {
     background: var(--home-canvas);
