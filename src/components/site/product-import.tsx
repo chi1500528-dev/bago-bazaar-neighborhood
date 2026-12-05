@@ -1,8 +1,14 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Download, Upload, AlertTriangle } from "lucide-react";
-import { newStockKey, retryImportStock, type ImportStockChange } from "@/lib/stock";
+import { newStockKey, submitImportStock } from "@/lib/stock";
+import {
+  readImportStock,
+  reserveImportStock,
+  updateImportStock,
+  type ImportStockIntent,
+} from "@/lib/csv-stock-recovery";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { Button } from "@/components/ui/button";
@@ -72,12 +78,17 @@ async function ensureCategories(
   return { map, failed };
 }
 
-type FailReason = "impf.category" | "impf.code" | "impf.sale" | "impf.other" | "impf.unconfirmed";
-type PendingStock = ImportStockChange & {
-  line: number;
-  name: string;
-  detailsSaved: boolean;
-  changed?: boolean;
+type FailReason =
+  | "impf.category"
+  | "impf.code"
+  | "impf.sale"
+  | "impf.other"
+  | "impf.unconfirmed"
+  | "impf.stock_storage";
+type CsvImportProps = {
+  shopId: string;
+  onDone: () => void;
+  onBusyChange?: (busy: boolean) => void;
 };
 function reason(e: { message?: string; code?: string } | null): FailReason {
   const m = `${e?.code ?? ""} ${e?.message ?? ""}`;
@@ -87,16 +98,25 @@ function reason(e: { message?: string; code?: string } | null): FailReason {
   return "impf.other";
 }
 
-export function CsvImport({
+export function CsvImport(props: CsvImportProps) {
+  const { session } = useApp();
+  const accountId = session?.user.id;
+  return accountId ? (
+    <ScopedCsvImport
+      {...props}
+      accountId={accountId}
+      key={JSON.stringify([accountId, props.shopId])}
+    />
+  ) : null;
+}
+
+function ScopedCsvImport({
   shopId,
   onDone,
   onBusyChange,
-}: {
-  shopId: string;
-  onDone: () => void;
-  onBusyChange?: (busy: boolean) => void;
-}) {
-  const { t, session } = useApp();
+  accountId,
+}: CsvImportProps & { accountId: string }) {
+  const { t } = useApp();
   const qc = useQueryClient();
   const existing = useExisting(shopId);
   const cats = useQuery(shopCategoriesQuery(shopId));
@@ -109,16 +129,79 @@ export function CsvImport({
   const [rawSkip, setSkip] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const mounted = useRef(false);
+  const scope = useMemo(() => ({ accountId, shopId }), [accountId, shopId]);
+  const [recovery, setRecovery] = useState<ImportStockIntent[] | "loading" | "unavailable">(
+    "loading",
+  );
+  const [recovered, setRecovered] = useState(0);
   const [clearEmpty, setClearEmpty] = useState(false);
   const [result, setResult] = useState<{
     added: number;
     updated: number;
     failed: { line: number; name: string; why: FailReason }[];
     skipped: { line: number; name: string }[];
-    pendingStock: PendingStock[];
-    userId: string;
     historyErr: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    let active = true;
+    readImportStock(scope).then(
+      (rows) => {
+        if (active) setRecovery(rows);
+      },
+      () => {
+        if (active) setRecovery("unavailable");
+      },
+    );
+    return () => {
+      active = false;
+      mounted.current = false;
+      if (inFlight.current) onBusyChange?.(false);
+    };
+  }, [scope, onBusyChange]);
+
+  const syncRecovery = async () => {
+    const stored = await readImportStock(scope).catch(() => "unavailable" as const);
+    if (mounted.current) setRecovery(stored);
+    return stored;
+  };
+
+  const accessToken = async () => {
+    const { data } = await supabase.auth.getSession();
+    return mounted.current && data.session?.user.id === accountId
+      ? data.session.access_token
+      : null;
+  };
+  const importLock = `bm.csv-import:${JSON.stringify([accountId, shopId])}`;
+
+  const attemptStock = async (key: string) => {
+    const work = async () => {
+      const intent = (await readImportStock(scope)).find((row) => row.key === key);
+      if (intent?.phase !== "ready") return false;
+      const token = await accessToken();
+      if (!token) return false;
+      const outcome = await submitImportStock(shopId, intent, token);
+      if (outcome === "unconfirmed") return false;
+      await updateImportStock(
+        scope,
+        intent,
+        outcome === "saved" ? null : { ...intent, phase: outcome },
+      );
+      return outcome === "saved";
+    };
+    try {
+      // IndexedDB prevents two tabs from reserving distinct keys for one product.
+      // The server handles duplicate dispatches with the same key. Where available,
+      // a browser lock also serializes the response handling across tabs.
+      return await (navigator.locks
+        ? navigator.locks.request(`bm.csv-stock:${key}`, work)
+        : work());
+    } catch {
+      return false;
+    }
+  };
   const catNames = useMemo(
     () => Object.fromEntries((cats.data ?? []).map((c) => [c.id, c.name])),
     [cats.data],
@@ -162,9 +245,8 @@ export function CsvImport({
   const edit = (i: number, k: keyof RowValues, v: string) =>
     setRows((r) => r!.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
 
-  const save = async () => {
+  const saveRows = async () => {
     if (
-      !session ||
       inFlight.current ||
       !rows ||
       !existing.isSuccess ||
@@ -176,8 +258,18 @@ export function CsvImport({
     onBusyChange?.(true);
     setBusy(true);
     try {
+      if (!(await accessToken())) return;
+      const stored = await syncRecovery();
+      if (!mounted.current || (Array.isArray(stored) && stored.length)) return;
+      const hasStockChanges = analyzed.some(
+        (row) =>
+          !skip[row.line] &&
+          row.matchId &&
+          row.changes.some((change) => change.field === "stock" && ticked[`${row.line}:stock`]),
+      );
+      if (hasStockChanges && stored === "unavailable") return;
       const failed: { line: number; name: string; why: FailReason }[] = [];
-      const pendingStock: PendingStock[] = [];
+      let pendingStock = 0;
       const fresh = analyzed.filter(
         (r) =>
           !skip[r.line] &&
@@ -232,6 +324,7 @@ export function CsvImport({
         is_active: false,
       });
       for (let i = 0; i < ok.length; i += 100) {
+        if (!mounted.current) return;
         const chunk = ok.slice(i, i + 100);
         const { error } = await supabase.from("products").insert(chunk.map(toRow));
         if (!error) {
@@ -245,12 +338,14 @@ export function CsvImport({
         }
         // One bad row must not sink the rest: retry this chunk one row at a time.
         for (const r of chunk) {
+          if (!mounted.current) return;
           const { error: e1 } = await supabase.from("products").insert(toRow(r));
           if (e1) failed.push({ line: r.line, name: r.values.name, why: reason(e1) });
           else added++;
         }
       }
       for (const r of upds) {
+        if (!mounted.current) return;
         const ch = r.changes.filter((c) => ticked[`${r.line}:${c.field}`]);
         const cur = existing.data!.find((p) => p.id === r.matchId)!;
         const upd: {
@@ -283,23 +378,10 @@ export function CsvImport({
         }
         const newStock = upd.stock;
         delete upd.stock;
-        const detailsSaved = Object.keys(upd).length > 0;
-        if (detailsSaved) {
-          const { data, error } = await supabase
-            .from("products")
-            .update(upd)
-            .eq("shop_id", shopId)
-            .eq("id", cur.id)
-            .select("id")
-            .maybeSingle();
-          if (error || !data) {
-            failed.push({ line: r.line, name: r.values.name, why: reason(error) });
-            continue;
-          }
-        }
-        // Stock changes go through the audited correction function (reason "import"), never a direct write.
+        const hasDetails = Object.keys(upd).length > 0;
+        let intent: ImportStockIntent | undefined;
         if (newStock != null && newStock !== cur.stock) {
-          const change: PendingStock = {
+          const draft: ImportStockIntent = {
             productId: cur.id,
             count: newStock,
             previous: cur.stock,
@@ -307,76 +389,196 @@ export function CsvImport({
             note: file.slice(0, 120),
             line: r.line,
             name: r.values.name,
-            detailsSaved,
+            detailsSaved: false,
+            phase: hasDetails ? "metadata" : "ready",
           };
-          let outcome: Awaited<ReturnType<typeof retryImportStock>> = "unconfirmed";
           try {
-            outcome = await retryImportStock(shopId, change, session.access_token);
+            await reserveImportStock(scope, draft);
+            intent = draft;
           } catch {
-            // The stock request may have been saved. Retain its original key for verification.
-          }
-          if (outcome !== "saved") {
-            pendingStock.push({ ...change, changed: outcome === "changed" });
+            failed.push({ line: r.line, name: r.values.name, why: "impf.stock_storage" });
             continue;
           }
         }
+        if (hasDetails) {
+          try {
+            const token = await accessToken();
+            if (!token) return;
+            const { data, error } = await supabase
+              .from("products")
+              .update(upd)
+              .eq("shop_id", shopId)
+              .eq("id", cur.id)
+              .select("id")
+              .maybeSingle()
+              .setHeader("Authorization", `Bearer ${token}`);
+            if (error || !data) {
+              if (intent) pendingStock++;
+              else failed.push({ line: r.line, name: r.values.name, why: reason(error) });
+              continue;
+            }
+            if (intent) {
+              await updateImportStock(scope, intent, {
+                ...intent,
+                detailsSaved: true,
+                phase: "ready",
+              });
+            }
+          } catch {
+            // This can include a lost metadata reply. Leave the row in review;
+            // recovery neither rewrites the metadata nor guesses it succeeded.
+            if (intent) pendingStock++;
+            else failed.push({ line: r.line, name: r.values.name, why: "impf.unconfirmed" });
+            continue;
+          }
+        }
+        if (intent && !(await attemptStock(intent.key))) {
+          pendingStock++;
+          continue;
+        }
         updated++;
       }
+      if (!(await accessToken())) return;
       const { error: hErr } = await supabase.from("product_imports").insert({
         shop_id: shopId,
         file_name: file.slice(0, 200),
         added,
         updated,
-        failed: importCounts(added, updated, failed.length + pendingStock.length, skipped.length)
-          .notSaved,
+        failed: importCounts(added, updated, failed.length + pendingStock, skipped.length).notSaved,
       });
       qc.invalidateQueries();
+      if (!mounted.current) return;
       failed.sort((x, y) => x.line - y.line);
       setResult({
         added,
         updated,
         failed,
         skipped,
-        pendingStock,
-        userId: session.user.id,
         historyErr: !!hErr,
       });
-      if (!failed.length && !pendingStock.length && !skipped.length && !hErr) {
+      if (mounted.current && !failed.length && !pendingStock && !skipped.length && !hErr) {
         toast.success(t("imp.done", { a: added, u: updated }));
         onDone();
       }
+    } catch {
+      if (mounted.current) toast.error(t("impf.unconfirmed"));
     } finally {
       inFlight.current = false;
-      onBusyChange?.(false);
-      setBusy(false);
+      if (mounted.current) {
+        onBusyChange?.(false);
+        setBusy(false);
+        void syncRecovery();
+      }
     }
   };
 
+  const save = async () => {
+    if (!navigator.locks) return saveRows();
+    await navigator.locks.request(importLock, { ifAvailable: true }, async (lock) => {
+      if (lock) await saveRows();
+      else if (mounted.current) toast.warning(t("imp.stock_import_busy"));
+    });
+  };
+
   const retryStock = async () => {
-    if (!result || inFlight.current || result.userId !== session?.user.id) return;
+    if (inFlight.current) return;
     inFlight.current = true;
     onBusyChange?.(true);
     setBusy(true);
     try {
-      const remaining: PendingStock[] = [];
+      const rows = await syncRecovery();
+      if (!Array.isArray(rows)) return;
       let saved = 0;
-      for (const change of result.pendingStock) {
-        try {
-          const outcome = await retryImportStock(shopId, change, session.access_token);
-          if (outcome === "saved") saved++;
-          else remaining.push({ ...change, changed: outcome === "changed" });
-        } catch {
-          remaining.push(change);
-        }
+      for (const intent of rows) {
+        if (!mounted.current) return;
+        if (intent.phase === "ready" && (await attemptStock(intent.key))) saved++;
       }
-      setResult({ ...result, updated: result.updated + saved, pendingStock: remaining });
+      setRecovered((previous) => previous + saved);
+      setResult((previous) => previous && { ...previous, updated: previous.updated + saved });
       void qc.invalidateQueries();
     } finally {
       inFlight.current = false;
-      onBusyChange?.(false);
-      setBusy(false);
+      if (mounted.current) {
+        onBusyChange?.(false);
+        setBusy(false);
+        void syncRecovery();
+      }
     }
   };
+
+  const dismissStock = async (intent: ImportStockIntent) => {
+    if (inFlight.current || intent.phase === "ready") return;
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      const remove = async () => {
+        if (await accessToken()) await updateImportStock(scope, intent, null);
+      };
+      if (navigator.locks) {
+        await navigator.locks.request(importLock, { ifAvailable: true }, async (lock) => {
+          if (lock) await remove();
+          else if (mounted.current) toast.warning(t("imp.stock_import_busy"));
+        });
+      } else {
+        await remove();
+      }
+    } catch {
+      toast.error(t("imp.stock_storage_unavailable"));
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) {
+        setBusy(false);
+        void syncRecovery();
+      }
+    }
+  };
+
+  const stockStatus = (
+    <>
+      {recovery === "unavailable" && (
+        <p role="status" className="text-sm text-destructive">
+          {t("imp.stock_storage_unavailable")}
+        </p>
+      )}
+      {!result && recovered > 0 && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("imp.stock_recovered", { n: recovered })}
+        </p>
+      )}
+      {Array.isArray(recovery) && recovery.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium">{t("imp.stock_pending", { n: recovery.length })}</p>
+          <p className="text-sm text-muted-foreground">{t("imp.stock_pending_help")}</p>
+          <ul className="max-h-[30vh] divide-y overflow-y-auto rounded-lg border bg-card text-sm">
+            {recovery.map((row) => (
+              <li key={row.key} className="space-y-1 px-3 py-2">
+                {t("imp.row", { n: row.line })} · {row.name}
+                {row.detailsSaved && <p>{t("imp.details_saved")}</p>}
+                {row.phase === "conflict" && <p>{t("imp.stock_changed")}</p>}
+                {row.phase === "metadata" && <p>{t("imp.stock_metadata_review")}</p>}
+                {row.phase === "review" && <p>{t("imp.stock_review")}</p>}
+                {row.phase !== "ready" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void dismissStock(row)}
+                  >
+                    {t("imp.stock_dismiss_reviewed")}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {recovery.some((row) => row.phase === "ready") && (
+            <Button variant="outline" onClick={retryStock} disabled={busy}>
+              {busy ? t("common.loading") : t("imp.retry_stock")}
+            </Button>
+          )}
+        </div>
+      )}
+    </>
+  );
 
   if (result)
     return (
@@ -391,30 +593,7 @@ export function CsvImport({
           })}
         </p>
         {result.historyErr && <p className="text-sm text-destructive">{t("imp.history_failed")}</p>}
-        {result.pendingStock.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-sm font-medium">
-              {t("imp.stock_pending", { n: result.pendingStock.length })}
-            </p>
-            <p className="text-sm text-muted-foreground">{t("imp.stock_pending_help")}</p>
-            <ul className="max-h-[30vh] divide-y overflow-y-auto rounded-lg border bg-card text-sm">
-              {result.pendingStock.map((row) => (
-                <li key={row.key} className="p-2">
-                  {t("imp.row", { n: row.line })} · {row.name}
-                  {row.detailsSaved && <p>{t("imp.details_saved")}</p>}
-                  {row.changed && <p>{t("imp.stock_changed")}</p>}
-                </li>
-              ))}
-            </ul>
-            <Button
-              variant="outline"
-              onClick={retryStock}
-              disabled={busy || result.userId !== session?.user.id}
-            >
-              {busy ? t("common.loading") : t("imp.retry_stock")}
-            </Button>
-          </div>
-        )}
+        {stockStatus}
         {result.skipped.length > 0 && (
           <div>
             <p className="mb-1 text-sm font-medium">
@@ -448,6 +627,18 @@ export function CsvImport({
       </div>
     );
 
+  if (recovery === "loading") return <p role="status">{t("common.loading")}</p>;
+  if (Array.isArray(recovery) && recovery.length) {
+    return (
+      <div className="space-y-3">
+        {stockStatus}
+        <Button className="w-full" onClick={onDone} disabled={busy}>
+          {t("imp.close")}
+        </Button>
+      </div>
+    );
+  }
+
   const nNew = analyzed.filter((r) => !r.errors.length && !r.matchId).length;
   const nUpd = analyzed.filter((r) => r.changes.length).length;
   const nErr = analyzed.filter((r) => r.errors.length).length;
@@ -455,6 +646,7 @@ export function CsvImport({
 
   return (
     <div className="space-y-4">
+      {stockStatus}
       <p className="rounded-md bg-gold-soft p-3 text-sm text-gold-foreground">{t("imp.notice")}</p>
       {!cells && (
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -615,9 +807,7 @@ export function CsvImport({
             </Button>
             <Button
               onClick={save}
-              disabled={
-                busy || !session || !existing.isSuccess || !cats.isSuccess || pending.length > 0
-              }
+              disabled={busy || !existing.isSuccess || !cats.isSuccess || pending.length > 0}
             >
               {busy ? t("common.loading") : t("imp.save")}
             </Button>

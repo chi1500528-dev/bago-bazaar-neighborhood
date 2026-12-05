@@ -1,6 +1,7 @@
 // Owner stock actions. All writes go through database functions that check shop ownership,
 // write the stock ledger and are idempotent; the browser never sets stock or cost directly.
 import { supabase } from "@/integrations/supabase/client";
+import type { ImportStockIntent } from "@/lib/csv-stock-recovery";
 import type { AdjustReason, CostFigures } from "@/lib/domain/stock";
 import type { DayRange } from "@/lib/domain/reports";
 
@@ -17,13 +18,6 @@ const from = (t: string) => (supabase.from as any).call(supabase, t);
 
 export const newStockKey = () => crypto.randomUUID();
 export type ProfitReport = { start: string; end: string; pos: CostFigures; online: CostFigures };
-export type ImportStockChange = {
-  productId: string;
-  count: number;
-  previous: number;
-  key: string;
-  note: string;
-};
 
 export const stock = {
   receive: (
@@ -73,37 +67,41 @@ export const stock = {
     rpc<ProfitReport>("profit_report_range", { p_shop_id: shopId, p_start: r.start, p_end: r.end }),
 };
 
-export async function retryImportStock(
+export async function submitImportStock(
   shopId: string,
-  change: ImportStockChange,
+  change: ImportStockIntent,
   accessToken: string,
 ) {
-  const headers = `Bearer ${accessToken}`;
-  const adjustment = await from("stock_adjustments")
-    .select("id")
-    .eq("shop_id", shopId)
-    .eq("product_id", change.productId)
-    .eq("idempotency_key", change.key)
-    .maybeSingle()
-    .setHeader("Authorization", headers);
-  if (adjustment.error) return "unconfirmed";
-  if (adjustment.data?.id) return "saved";
-  const product = await supabase
-    .from("products")
-    .select("stock")
-    .eq("shop_id", shopId)
-    .eq("id", change.productId)
-    .maybeSingle()
-    .setHeader("Authorization", headers);
-  if (product.error) return "unconfirmed";
-  if (!product.data || product.data.stock !== change.previous) return "changed";
-  const result = await stock.adjust(
-    change.productId,
-    change.count,
-    "import",
-    change.note,
-    change.key,
-    accessToken,
-  );
-  return !result.error && result.data ? "saved" : "unconfirmed";
+  const { data, error } = await rpc<string>("adjust_import_stock", {
+    p_shop_id: shopId,
+    p_product_id: change.productId,
+    p_expected_count: change.previous,
+    p_new_count: change.count,
+    p_note: change.note,
+    p_idempotency_key: change.key,
+  }).setHeader("Authorization", `Bearer ${accessToken}`);
+  if (
+    !error &&
+    typeof data === "string" &&
+    /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(data)
+  ) {
+    return "saved";
+  }
+  if (data === null && error?.code === "P0001") {
+    if (error.message === "STOCK_CONFLICT") return "conflict";
+    if (
+      [
+        "IDEMPOTENCY_MISMATCH",
+        "NOT_FOUND",
+        "INVALID_QUANTITY",
+        "NO_CHANGE",
+        "INVALID_KEY",
+        "INVALID_NOTE",
+      ].includes(error.message)
+    ) {
+      return "review";
+    }
+  }
+  // Missing RPC, auth failures, and interrupted replies preserve the original command.
+  return "unconfirmed";
 }

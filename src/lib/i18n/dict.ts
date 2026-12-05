@@ -419,7 +419,17 @@ const my = {
   "imp.result_line": "အသစ် {a} · ပြင်ဆင် {u} · မအောင်မြင်/ကျော် {f}",
   "imp.failed_rows": "စစ်ဆေးရန် လိုအပ်သော အတန်းများ",
   "imp.stock_pending": "လက်ကျန်အရေအတွက်ကို အတည်ပြုရန် ကျန်သော အတန်း {n} ခု",
-  "imp.stock_pending_help": "ဤရလဒ်ကို ဖွင့်ထားပြီး လက်ကျန်အရေအတွက်ကိုသာ ပြန်စစ်ပါ။",
+  "imp.stock_pending_help":
+    "ဤအကောင့်နှင့် ဆိုင်ဖြင့် တူညီသော ဘရောက်ဇာတွင် CSV ကူးယူမှုကို ပြန်ဖွင့်ပြီး လက်ကျန်ပြင်ဆင်မှုကို ဆက်စစ်နိုင်ပါသည်။",
+  "imp.stock_storage_unavailable":
+    "လက်ကျန်ပြင်ဆင်မှု ပြန်စစ်ရန် ဘရောက်ဇာတွင် သိမ်းဆည်း၍မရပါ။ လက်ကျန်အသစ်ကို မပို့သေးပါ။",
+  "imp.stock_recovered": "လက်ကျန်ပြင်ဆင်မှု {n} ခု အတည်ပြုပြီးပါပြီ။",
+  "imp.stock_metadata_review":
+    "ကုန်ပစ္စည်းအချက်အလက် သိမ်းပြီးကြောင်း မသေချာပါ။ ထပ်မကူးယူမီ ကုန်ပစ္စည်းနှင့် လက်ကျန်ကို စစ်ဆေးပါ။",
+  "imp.stock_review":
+    "လက်ကျန်ပြင်ဆင်မှုကို ဆက်မလုပ်နိုင်ပါ။ ထပ်မလုပ်မီ လက်ကျန်မှတ်တမ်းကို စစ်ဆေးပါ။",
+  "imp.stock_dismiss_reviewed": "စစ်ဆေးပြီး ထုတ်ပယ်မည်",
+  "imp.stock_import_busy": "ဤဆိုင်အတွက် CSV ကူးယူမှု လုပ်ဆောင်နေပါသည်။",
   "imp.details_saved": "ကုန်ပစ္စည်း အချက်အလက်များ သိမ်းပြီးပါပြီ။",
   "imp.stock_changed":
     "လက်ကျန်အရေအတွက် ပြောင်းသွားပါပြီ။ စာရင်းကို မပြင်မီ လက်ရှိလက်ကျန်ကို စစ်ဆေးပါ။",
@@ -430,6 +440,7 @@ const my = {
   "impf.code": "SKU သို့မဟုတ် ဘားကုဒ် အခြားပစ္စည်းတွင် ရှိပြီး",
   "impf.sale": "လျှော့ဈေးသည် ဈေးနှုန်းထက် နည်းရမည်",
   "impf.other": "သိမ်း၍မရပါ",
+  "impf.stock_storage": "လက်ကျန်ပြင်ဆင်မှုကို ဘရောက်ဇာတွင် သိမ်း၍မရသဖြင့် မပို့ခဲ့ပါ။",
   "impf.unconfirmed":
     "သိမ်းဆည်းမှု အတည်မပြုရသေးပါ။ ထပ်မံမတင်သွင်းမီ ကုန်ပစ္စည်းစာရင်းကို စစ်ဆေးပါ။",
   "imp.row": "အတန်း {n}",
@@ -1186,7 +1197,15 @@ const en: Record<TKey, string> = {
   "imp.failed_rows": "Rows needing review",
   "imp.stock_pending": "Stock updates pending for {n} rows",
   "imp.stock_pending_help":
-    "Keep this result open to check and retry only the outstanding stock updates.",
+    "Reopen CSV import in this browser with the same account and shop to check outstanding stock updates.",
+  "imp.stock_storage_unavailable":
+    "Browser storage for stock recovery is unavailable. New stock changes are paused.",
+  "imp.stock_recovered": "Confirmed {n} outstanding stock updates.",
+  "imp.stock_metadata_review":
+    "Product details could not be confirmed. Review the product and its stock before importing this row again.",
+  "imp.stock_review": "This stock update needs review. Check the stock history before retrying.",
+  "imp.stock_dismiss_reviewed": "Dismiss after review",
+  "imp.stock_import_busy": "A CSV import is already running for this shop.",
   "imp.details_saved": "Product details saved.",
   "imp.stock_changed":
     "Stock changed since preview. Review the current count before making an inventory correction.",
@@ -1197,6 +1216,8 @@ const en: Record<TKey, string> = {
   "impf.code": "SKU or barcode already used by another product",
   "impf.sale": "Sale price must be lower than price",
   "impf.other": "Could not save",
+  "impf.stock_storage":
+    "Stock recovery could not be saved in this browser. The stock update was not sent.",
   "impf.unconfirmed": "Save was not confirmed. Check the product list before importing again.",
   "imp.row": "Row {n}",
   "imp.possible_dup": "Same name already exists — add anyway?",
