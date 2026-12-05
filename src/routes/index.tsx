@@ -12,6 +12,7 @@ import {
   warm,
 } from "@/lib/queries";
 import { homeShopSections, uniqueArrivals } from "@/lib/domain/home";
+import { promotionDestination } from "@/lib/domain/admin-content";
 import { ErrorBox, LoadingGrid, MediaImg, Section } from "@/components/site/bits";
 import { CategoryArtwork, HomepageHeroArt } from "@/components/site/artwork";
 import { ProductCard, ShopCard, useAddToCart } from "@/components/site/cards";
@@ -177,7 +178,7 @@ function Home() {
             {(promos.data ?? []).map((p) => (
               <a
                 key={p.id}
-                href={p.link || "#"}
+                href={promotionDestination(p.link ?? "") ?? "#"}
                 className="flex w-[85%] shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-hairline bg-surface sm:w-[48%] lg:w-[32%]"
               >
                 <MediaImg

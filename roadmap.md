@@ -25,6 +25,11 @@
 
 ## Current state
 
+### Phase 7 reviewed backend work
+
+- [ ] Design and review a separate, administrator-controlled product moderation state. The current customer visibility switch edits the existing product flag, which merchants can also change.
+- [ ] Review persistent shop decision history and an order action reason field before adding either to the production database. The current order confirmation uses the existing status RPC and stock ledger.
+
 ### Phase 6 CSV production release blockers
 
 - [ ] Make pending CSV stock recovery survive closing the import result or refreshing the browser. Persist the original stock intent and idempotency key before submission, scope it to the authenticated account and shop, and verify recovery never repeats saved metadata or product inserts.

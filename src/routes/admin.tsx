@@ -1,26 +1,85 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { formatMMK } from "@/lib/domain/rules";
-import { MediaImg, StatusBadge, EmptyState } from "@/components/site/bits";
+import { ErrorBox, MediaImg, StatusBadge, EmptyState } from "@/components/site/bits";
 import { RequireAuth } from "@/components/site/shell";
-import { ImageField } from "@/components/site/upload";
+import { Categories, Promotions, type AdminScope } from "@/components/site/admin-content";
 import { OrderDetail } from "@/components/site/order-detail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { Database } from "@/integrations/supabase/types";
+import type { TKey } from "@/lib/i18n/dict";
 
-type Cat = Database["public"]["Tables"]["categories"]["Row"];
-type Promo = Database["public"]["Tables"]["promotions"]["Row"];
+type Shop = Database["public"]["Tables"]["shops"]["Row"];
+const tabs = ["overview", "shops", "products", "orders", "categories", "promotions"] as const;
+const shopStatuses = ["pending", "approved", "rejected", "suspended"] as const;
+const orderStatuses = [
+  "pending",
+  "confirmed",
+  "preparing",
+  "ready",
+  "out_for_delivery",
+  "completed",
+  "cancelled",
+] as const;
+type AdminTab = (typeof tabs)[number];
+type AdminSearch = {
+  tab?: AdminTab;
+  q?: string | undefined;
+  filter?: string | undefined;
+  page?: number | undefined;
+  shop?: string | undefined;
+};
+const filters = {
+  shops: ["all", "public", ...shopStatuses],
+  products: ["all", "active", "hidden"],
+  orders: ["all", ...orderStatuses],
+};
+
+function validateAdminSearch(search: Record<string, unknown>): AdminSearch {
+  const tab = tabs.find((value) => value === search["tab"]) ?? "overview";
+  if (tab !== "shops" && tab !== "products" && tab !== "orders") return { tab };
+  const term = search["q"];
+  const page = search["page"];
+  const shop = search["shop"];
+  return {
+    tab,
+    q:
+      typeof term === "string" || typeof term === "number"
+        ? String(term).trim().slice(0, 100) || undefined
+        : undefined,
+    filter: filters[tab].find((value) => value === search["filter"]),
+    shop:
+      tab === "products" &&
+      typeof shop === "string" &&
+      /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(shop)
+        ? shop
+        : undefined,
+    page:
+      typeof page === "number" && Number.isSafeInteger(page) && page > 1
+        ? Math.min(page, 10_000)
+        : undefined,
+  };
+}
 
 export const Route = createFileRoute("/admin")({
+  validateSearch: validateAdminSearch,
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -40,11 +99,20 @@ export const Route = createFileRoute("/admin")({
 });
 
 function Admin() {
-  const { t } = useApp();
+  const { t, session } = useApp();
+  const { tab = "overview" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  if (!session) return null;
+  const account = session.user.id;
+  const authorization = `Bearer ${session.access_token}`;
   return (
     <div className="py-6">
       <h1 className="mb-4 text-xl font-bold">{t("admin.title")}</h1>
-      <Tabs defaultValue="overview">
+      <Tabs
+        key={account}
+        value={tab}
+        onValueChange={(value) => void navigate({ search: { tab: value as AdminTab } })}
+      >
         <TabsList className="flex h-auto flex-wrap justify-start">
           <TabsTrigger value="overview">{t("admin.overview")}</TabsTrigger>
           <TabsTrigger value="shops">{t("admin.shops")}</TabsTrigger>
@@ -54,565 +122,574 @@ function Admin() {
           <TabsTrigger value="promotions">{t("admin.promotions")}</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="pt-4">
-          <Overview />
+          <Overview account={account} authorization={authorization} />
         </TabsContent>
         <TabsContent value="shops" className="pt-4">
-          <Shops />
+          <Shops account={account} authorization={authorization} />
         </TabsContent>
         <TabsContent value="products" className="pt-4">
-          <Products />
+          <Products account={account} authorization={authorization} />
         </TabsContent>
         <TabsContent value="orders" className="pt-4">
-          <Orders />
+          <Orders account={account} authorization={authorization} />
         </TabsContent>
         <TabsContent value="categories" className="pt-4">
-          <Categories />
+          <Categories account={account} authorization={authorization} />
         </TabsContent>
         <TabsContent value="promotions" className="pt-4">
-          <Promotions />
+          <Promotions account={account} authorization={authorization} />
         </TabsContent>
       </Tabs>
     </div>
   );
 }
 
-function Overview() {
+const adminPageSize = 25;
+
+function Overview({ account, authorization }: AdminScope) {
   const { t } = useApp();
-  const q = useQuery({
-    queryKey: ["admin-counts"],
-    queryFn: async () => {
-      const head = { count: "exact" as const, head: true };
-      const c = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;
-      return {
-        pending: await c(supabase.from("shops").select("id", head).eq("status", "pending")),
-        shops: await c(supabase.from("shops").select("id", head).eq("status", "approved")),
-        products: await c(supabase.from("products").select("id", head)),
-        orders: await c(supabase.from("orders").select("id", head)),
-      };
+  const head = { count: "exact" as const, head: true };
+  const specs = [
+    {
+      label: "admin.pending_shops",
+      search: { tab: "shops", filter: "pending" },
+      req: () => supabase.from("shops").select("id", head).eq("status", "pending"),
     },
-  });
-  const items = [
-    [t("shopstatus.pending"), q.data?.pending],
-    [t("admin.shops"), q.data?.shops],
-    [t("admin.products"), q.data?.products],
-    [t("admin.orders"), q.data?.orders],
+    {
+      label: "admin.public_shops",
+      search: { tab: "shops", filter: "public" },
+      req: () =>
+        supabase.from("shops").select("id", head).eq("status", "approved").eq("is_active", true),
+    },
+    {
+      label: "admin.products",
+      search: { tab: "products", filter: "all" },
+      req: () => supabase.from("products").select("id", head),
+    },
+    {
+      label: "admin.orders",
+      search: { tab: "orders", filter: "all" },
+      req: () => supabase.from("orders").select("id", head),
+    },
   ] as const;
+  const counts = useQueries({
+    queries: specs.map(({ label, req }) => ({
+      queryKey: ["admin", account, "count", label],
+      queryFn: async ({ signal }) => {
+        const { count, error } = await req()
+          .setHeader("Authorization", authorization)
+          .abortSignal(signal);
+        if (error) throw error;
+        if (count === null) throw new Error("Missing administrative count");
+        return count;
+      },
+      retry: false,
+    })),
+  });
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {items.map(([l, v]) => (
-        <div key={l} className="surface p-4">
-          <p className="text-xs text-muted-foreground">{l}</p>
-          <p className="text-2xl font-bold">{v ?? "–"}</p>
-        </div>
-      ))}
+      {specs.map(({ label, search }, index) => {
+        const count = counts[index]!;
+        return (
+          <div key={label} className="surface space-y-1 p-4">
+            <Link
+              to="/admin"
+              search={search}
+              className="block text-sm text-primary underline underline-offset-4"
+            >
+              {t(label)}
+            </Link>
+            {count.isError ? (
+              <div className="text-sm">
+                <p className="text-destructive">{t("common.error")}</p>
+                <Button size="sm" variant="outline" onClick={() => void count.refetch()}>
+                  {t("common.retry")}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-2xl font-bold" aria-live="polite">
+                {count.data ?? <span className="text-sm">{t("common.loading")}</span>}
+              </p>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-function Shops() {
-  const { t } = useApp();
-  const qc = useQueryClient();
-  const [filter, setFilter] = useState<string>("pending");
-  const q = useQuery({
-    queryKey: ["admin-shops", filter],
-    queryFn: async () => {
-      let b = supabase
-        .from("shops")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (filter) b = b.eq("status", filter as "pending");
-      const { data, error } = await b;
+type AdminListTab = keyof typeof filters;
+type PageResult<Row> = {
+  data: Row[] | null;
+  error: { code?: string } | null;
+  count: number | null;
+};
+
+function useAdminPage<Row>(
+  { account }: AdminScope,
+  tab: AdminListTab,
+  load: (input: {
+    filter: string;
+    term: string;
+    from: number;
+    head: boolean;
+    signal: AbortSignal;
+  }) => PromiseLike<PageResult<Row>>,
+) {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const filter = search.filter ?? (tab === "shops" ? "pending" : "all");
+  const term = search.q ?? "";
+  const page = search.page ?? 1;
+  const query = useQuery({
+    queryKey: ["admin", account, tab, filter, term, page, search.shop],
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const args = { filter, term, from: (page - 1) * adminPageSize, signal };
+      const { data, error, count } = await load({ ...args, head: false });
+      if (error?.code === "PGRST103" && page > 1) {
+        const total = await load({ ...args, head: true });
+        if (total.error) throw total.error;
+        if (total.count !== null && total.count <= args.from)
+          return { rows: [] as Row[], count: total.count };
+      }
       if (error) throw error;
-      return data;
+      if (count === null) throw new Error("Missing administrative list count");
+      return { rows: data ?? [], count };
     },
   });
-  const upd = async (
-    id: string,
-    patch: Partial<Database["public"]["Tables"]["shops"]["Update"]>,
-  ) => {
-    const { error } = await supabase.from("shops").update(patch).eq("id", id);
-    if (error) {
-      toast.error(t("err.generic"));
-      return;
+  const lastPage = Math.max(1, Math.ceil((query.data?.count ?? 0) / adminPageSize));
+  useEffect(() => {
+    if (query.data && page > lastPage) {
+      void navigate({ search: (current) => ({ ...current, page: lastPage }), replace: true });
     }
-    qc.invalidateQueries();
-  };
+  }, [lastPage, navigate, page, query.data]);
+  return { query, page, lastPage, filter, term };
+}
+
+function ListFilters({
+  filter,
+  term,
+  options,
+  label,
+}: {
+  filter: string;
+  term: string;
+  options: [string, TKey][];
+  label: TKey;
+}) {
+  const { t } = useApp();
+  const navigate = Route.useNavigate();
+  const [draft, setDraft] = useState(term);
   return (
-    <div>
+    <form
+      className="mb-3 flex flex-wrap gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void navigate({
+          search: (current) => ({ ...current, q: draft.trim() || undefined, page: undefined }),
+        });
+      }}
+    >
+      <Input
+        aria-label={t(label)}
+        placeholder={t(label)}
+        className="min-w-0 flex-1"
+        value={draft}
+        maxLength={100}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      <Button type="submit" variant="outline">
+        {t("common.search")}
+      </Button>
       <select
+        className="rounded-md border bg-card px-2 text-sm"
+        aria-label={t("admin.filter")}
         value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        className="mb-3 h-9 rounded-md border bg-card px-2 text-sm"
+        onChange={(event) => {
+          const value = event.target.value;
+          void navigate({ search: (current) => ({ ...current, filter: value, page: undefined }) });
+        }}
       >
-        <option value="">{t("filter.all")}</option>
-        {(["pending", "approved", "rejected", "suspended"] as const).map((s) => (
-          <option key={s} value={s}>
-            {t(`shopstatus.${s}`)}
+        {options.map(([value, key]) => (
+          <option key={value} value={value}>
+            {t(key)}
           </option>
         ))}
       </select>
-      {(q.data ?? []).length === 0 ? (
-        <EmptyState text={t("common.none_yet")} />
-      ) : (
-        <ul className="divide-y rounded-lg border bg-card">
-          {q.data!.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-3 p-3">
-              <MediaImg path={s.logo_url} alt="" className="size-12 rounded" />
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">
-                  {s.name}{" "}
-                  {s.is_featured && <span className="text-xs text-gold-foreground">★</span>}
-                </p>
-                <p className="line-clamp-1 text-xs text-muted-foreground">
-                  {s.phone} · {s.address}
-                </p>
-              </div>
-              <StatusBadge status={s.status} kind="shop" />
-              <div className="flex flex-wrap gap-1.5">
-                {s.status !== "approved" && (
-                  <Button
-                    size="sm"
-                    onClick={() => upd(s.id, { status: "approved", is_active: true })}
-                  >
-                    {s.status === "suspended" ? t("admin.reactivate") : t("admin.approve")}
-                  </Button>
-                )}
-                {s.status === "pending" && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => upd(s.id, { status: "rejected" })}
-                  >
-                    {t("admin.reject")}
-                  </Button>
-                )}
-                {s.status === "approved" && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => upd(s.id, { status: "suspended" })}
-                  >
-                    {t("admin.suspend")}
-                  </Button>
-                )}
-                {s.status === "approved" && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => upd(s.id, { is_featured: !s.is_featured })}
-                  >
-                    {s.is_featured ? t("admin.unfeature") : t("admin.feature")}
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    </form>
   );
 }
 
-function Products() {
-  const { t, lang } = useApp();
-  const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: ["admin-products"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select("id, name, price, stock, is_active, images, shops(name)")
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      return data;
-    },
-  });
-  return (q.data ?? []).length === 0 ? (
-    <EmptyState text={t("product.empty")} />
-  ) : (
-    <ul className="divide-y rounded-lg border bg-card">
-      {q.data!.map((p) => (
-        <li key={p.id} className="flex items-center gap-3 p-3">
-          <MediaImg path={p.images[0]} alt="" className="size-12 rounded" />
-          <div className="min-w-0 flex-1">
-            <p className="line-clamp-1 font-medium">{p.name}</p>
-            <p className="text-xs text-muted-foreground">
-              {p.shops?.name} · {formatMMK(p.price, lang)} · {p.stock}
-            </p>
-          </div>
-          <Switch
-            checked={p.is_active}
-            onCheckedChange={async (v) => {
-              await supabase.from("products").update({ is_active: v }).eq("id", p.id);
-              qc.invalidateQueries({ queryKey: ["admin-products"] });
-            }}
-          />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Orders() {
-  const { t, lang } = useApp();
-  const [open, setOpen] = useState<string | null>(null);
-  const q = useQuery({
-    queryKey: ["admin-orders"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("id, order_no, status, total, created_at, shops(name)")
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      return data;
-    },
-  });
+function ListResults<Row>({
+  result,
+  empty,
+  children,
+}: {
+  result: ReturnType<typeof useAdminPage<Row>>;
+  empty: TKey;
+  children: (rows: Row[]) => ReactNode;
+}) {
+  const { t } = useApp();
+  const navigate = Route.useNavigate();
+  const { query, page, lastPage } = result;
+  if (query.isPending || (query.data && page > lastPage))
+    return (
+      <p role="status" className="p-4 text-sm text-muted-foreground">
+        {t("common.loading")}
+      </p>
+    );
+  if (query.isError) return <ErrorBox onRetry={() => void query.refetch()} />;
+  if (!query.data?.rows.length) return <EmptyState text={t(empty)} />;
+  const go = (page: number) => void navigate({ search: (current) => ({ ...current, page }) });
   return (
     <>
-      {(q.data ?? []).length === 0 ? (
-        <EmptyState text={t("orders.empty")} />
-      ) : (
-        <ul className="divide-y rounded-lg border bg-card">
-          {q.data!.map((o) => (
-            <li key={o.id}>
-              <button
-                onClick={() => setOpen(o.id)}
-                className="flex w-full items-center justify-between gap-2 p-3 text-left hover:bg-muted/50"
-              >
-                <span>
-                  <span className="font-medium">#{o.order_no}</span>{" "}
-                  <span className="text-sm text-muted-foreground">{o.shops?.name}</span>
-                </span>
-                <span className="flex items-center gap-3 text-sm">
-                  {formatMMK(o.total, lang)}
-                  <StatusBadge status={o.status} />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+      {children(query.data.rows)}
+      {lastPage > 1 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <Button variant="outline" disabled={page <= 1} onClick={() => go(page - 1)}>
+            {t("admin.previous")}
+          </Button>
+          <span aria-live="polite" className="text-sm">
+            {t("admin.page", { page, total: lastPage })}
+          </span>
+          <Button variant="outline" disabled={page >= lastPage} onClick={() => go(page + 1)}>
+            {t("admin.next")}
+          </Button>
+        </div>
       )}
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="sr-only">Order</DialogTitle>
-          </DialogHeader>
-          {open && <OrderDetail id={open} as="merchant" />}
-        </DialogContent>
-      </Dialog>
     </>
   );
 }
 
-function Categories() {
-  const { t, pick } = useApp();
+const searchPattern = (term: string) => `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+
+function Shops(scope: AdminScope) {
+  const { t } = useApp();
   const qc = useQueryClient();
-  const [edit, setEdit] = useState<Partial<Cat> | null>(null);
-  const q = useQuery({
-    queryKey: ["admin-cats"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("categories").select("*").order("sort");
-      if (error) throw error;
-      return data;
-    },
+  const [change, setChange] = useState<{ shop: Shop; patch: Partial<Shop>; label: TKey } | null>(
+    null,
+  );
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const result = useAdminPage(scope, "shops", ({ filter, term, from, head, signal }) => {
+    let request = supabase.from("shops").select("*", { count: "exact", head });
+    if (filter === "public") request = request.eq("status", "approved").eq("is_active", true);
+    else if (filter !== "all") request = request.eq("status", filter as Shop["status"]);
+    if (term) request = request.ilike("name", searchPattern(term));
+    if (!head)
+      request = request
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, from + adminPageSize - 1);
+    return request.setHeader("Authorization", scope.authorization).abortSignal(signal);
   });
-  const all = q.data ?? [];
-  const save = async () => {
-    if (!edit?.name_my || !edit.name_en) {
-      toast.error(t("checkout.required"));
-      return;
-    }
-    const payload = {
-      name_my: edit.name_my,
-      name_en: edit.name_en,
-      parent_id: edit.parent_id || null,
-      sort: Number(edit.sort) || 0,
-      is_active: edit.is_active ?? true,
-      icon: edit.icon || null,
-      slug:
-        edit.slug ||
-        edit.name_en
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "") +
-          "-" +
-          Math.random().toString(36).slice(2, 5),
-    };
-    const { error } = edit.id
-      ? await supabase.from("categories").update(payload).eq("id", edit.id)
-      : await supabase.from("categories").insert(payload);
-    if (error) {
+  const update = async () => {
+    if (!change || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      const { shop, patch } = change;
+      let write = supabase.from("shops").update(patch).eq("id", shop.id).eq("status", shop.status);
+      if (patch.is_featured !== undefined) write = write.eq("is_featured", shop.is_featured);
+      const { data, error } = await write
+        .select("id,status,is_active,is_featured")
+        .maybeSingle()
+        .setHeader("Authorization", scope.authorization);
+      if (error) toast.error(t("err.generic"));
+      else if (
+        !data ||
+        Object.entries(patch).some(([key, value]) => Reflect.get(data, key) !== value)
+      ) {
+        toast.error(t("admin.stale"));
+        setChange(null);
+      } else {
+        toast.success(t("admin.saved"));
+        setChange(null);
+      }
+      void qc.invalidateQueries({ queryKey: ["admin", scope.account] });
+      void qc.invalidateQueries({ queryKey: ["home-shops"] });
+      void qc.invalidateQueries({ queryKey: ["shop"] });
+      void qc.invalidateQueries({ queryKey: ["cat-shops"] });
+      void qc.invalidateQueries({ queryKey: ["catalog"] });
+      void qc.invalidateQueries({ queryKey: ["home-products"] });
+    } catch {
       toast.error(t("err.generic"));
-      return;
+      void qc.invalidateQueries({ queryKey: ["admin", scope.account] });
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
     }
-    setEdit(null);
-    qc.invalidateQueries();
   };
-  const row = (c: Cat, depth = 0) => (
-    <li key={c.id} className="flex items-center gap-3 p-3" style={{ paddingLeft: 12 + depth * 24 }}>
-      <span className="w-8 text-xs text-muted-foreground">{c.sort}</span>
-      <span className="flex-1 text-sm">
-        {pick(c.name_my, c.name_en)}{" "}
-        <span className="text-xs text-muted-foreground">/ {c.name_en}</span>
-      </span>
-      {!c.is_active && (
-        <span className="text-xs text-muted-foreground">{t("common.inactive")}</span>
-      )}
-      <Button size="sm" variant="outline" onClick={() => setEdit(c)}>
-        {t("common.edit")}
-      </Button>
-    </li>
+  const actions = (
+    shop: Shop,
+    patch: Partial<Shop>,
+    label: TKey,
+    variant: "default" | "outline" | "ghost" = "default",
+  ) => (
+    <Button
+      size="sm"
+      variant={variant}
+      disabled={busy}
+      onClick={() => setChange({ shop, patch, label })}
+    >
+      {t(label)}
+    </Button>
   );
   return (
-    <div>
-      <Button className="mb-3" onClick={() => setEdit({ is_active: true, sort: 0 })}>
-        + {t("common.add")}
-      </Button>
-      <ul className="divide-y rounded-lg border bg-card">
-        {all
-          .filter((c) => !c.parent_id)
-          .flatMap((c) => [
-            row(c),
-            ...all.filter((s) => s.parent_id === c.id).map((s) => row(s, 1)),
-          ])}
-      </ul>
-      <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("admin.categories")}</DialogTitle>
-          </DialogHeader>
-          {edit && (
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label>{t("admin.name_my")}</Label>
-                <Input
-                  value={edit.name_my ?? ""}
-                  onChange={(e) => setEdit({ ...edit, name_my: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>{t("admin.name_en")}</Label>
-                <Input
-                  value={edit.name_en ?? ""}
-                  onChange={(e) => setEdit({ ...edit, name_en: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>{t("admin.parent")}</Label>
-                <select
-                  className="h-9 w-full rounded-md border bg-card px-2 text-sm"
-                  value={edit.parent_id ?? ""}
-                  onChange={(e) => setEdit({ ...edit, parent_id: e.target.value || null })}
-                >
-                  <option value="">—</option>
-                  {all
-                    .filter((c) => !c.parent_id && c.id !== edit.id)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {pick(c.name_my, c.name_en)}
-                      </option>
-                    ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>{t("admin.sort")}</Label>
-                <Input
-                  inputMode="numeric"
-                  value={String(edit.sort ?? 0)}
-                  onChange={(e) =>
-                    setEdit({ ...edit, sort: Number(e.target.value.replace(/\D/g, "")) })
-                  }
-                />
-              </div>
-              <label className="flex items-center gap-2 text-sm">
-                <Switch
-                  checked={edit.is_active ?? true}
-                  onCheckedChange={(v) => setEdit({ ...edit, is_active: v })}
-                />
-                {t("common.active")}
-              </label>
-              <Button onClick={save} className="w-full">
-                {t("common.save")}
-              </Button>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </div>
+    <>
+      <ListFilters
+        key={result.term}
+        {...result}
+        label="admin.search_shops"
+        options={[
+          ["all", "filter.all"],
+          ["public", "admin.public_shops"],
+          ...shopStatuses.map((status): [string, TKey] => [status, `shopstatus.${status}`]),
+        ]}
+      />
+      <ListResults result={result} empty="common.none_yet">
+        {(shops) => (
+          <ul className="divide-y rounded-lg border bg-card">
+            {shops.map((shop) => (
+              <li key={shop.id} className="flex flex-wrap items-center gap-3 p-3">
+                <MediaImg path={shop.logo_url} alt="" className="size-12 rounded" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">
+                    {shop.name}{" "}
+                    {shop.is_featured && <span className="text-xs text-gold-foreground">★</span>}
+                  </p>
+                  <p className="line-clamp-1 text-xs text-muted-foreground">
+                    {shop.phone} · {shop.address}
+                  </p>
+                </div>
+                <StatusBadge status={shop.status} kind="shop" />
+                <div className="flex flex-wrap gap-1.5">
+                  <Button asChild size="sm" variant="ghost">
+                    <Link to="/admin" search={{ tab: "products", shop: shop.id }}>
+                      {t("admin.shop_products")}
+                    </Link>
+                  </Button>
+                  {shop.status !== "approved" &&
+                    actions(
+                      shop,
+                      { status: "approved", is_active: true },
+                      shop.status === "suspended" ? "admin.reactivate" : "admin.approve",
+                    )}
+                  {shop.status === "pending" &&
+                    actions(shop, { status: "rejected" }, "admin.reject", "outline")}
+                  {shop.status === "approved" &&
+                    actions(shop, { status: "suspended" }, "admin.suspend", "outline")}
+                  {shop.status === "approved" &&
+                    actions(
+                      shop,
+                      { is_featured: !shop.is_featured },
+                      shop.is_featured ? "admin.unfeature" : "admin.feature",
+                      "ghost",
+                    )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListResults>
+      <AlertDialog
+        open={!!change}
+        onOpenChange={(open) => {
+          if (!open && !busy) setChange(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{change && t(change.label)}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {change && t("admin.confirm_shop", { name: change.shop.name })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>{t("common.cancel")}</AlertDialogCancel>
+            <Button disabled={busy} onClick={() => void update()}>
+              {busy ? t("common.loading") : t("admin.confirm")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
-function Promotions() {
-  const { t, pick } = useApp();
+function Products(scope: AdminScope) {
+  const { t, lang } = useApp();
   const qc = useQueryClient();
-  const [edit, setEdit] = useState<Partial<Promo> | null>(null);
-  const q = useQuery({
-    queryKey: ["admin-promos"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("promotions").select("*").order("sort");
-      if (error) throw error;
-      return data;
-    },
+  const [saving, setSaving] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const { shop } = Route.useSearch();
+  const result = useAdminPage(scope, "products", ({ filter, term, from, head, signal }) => {
+    let request = supabase
+      .from("products")
+      .select("id,name,price,stock,is_active,images,shops(name)", { count: "exact", head });
+    if (filter !== "all") request = request.eq("is_active", filter === "active");
+    if (shop) request = request.eq("shop_id", shop);
+    if (term) request = request.ilike("name", searchPattern(term));
+    if (!head)
+      request = request
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, from + adminPageSize - 1);
+    return request.setHeader("Authorization", scope.authorization).abortSignal(signal);
   });
-  const save = async () => {
-    if (!edit?.title_my || !edit.title_en) {
-      toast.error(t("checkout.required"));
-      return;
-    }
-    const payload = {
-      title_my: edit.title_my,
-      title_en: edit.title_en,
-      subtitle_my: edit.subtitle_my || null,
-      subtitle_en: edit.subtitle_en || null,
-      link: edit.link || null,
-      image_url: edit.image_url || null,
-      is_active: edit.is_active ?? true,
-      sort: Number(edit.sort) || 0,
-      starts_at: edit.starts_at || new Date().toISOString(),
-      ends_at: edit.ends_at || null,
-    };
-    const { error } = edit.id
-      ? await supabase.from("promotions").update(payload).eq("id", edit.id)
-      : await supabase.from("promotions").insert(payload);
-    if (error) {
+  const update = async (id: string, previous: boolean, visible: boolean) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSaving(id);
+    let acknowledged = false;
+    try {
+      const { data, error } = await supabase
+        .from("products")
+        .update({ is_active: visible })
+        .eq("id", id)
+        .eq("is_active", previous)
+        .select("id,is_active")
+        .maybeSingle()
+        .setHeader("Authorization", scope.authorization);
+      acknowledged = !error && data?.is_active === visible;
+      if (error) toast.error(t("err.generic"));
+      else if (!acknowledged) toast.error(t("admin.stale"));
+      else toast.success(t("admin.saved"));
+    } catch {
       toast.error(t("err.generic"));
-      return;
+    } finally {
+      await qc.invalidateQueries({ queryKey: ["admin", scope.account, "products"] });
+      if (acknowledged) {
+        void qc.invalidateQueries({ queryKey: ["catalog"] });
+        void qc.invalidateQueries({ queryKey: ["product"] });
+        void qc.invalidateQueries({ queryKey: ["home-products"] });
+        void qc.invalidateQueries({ queryKey: ["shop-products"] });
+      }
+      inFlight.current = false;
+      setSaving(null);
     }
-    setEdit(null);
-    qc.invalidateQueries();
   };
-  const del = async (id: string) => {
-    await supabase.from("promotions").delete().eq("id", id);
-    qc.invalidateQueries();
-  };
-  const d = (v?: string | null) => (v ? v.slice(0, 10) : "");
   return (
-    <div>
-      <Button className="mb-3" onClick={() => setEdit({ is_active: true })}>
-        + {t("common.add")}
-      </Button>
-      {(q.data ?? []).length === 0 ? (
-        <EmptyState text={t("common.none_yet")} />
-      ) : (
-        <ul className="divide-y rounded-lg border bg-card">
-          {q.data!.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 p-3">
-              <MediaImg path={p.image_url} alt="" className="h-12 w-24 rounded" />
-              <div className="flex-1 text-sm">
-                <p className="font-medium">{pick(p.title_my, p.title_en)}</p>
-                <p className="text-xs text-muted-foreground">
-                  {d(p.starts_at)} → {d(p.ends_at) || "∞"} ·{" "}
-                  {p.is_active ? t("common.active") : t("common.inactive")}
-                </p>
-              </div>
-              <Button size="sm" variant="outline" onClick={() => setEdit(p)}>
-                {t("common.edit")}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => del(p.id)}>
-                {t("common.delete")}
-              </Button>
-            </li>
-          ))}
-        </ul>
+    <>
+      {shop && (
+        <Link
+          to="/admin"
+          search={(current) => ({ tab: "products", filter: current.filter, q: current.q })}
+          className="mb-2 inline-block text-sm text-primary underline underline-offset-4"
+        >
+          {t("admin.clear_shop")}
+        </Link>
       )}
-      <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <ListFilters
+        key={result.term}
+        {...result}
+        label="admin.search_products"
+        options={[
+          ["all", "filter.all"],
+          ["active", "inv.active"],
+          ["hidden", "inv.hidden"],
+        ]}
+      />
+      <ListResults result={result} empty="product.empty">
+        {(products) => (
+          <ul className="divide-y rounded-lg border bg-card">
+            {products.map((product) => (
+              <li key={product.id} className="flex flex-wrap items-center gap-3 p-3">
+                <MediaImg path={product.images[0]} alt="" className="size-12 rounded" />
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-1 font-medium">{product.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {product.shops?.name} · {formatMMK(product.price, lang)} · {product.stock}
+                  </p>
+                </div>
+                <label className="flex items-center gap-2 text-sm">
+                  {t("admin.customer_visibility")}
+                  <Switch
+                    aria-label={t("admin.product_visibility", { name: product.name })}
+                    checked={product.is_active}
+                    disabled={saving !== null}
+                    onCheckedChange={(value) => void update(product.id, product.is_active, value)}
+                  />
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListResults>
+    </>
+  );
+}
+
+function Orders(scope: AdminScope) {
+  const { t, lang } = useApp();
+  const [open, setOpen] = useState<string | null>(null);
+  const [orderBusy, setOrderBusy] = useState(false);
+  const result = useAdminPage(scope, "orders", ({ filter, term, from, head, signal }) => {
+    let request = supabase
+      .from("orders")
+      .select("id,order_no,status,total,created_at,shops(name)", { count: "exact", head });
+    if (filter !== "all") request = request.eq("status", filter as (typeof orderStatuses)[number]);
+    if (term) {
+      const number = term.replace(/^#/, "");
+      if (/^\d+$/.test(number) && Number.isSafeInteger(Number(number)))
+        request = request.eq("order_no", Number(number));
+      else request = request.ilike("recipient_name", searchPattern(term));
+    }
+    if (!head)
+      request = request
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, from + adminPageSize - 1);
+    return request.setHeader("Authorization", scope.authorization).abortSignal(signal);
+  });
+  return (
+    <>
+      <ListFilters
+        key={result.term}
+        {...result}
+        label="admin.search_orders"
+        options={[
+          ["all", "filter.all"],
+          ...orderStatuses.map((status): [string, TKey] => [status, `status.${status}`]),
+        ]}
+      />
+      <ListResults result={result} empty="orders.empty">
+        {(orders) => (
+          <ul className="divide-y rounded-lg border bg-card">
+            {orders.map((order) => (
+              <li key={order.id}>
+                <button
+                  onClick={() => setOpen(order.id)}
+                  className="flex w-full flex-wrap items-center justify-between gap-2 p-3 text-left hover:bg-muted/50"
+                >
+                  <span>
+                    <span className="font-medium">#{order.order_no}</span>{" "}
+                    <span className="text-sm text-muted-foreground">{order.shops?.name}</span>
+                  </span>
+                  <span className="flex items-center gap-3 text-sm">
+                    {formatMMK(order.total, lang)}
+                    <StatusBadge status={order.status} />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListResults>
+      <Dialog
+        open={!!open}
+        onOpenChange={(visible) => {
+          if (!visible && !orderBusy) setOpen(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{t("admin.promotions")}</DialogTitle>
+            <DialogTitle className="sr-only">{t("admin.orders")}</DialogTitle>
           </DialogHeader>
-          {edit && (
-            <div className="space-y-3">
-              <ImageField
-                label="Image"
-                value={edit.image_url ? [edit.image_url] : []}
-                onChange={(v) => setEdit({ ...edit, image_url: v[0] ?? null })}
-              />
-              <div className="space-y-1.5">
-                <Label>{t("admin.title_my")}</Label>
-                <Input
-                  value={edit.title_my ?? ""}
-                  onChange={(e) => setEdit({ ...edit, title_my: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>{t("admin.title_en")}</Label>
-                <Input
-                  value={edit.title_en ?? ""}
-                  onChange={(e) => setEdit({ ...edit, title_en: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  placeholder="Subtitle (MY)"
-                  value={edit.subtitle_my ?? ""}
-                  onChange={(e) => setEdit({ ...edit, subtitle_my: e.target.value })}
-                />
-                <Input
-                  placeholder="Subtitle (EN)"
-                  value={edit.subtitle_en ?? ""}
-                  onChange={(e) => setEdit({ ...edit, subtitle_en: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>{t("admin.link")}</Label>
-                <Input
-                  placeholder="/c/food"
-                  value={edit.link ?? ""}
-                  onChange={(e) => setEdit({ ...edit, link: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1.5">
-                  <Label>{t("admin.starts")}</Label>
-                  <Input
-                    type="date"
-                    value={d(edit.starts_at)}
-                    onChange={(e) =>
-                      setEdit({
-                        ...edit,
-                        starts_at: e.target.value
-                          ? new Date(e.target.value).toISOString()
-                          : (null as unknown as string),
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>{t("admin.ends")}</Label>
-                  <Input
-                    type="date"
-                    value={d(edit.ends_at)}
-                    onChange={(e) =>
-                      setEdit({
-                        ...edit,
-                        ends_at: e.target.value ? new Date(e.target.value).toISOString() : null,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-              <label className="flex items-center gap-2 text-sm">
-                <Switch
-                  checked={edit.is_active ?? true}
-                  onCheckedChange={(v) => setEdit({ ...edit, is_active: v })}
-                />
-                {t("common.active")}
-              </label>
-              <Button onClick={save} className="w-full">
-                {t("common.save")}
-              </Button>
-            </div>
-          )}
+          {open && <OrderDetail id={open} as="admin" onMutationStateChange={setOrderBusy} />}
         </DialogContent>
       </Dialog>
-      <p className="mt-3 text-xs text-muted-foreground">
-        <Link to="/" className="underline">
-          → Home
-        </Link>
-      </p>
-    </div>
+    </>
   );
 }

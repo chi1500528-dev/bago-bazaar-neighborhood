@@ -121,7 +121,16 @@ export const homeProductsQuery = queryOptions({
 export const promosQuery = queryOptions({
   queryKey: ["promos"],
   queryFn: async () => {
-    const { data, error } = await supabase.from("promotions").select("*").order("sort").limit(6);
+    const now = new Date().toISOString();
+    const { data, error } = await supabase
+      .from("promotions")
+      .select("*")
+      .eq("is_active", true)
+      .lte("starts_at", now)
+      .or(`ends_at.is.null,ends_at.gt.${now}`)
+      .order("sort")
+      .order("id")
+      .limit(6);
     if (error) throw error;
     return data;
   },

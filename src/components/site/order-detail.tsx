@@ -29,10 +29,12 @@ export function OrderDetail({
   id,
   as,
   merchantShopId,
+  onMutationStateChange,
 }: {
   id: string;
-  as: "customer" | "merchant";
+  as: "customer" | "merchant" | "admin";
   merchantShopId?: string;
+  onMutationStateChange?: (busy: boolean) => void;
 }) {
   const { t, lang, session } = useApp();
   const qc = useQueryClient();
@@ -40,13 +42,16 @@ export function OrderDetail({
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const isCustomer = as === "customer";
-  const managed = isCustomer || !!merchantShopId;
+  const isAdmin = as === "admin";
+  const managed = isCustomer || isAdmin || !!merchantShopId;
   const userId = session?.user.id;
-  const queryKey = isCustomer
-    ? ["order", id, userId]
-    : merchantShopId
-      ? ["order", id, userId, merchantShopId]
-      : ["order", id];
+  const queryKey = isAdmin
+    ? ["admin", userId, "order", id]
+    : isCustomer
+      ? ["order", id, userId]
+      : merchantShopId
+        ? ["order", id, userId, merchantShopId]
+        : ["order", id];
   const q = useQuery({
     queryKey,
     enabled: !managed || !!userId,
@@ -59,16 +64,19 @@ export function OrderDetail({
         .eq("id", id);
       if (isCustomer && userId) order = order.eq("customer_id", userId);
       else if (merchantShopId) order = order.eq("shop_id", merchantShopId);
-      const { data, error } = await order.maybeSingle();
+      const request = order.maybeSingle();
+      if (isAdmin && session) request.setHeader("Authorization", `Bearer ${session.access_token}`);
+      const { data, error } = await request;
       if (error) throw error;
       return data;
     },
   });
   // Live sockets are blocked on many Myanmar networks; poll instead.
   useEffect(() => {
+    if (isAdmin) return;
     const t = setInterval(() => qc.invalidateQueries({ queryKey: ["order", id] }), 10000);
     return () => clearInterval(t);
-  }, [id, qc]);
+  }, [id, isAdmin, qc]);
 
   if (q.isLoading)
     return <p className="py-10 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
@@ -81,12 +89,11 @@ export function OrderDetail({
       </p>
     );
   const status = o.status as OrderStatus;
-  const next =
-    as === "merchant"
-      ? merchantNextStatuses(status, o.delivery_method)
-      : customerCanCancel(status)
-        ? (["cancelled"] as OrderStatus[])
-        : [];
+  const next = !isCustomer
+    ? merchantNextStatuses(status, o.delivery_method)
+    : customerCanCancel(status)
+      ? (["cancelled"] as OrderStatus[])
+      : [];
   const confirmCancel = managed && next.includes("cancelled");
   const disabled = busy || (managed && q.isError);
 
@@ -94,12 +101,16 @@ export function OrderDetail({
     if (submitting.current || (managed && (q.isError || !next.includes(s)))) return;
     submitting.current = true;
     setBusy(true);
+    onMutationStateChange?.(true);
     try {
-      const { error } = await supabase.rpc("update_order_status", {
+      const request = supabase.rpc("update_order_status", {
         p_order_id: o.id,
         p_status: s,
       });
+      if (isAdmin && session) request.setHeader("Authorization", `Bearer ${session.access_token}`);
+      const { error } = await request;
       if (error) toast.error(t(errorKey(error.message)));
+      else if (isAdmin) toast.success(t("admin.saved"));
       else if (!managed) void qc.invalidateQueries();
     } catch {
       toast.error(t("err.generic"));
@@ -110,12 +121,13 @@ export function OrderDetail({
           qc.invalidateQueries({ queryKey, exact: true }),
           qc.invalidateQueries({ queryKey: ["my-orders", userId] }),
         ]);
-      } else if (merchantShopId) {
+      } else if (merchantShopId || isAdmin) {
         // A cancellation can change the order, Today counts, and available stock.
         await qc.invalidateQueries();
       }
       submitting.current = false;
       setBusy(false);
+      onMutationStateChange?.(false);
     }
   };
 
@@ -135,6 +147,9 @@ export function OrderDetail({
         </div>
         <StatusBadge status={status} />
       </div>
+      {isAdmin && next.length > 0 && (
+        <p className="text-sm font-medium">{t("admin.order_actions")}</p>
+      )}
       {confirmCancel && (
         <AlertDialog>
           <AlertDialogTrigger asChild>
@@ -146,9 +161,8 @@ export function OrderDetail({
             <AlertDialogHeader>
               <AlertDialogTitle>{t("orders.cancel_title")}</AlertDialogTitle>
               <AlertDialogDescription>
-                {merchantShopId
-                  ? t("orders.cancel_inventory")
-                  : t("orders.number", { n: o.order_no })}
+                {t("orders.number", { n: o.order_no })}
+                {(merchantShopId || isAdmin) && <> · {t("orders.cancel_inventory")}</>}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
