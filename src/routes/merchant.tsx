@@ -17,6 +17,8 @@ import {
   ShoppingBag,
   BarChart3,
   MoreHorizontal,
+  ArrowLeft,
+  ArrowRight,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -1363,6 +1365,8 @@ function ProductForm({
   );
 }
 
+const MERCHANT_ORDER_PAGE_SIZE = 25;
+
 function MerchantOrders({
   shopId,
   initialView,
@@ -1374,6 +1378,7 @@ function MerchantOrders({
   const qc = useQueryClient();
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<OrderFilter | "all" | "today" | null>(initialView);
+  const [page, setPage] = useState(0);
   const pendingN = useQuery({
     queryKey: ["shop-orders", shopId, "pending-count"],
     queryFn: async () => {
@@ -1388,25 +1393,49 @@ function MerchantOrders({
   });
   const f = filter ?? ((pendingN.data ?? 0) > 0 ? "pending" : "all");
   const q = useQuery({
-    queryKey: ["shop-orders", shopId, f],
+    queryKey: ["shop-orders", shopId, f, page],
     enabled: filter !== null || pendingN.isFetched,
-    queryFn: async () => {
-      let qb = supabase
-        .from("orders")
-        .select("id, order_no, status, total, delivery_method, recipient_name, created_at")
-        .eq("shop_id", shopId);
-      if (f === "today") {
-        const { from, to } = rangeBounds(presetRange("today"));
-        qb = qb
-          .neq("status", "cancelled")
-          .gte("created_at", from.toISOString())
-          .lt("created_at", to.toISOString());
-      } else if (f !== "all") qb = qb.in("status", [...ORDER_FILTERS[f]]);
-      const { data, error } = await qb.order("created_at", { ascending: false }).limit(100);
+    queryFn: async ({ signal }) => {
+      const { from, to } = rangeBounds(presetRange("today"));
+      const scopedOrders = (head = false) => {
+        const rows = supabase
+          .from("orders")
+          .select("id, order_no, status, total, delivery_method, recipient_name, created_at", {
+            count: "exact",
+            head,
+          })
+          .eq("shop_id", shopId);
+        if (f === "today")
+          return rows
+            .neq("status", "cancelled")
+            .gte("created_at", from.toISOString())
+            .lt("created_at", to.toISOString());
+        return f === "all" ? rows : rows.in("status", [...ORDER_FILTERS[f]]);
+      };
+      const start = page * MERCHANT_ORDER_PAGE_SIZE;
+      const { data, error, count } = await scopedOrders()
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(start, start + MERCHANT_ORDER_PAGE_SIZE - 1)
+        .abortSignal(signal);
+      // PostgREST can return an out-of-range error without a count after a page shrinks.
+      if (error?.code === "PGRST103" && page > 0) {
+        const recount = await scopedOrders(true).abortSignal(signal);
+        if (recount.error) throw recount.error;
+        if (recount.count !== null && recount.count <= start)
+          return { rows: [], count: recount.count };
+      }
       if (error) throw error;
-      return data;
+      if (count === null) throw new Error("Missing order count");
+      return { rows: data ?? [], count };
     },
   });
+  const totalPages = q.data ? Math.ceil(q.data.count / MERCHANT_ORDER_PAGE_SIZE) : undefined;
+  useEffect(() => {
+    if (totalPages !== undefined && page >= Math.max(totalPages, 1)) {
+      setPage(Math.max(totalPages - 1, 0));
+    }
+  }, [page, totalPages]);
   // Live sockets to the backend are blocked on many Myanmar networks; poll instead.
   useEffect(() => {
     const id = setInterval(
@@ -1428,7 +1457,10 @@ function MerchantOrders({
             key={c}
             type="button"
             aria-pressed={f === c}
-            onClick={() => setFilter(c)}
+            onClick={() => {
+              setFilter(c);
+              setPage(0);
+            }}
             className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm ${f === c ? "border-primary bg-primary/10 font-medium text-primary" : "bg-card"}`}
           >
             {t(c === "all" ? "merchant.all" : c === "today" ? "rep.today" : `of.${c}`)}
@@ -1441,11 +1473,13 @@ function MerchantOrders({
         <p className="py-8 text-sm text-muted-foreground">{t("common.loading")}</p>
       ) : q.isError ? (
         <ErrorBox onRetry={() => q.refetch()} />
-      ) : (q.data ?? []).length === 0 ? (
+      ) : totalPages !== undefined && page >= Math.max(totalPages, 1) ? (
+        <p className="py-8 text-sm text-muted-foreground">{t("common.loading")}</p>
+      ) : !q.data?.rows.length ? (
         <EmptyState text={t("merchant.no_orders")} />
       ) : (
         <ul className="divide-y border-y bg-card">
-          {q.data!.map((o) => (
+          {q.data.rows.map((o) => (
             <li key={o.id}>
               <button
                 onClick={() => setOpen(o.id)}
@@ -1474,12 +1508,43 @@ function MerchantOrders({
           ))}
         </ul>
       )}
+      {!!totalPages && !q.isError && page < totalPages && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t("shopping.previous")}
+            disabled={page === 0 || q.isFetching}
+            onClick={() => {
+              setFilter(f);
+              setPage(page - 1);
+            }}
+          >
+            <ArrowLeft aria-hidden />
+          </Button>
+          <span aria-live="polite" className="text-sm">
+            {t("orders.page", { n: page + 1, total: totalPages })}
+          </span>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t("shopping.next")}
+            disabled={page + 1 >= totalPages || q.isFetching}
+            onClick={() => {
+              setFilter(f);
+              setPage(page + 1);
+            }}
+          >
+            <ArrowRight aria-hidden />
+          </Button>
+        </div>
+      )}
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="sr-only">Order</DialogTitle>
+            <DialogTitle className="sr-only">{t("merchant.orders")}</DialogTitle>
           </DialogHeader>
-          {open && <OrderDetail id={open} as="merchant" />}
+          {open && <OrderDetail id={open} as="merchant" merchantShopId={shopId} />}
         </DialogContent>
       </Dialog>
     </>

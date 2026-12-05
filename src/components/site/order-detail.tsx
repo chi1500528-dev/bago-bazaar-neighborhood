@@ -25,28 +25,41 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant" }) {
+export function OrderDetail({
+  id,
+  as,
+  merchantShopId,
+}: {
+  id: string;
+  as: "customer" | "merchant";
+  merchantShopId?: string;
+}) {
   const { t, lang, session } = useApp();
   const qc = useQueryClient();
   const tw = useTownshipName();
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const isCustomer = as === "customer";
+  const managed = isCustomer || !!merchantShopId;
   const userId = session?.user.id;
-  const queryKey = isCustomer ? ["order", id, userId] : ["order", id];
+  const queryKey = isCustomer
+    ? ["order", id, userId]
+    : merchantShopId
+      ? ["order", id, userId, merchantShopId]
+      : ["order", id];
   const q = useQuery({
     queryKey,
-    enabled: !isCustomer || !!userId,
+    enabled: !managed || !!userId,
     queryFn: async () => {
-      const order = supabase
+      let order = supabase
         .from("orders")
         .select(
           "*, shops(name, slug, phone, address, pickup_info), order_items(*), order_status_history(*)",
         )
         .eq("id", id);
-      const { data, error } = await (
-        isCustomer && userId ? order.eq("customer_id", userId) : order
-      ).maybeSingle();
+      if (isCustomer && userId) order = order.eq("customer_id", userId);
+      else if (merchantShopId) order = order.eq("shop_id", merchantShopId);
+      const { data, error } = await order.maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -60,9 +73,13 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
   if (q.isLoading)
     return <p className="py-10 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   const o = q.data;
-  if (isCustomer && q.isError && !o) return <ErrorBox onRetry={() => q.refetch()} />;
+  if (managed && q.isError && !o) return <ErrorBox onRetry={() => q.refetch()} />;
   if (!o)
-    return <p className="py-10 text-center text-sm text-muted-foreground">{t("auth.forbidden")}</p>;
+    return (
+      <p className="py-10 text-center text-sm text-muted-foreground">
+        {t(merchantShopId ? "orders.unavailable" : "auth.forbidden")}
+      </p>
+    );
   const status = o.status as OrderStatus;
   const next =
     as === "merchant"
@@ -70,9 +87,11 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
       : customerCanCancel(status)
         ? (["cancelled"] as OrderStatus[])
         : [];
+  const confirmCancel = managed && next.includes("cancelled");
+  const disabled = busy || (managed && q.isError);
 
   const change = async (s: OrderStatus) => {
-    if (submitting.current || (isCustomer && (q.isError || !next.includes(s)))) return;
+    if (submitting.current || (managed && (q.isError || !next.includes(s)))) return;
     submitting.current = true;
     setBusy(true);
     try {
@@ -81,7 +100,7 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
         p_status: s,
       });
       if (error) toast.error(t(errorKey(error.message)));
-      else if (!isCustomer) void qc.invalidateQueries();
+      else if (!managed) void qc.invalidateQueries();
     } catch {
       toast.error(t("err.generic"));
     } finally {
@@ -91,6 +110,9 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
           qc.invalidateQueries({ queryKey, exact: true }),
           qc.invalidateQueries({ queryKey: ["my-orders", userId] }),
         ]);
+      } else if (merchantShopId) {
+        // A cancellation can change the order, Today counts, and available stock.
+        await qc.invalidateQueries();
       }
       submitting.current = false;
       setBusy(false);
@@ -102,7 +124,7 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
   );
   return (
     <div className="space-y-5">
-      {isCustomer && q.isError && <ErrorBox onRetry={() => q.refetch()} />}
+      {managed && q.isError && <ErrorBox onRetry={() => q.refetch()} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">{t("orders.number", { n: o.order_no })}</h1>
@@ -113,10 +135,10 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
         </div>
         <StatusBadge status={status} />
       </div>
-      {isCustomer && next.length > 0 && (
+      {confirmCancel && (
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button disabled={busy || q.isError} variant="outline">
+            <Button disabled={disabled} variant="outline">
               {t("orders.cancel")}
             </Button>
           </AlertDialogTrigger>
@@ -124,15 +146,14 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
             <AlertDialogHeader>
               <AlertDialogTitle>{t("orders.cancel_title")}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t("orders.number", { n: o.order_no })}
+                {merchantShopId
+                  ? t("orders.cancel_inventory")
+                  : t("orders.number", { n: o.order_no })}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                disabled={busy || q.isError}
-                onClick={() => void change("cancelled")}
-              >
+              <AlertDialogAction disabled={disabled} onClick={() => void change("cancelled")}>
                 {t("orders.cancel")}
               </AlertDialogAction>
             </AlertDialogFooter>
@@ -141,16 +162,18 @@ export function OrderDetail({ id, as }: { id: string; as: "customer" | "merchant
       )}
       {!isCustomer && next.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {next.map((s) => (
-            <Button
-              key={s}
-              disabled={busy}
-              variant={s === "cancelled" ? "outline" : "default"}
-              onClick={() => change(s)}
-            >
-              {t(`status.${s}` as "status.pending")}
-            </Button>
-          ))}
+          {next
+            .filter((s) => s !== "cancelled" || !confirmCancel)
+            .map((s) => (
+              <Button
+                key={s}
+                disabled={disabled}
+                variant={s === "cancelled" ? "outline" : "default"}
+                onClick={() => change(s)}
+              >
+                {t(`status.${s}` as "status.pending")}
+              </Button>
+            ))}
         </div>
       )}
       <div className="grid gap-4 md:grid-cols-2">

@@ -190,6 +190,9 @@ const my = {
   "orders.number": "အော်ဒါ #{n}",
   "orders.cancel": "အော်ဒါ ပယ်ဖျက်ရန်",
   "orders.cancel_title": "ဤအော်ဒါကို ပယ်ဖျက်မလား။",
+  "orders.cancel_inventory":
+    "ပယ်ဖျက်ပါက ဤအော်ဒါအတွက် ကြိုတင်နုတ်ထားသော ပစ္စည်းအရေအတွက်ကို လက်ကျန်စာရင်းသို့ ပြန်ထည့်ပါမည်။",
+  "orders.unavailable": "ဤအော်ဒါကို မကြည့်နိုင်ပါ။",
   "orders.recipient_phone": "လက်ခံသူ ဖုန်းနံပါတ်",
   "orders.shop_phone": "ဆိုင်ဖုန်းနံပါတ်",
   "orders.history": "အခြေအနေ မှတ်တမ်း",
@@ -899,6 +902,9 @@ const en: Record<TKey, string> = {
   "orders.number": "Order #{n}",
   "orders.cancel": "Cancel order",
   "orders.cancel_title": "Cancel this order?",
+  "orders.cancel_inventory":
+    "Cancelling returns the quantities reserved for this order to inventory where the products still exist.",
+  "orders.unavailable": "This order is unavailable.",
   "orders.recipient_phone": "Recipient phone",
   "orders.shop_phone": "Shop phone",
   "orders.history": "Status history",

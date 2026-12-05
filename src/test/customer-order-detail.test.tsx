@@ -47,11 +47,16 @@ const order = {
   total: 12000,
 };
 
-function show() {
+function show(merchant = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <OrderDetail id={order.id} as="customer" />
+      <OrderDetail
+        id={order.id}
+        {...(merchant
+          ? ({ as: "merchant", merchantShopId: "shop-a" } as const)
+          : ({ as: "customer" } as const))}
+      />
     </QueryClientProvider>,
   );
 }
@@ -59,6 +64,33 @@ function show() {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+});
+
+it("distinguishes a merchant order read failure from an unavailable order", async () => {
+  api.load.mockResolvedValueOnce({ error: new Error("offline") }).mockResolvedValue({ data: null });
+  show(true);
+  fireEvent.click(await screen.findByRole("button", { name: translate("en", "common.retry") }));
+  expect(await screen.findByText("This order is unavailable.")).toBeVisible();
+  expect(api.filter).toHaveBeenCalledWith("shop_id", "shop-a");
+});
+
+it("requires the merchant to confirm a stock-restoring cancellation", async () => {
+  api.load.mockResolvedValue({ data: order });
+  api.rpc.mockImplementation(async () => {
+    api.load.mockResolvedValue({ data: { ...order, status: "cancelled" } });
+    return { error: null };
+  });
+  show(true);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel order" }));
+  const dialog = screen.getByRole("alertdialog");
+  expect(within(dialog).getByText(/return.*inventory/i)).toBeVisible();
+  expect(api.rpc).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel order" }));
+  expect(api.rpc).toHaveBeenCalledExactlyOnceWith("update_order_status", {
+    p_order_id: order.id,
+    p_status: "cancelled",
+  });
+  expect(await screen.findByText(translate("en", "status.cancelled"))).toBeVisible();
 });
 
 it("offers retry for a failed order load and shows the merchant phone on recovery", async () => {

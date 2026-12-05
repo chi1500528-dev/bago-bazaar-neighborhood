@@ -11,13 +11,15 @@ const mock = vi.hoisted(() => ({
   update: vi.fn(),
   alert: vi.fn(),
   summary: vi.fn(),
+  page: vi.fn(),
   posDay: vi.fn(),
   onlineReport: vi.fn(),
   posReport: vi.fn(),
 }));
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({
-    t: (key: Parameters<typeof translate>[1]) => translate("en", key),
+    t: (key: Parameters<typeof translate>[1], vars?: Parameters<typeof translate>[2]) =>
+      translate("en", key, vars),
     pick: (_my: string, en: string) => en,
     lang: "en",
     session: { user: { id: mock.account }, access_token: `${mock.account}-token` },
@@ -76,6 +78,8 @@ vi.mock("@/integrations/supabase/client", () => ({
         eq: (column: string, value: string) => {
           if (table === "shops") return { order: () => mock.lookup(value) };
           const filters: [string, string, unknown][] = [["eq", column, value]];
+          const ordering: [string, unknown][] = [];
+          let bounds: [number, number];
           const add = (op: string) => (field: string, input: unknown) => {
             filters.push([op, field, input]);
             return request;
@@ -87,8 +91,17 @@ vi.mock("@/integrations/supabase/client", () => ({
             lt: add("lt"),
             lte: add("lte"),
             in: add("in"),
-            order: () => request,
+            order: (field: string, options: unknown) => {
+              ordering.push([field, options]);
+              return request;
+            },
             limit: () => mock.summary(table, filters),
+            range: (from: number, to: number) => {
+              bounds = [from, to];
+              return request;
+            },
+            abortSignal: () =>
+              bounds ? mock.page(table, filters, ordering, bounds) : mock.summary(table, filters),
             then: (resolve: (value: unknown) => void) =>
               Promise.resolve(mock.summary(table, filters)).then(resolve),
           };
@@ -151,12 +164,56 @@ beforeEach(() => {
   mock.update.mockReset().mockResolvedValue({ data: { id: "shop-b" }, error: null });
   mock.alert.mockClear();
   mock.summary.mockReset().mockResolvedValue({ error: null, count: 0, data: [] });
+  mock.page.mockReset().mockImplementation((table, filters) => mock.summary(table, filters));
   mock.posDay
     .mockReset()
     .mockResolvedValue({ data: { revenue: 0, count: 0, voided: 0 }, error: null });
   mock.onlineReport.mockReset().mockResolvedValue({ data: null, error: new Error("offline") });
   mock.posReport.mockReset().mockResolvedValue({ data: null, error: new Error("offline") });
   vi.spyOn(Route, "useSearch").mockImplementation(() => ({ tab: mock.search as "shop" }));
+});
+
+it("reaches order 101 with stable page ranges and recovers when the last page disappears", async () => {
+  const records = Array.from({ length: 101 }, (_, index) => ({
+    id: `order-${String(101 - index).padStart(3, "0")}`,
+    order_no: 101 - index,
+    recipient_name: `Fixture customer ${101 - index}`,
+    status: "pending",
+    total: 1000,
+    delivery_method: "pickup",
+    created_at: "2026-12-01T12:00:00Z",
+  }));
+  mock.summary.mockImplementation(async (_table, filters) => ({
+    error: null,
+    count: records.length,
+    data: filters.length > 1 ? [] : records.slice(0, 100),
+  }));
+  mock.page.mockImplementation(async (_table, _filters, _ordering, [from, to]) =>
+    from >= records.length
+      ? { error: { code: "PGRST103" }, count: null, data: null }
+      : { error: null, count: records.length, data: records.slice(from, to + 1) },
+  );
+  mock.search = "orders";
+  const { qc } = mount();
+  expect(await screen.findByText("Page 1 of 5")).toBeVisible();
+  for (let page = 2; page <= 5; page++) {
+    fireEvent.click(screen.getByRole("button", { name: translate("en", "shopping.next") }));
+    expect(await screen.findByText(`Page ${page} of 5`)).toBeVisible();
+  }
+  expect(screen.getByRole("button", { name: /Fixture customer 1\b/ })).toBeVisible();
+  expect(mock.page).toHaveBeenLastCalledWith(
+    "orders",
+    expect.arrayContaining([["eq", "shop_id", "shop-a"]]),
+    [
+      ["created_at", { ascending: false }],
+      ["id", { ascending: false }],
+    ],
+    [100, 124],
+  );
+  expect(screen.getByRole("button", { name: translate("en", "shopping.next") })).toBeDisabled();
+  records.pop();
+  await act(() => qc.invalidateQueries({ queryKey: ["shop-orders", "shop-a"] }));
+  expect(await screen.findByText("Page 4 of 4")).toBeVisible();
 });
 
 it("links to the exact Today, Pending and report views without showing failures as zero", async () => {
