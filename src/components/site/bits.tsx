@@ -23,16 +23,13 @@ import { brandingAssets } from "@/lib/branding-assets";
 
 export function Logo({ compact = false, onDark = false }: { compact?: boolean; onDark?: boolean }) {
   const { t } = useApp();
+  const horizontalLogoClass =
+    "h-auto max-h-8 w-full max-w-[145px] object-contain object-left md:max-h-10 md:max-w-[203px]";
   return (
     <Link
       to="/"
       aria-label={t("brand.name")}
-      className={cn(
-        "flex min-w-0 max-w-full items-center",
-        !onDark &&
-          "dark:rounded-sm dark:bg-brand-surface dark:outline-4 dark:outline-brand-surface",
-        onDark && "w-fit rounded-lg bg-brand-surface px-3 py-2",
-      )}
+      className={cn("flex min-w-0 max-w-full items-center", onDark && "w-fit")}
     >
       {compact ? (
         <img
@@ -44,16 +41,29 @@ export function Logo({ compact = false, onDark = false }: { compact?: boolean; o
           decoding="async"
         />
       ) : (
-        <img
-          src={brandingAssets.header.small.src}
-          srcSet={`${brandingAssets.header.small.src} 410w, ${brandingAssets.header.large.src} 820w`}
-          sizes="(min-width: 768px) 203px, 145px"
-          alt=""
-          width={410}
-          height={81}
-          className="h-auto max-h-8 w-full max-w-[145px] object-contain object-left md:max-h-10 md:max-w-[203px]"
-          decoding="async"
-        />
+        <>
+          {!onDark && (
+            <img
+              src={brandingAssets.header.small.src}
+              srcSet={`${brandingAssets.header.small.src} 410w, ${brandingAssets.header.large.src} 820w`}
+              sizes="(min-width: 768px) 203px, 145px"
+              alt=""
+              width={410}
+              height={81}
+              className={cn(horizontalLogoClass, "dark:hidden")}
+              decoding="async"
+            />
+          )}
+          <img
+            src={brandingAssets.darkBackgroundLogo.src}
+            alt=""
+            width={brandingAssets.darkBackgroundLogo.width}
+            height={brandingAssets.darkBackgroundLogo.height}
+            className={cn(horizontalLogoClass, !onDark && "hidden dark:block")}
+            decoding="async"
+            loading="lazy"
+          />
+        </>
       )}
     </Link>
   );
