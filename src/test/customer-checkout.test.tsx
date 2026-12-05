@@ -383,6 +383,26 @@ it("does not treat a malformed successful reply as order confirmation", async ()
   restored.clear();
 });
 
+it("keeps the original recovery intent when checkout reports a key mismatch", async () => {
+  const original = await leaveUncertainOrder();
+  mock.rpc.mockResolvedValueOnce({
+    data: null,
+    error: { code: "P0001", message: "IDEMPOTENCY_MISMATCH" },
+    status: 400,
+  });
+  const restored = mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Check order or retry" }));
+  await waitFor(() => expect(mock.rpc).toHaveBeenCalledTimes(2));
+  expect(mock.navigate).not.toHaveBeenCalled();
+  expect(mock.clear).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Place order" })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Check order or retry" }));
+  await waitFor(() => expect(mock.navigate).toHaveBeenCalled());
+  expect(mock.rpc.mock.calls[1]).toEqual(original);
+  expect(mock.rpc.mock.calls[2]).toEqual(original);
+  restored.clear();
+});
+
 it("requests confirmation when the database detects a price change after preflight", async () => {
   mock.quote
     .mockResolvedValueOnce(freshProduct())
