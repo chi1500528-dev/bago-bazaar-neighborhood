@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Search, SlidersHorizontal } from "lucide-react";
@@ -9,14 +9,9 @@ import { Button } from "@/components/ui/button";
 import { CatalogFilterSheet } from "./catalog-filters";
 
 export function MobileHomeSearch() {
-  const { t, pick } = useApp();
+  const { t } = useApp();
   const navigate = useNavigate();
-  const { data } = useQuery(categoriesQuery);
   const [query, setQuery] = useState("");
-  const categories = (data ?? []).map((category) => ({
-    id: category.id,
-    name: pick(category.name_my, category.name_en),
-  }));
 
   return (
     <form
@@ -45,18 +40,8 @@ export function MobileHomeSearch() {
         className="min-w-0 flex-1 bg-transparent py-2 pr-1 text-base outline-none placeholder:text-sm placeholder:text-muted-foreground"
       />
       <span aria-hidden className="h-6 w-px shrink-0 bg-border" />
-      <CatalogFilterSheet
-        filters={emptyCatalogFilters}
-        categories={categories}
-        onApply={(filters) =>
-          void navigate({
-            to: "/search",
-            search: {
-              q: query.trim() || undefined,
-              filters: catalogFilterSearchParam(filters),
-            },
-          })
-        }
+      <HomeCatalogFilter
+        query={query}
         trigger={
           <Button
             type="button"
@@ -70,5 +55,30 @@ export function MobileHomeSearch() {
         }
       />
     </form>
+  );
+}
+
+export function HomeCatalogFilter({ query, trigger }: { query: string; trigger: ReactElement }) {
+  const { pick } = useApp();
+  const navigate = useNavigate();
+  const { data } = useQuery(categoriesQuery);
+  return (
+    <CatalogFilterSheet
+      filters={emptyCatalogFilters}
+      categories={(data ?? []).map((category) => ({
+        id: category.id,
+        name: pick(category.name_my, category.name_en),
+      }))}
+      onApply={(filters) =>
+        void navigate({
+          to: "/search",
+          search: {
+            q: query.trim() || undefined,
+            filters: catalogFilterSearchParam(filters),
+          },
+        })
+      }
+      trigger={trigger}
+    />
   );
 }

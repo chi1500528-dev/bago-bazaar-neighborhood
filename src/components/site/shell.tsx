@@ -12,12 +12,13 @@ import {
   Receipt,
   Search,
   ShoppingCart,
+  SlidersHorizontal,
   Store,
   User,
   X,
 } from "lucide-react";
 import { ErrorBox, Logo } from "./bits";
-import { MobileHomeSearch } from "./home-search";
+import { HomeCatalogFilter, MobileHomeSearch } from "./home-search";
 import { useApp } from "@/lib/app-state";
 import { rolesQuery } from "@/lib/roles";
 import { townshipsQuery } from "@/lib/queries";
@@ -126,7 +127,15 @@ export function TownshipSelect({ className }: { className?: string }) {
   );
 }
 
-function SearchBox({ className, autoFocus = false }: { className?: string; autoFocus?: boolean }) {
+function SearchBox({
+  className,
+  autoFocus = false,
+  homeFilters = false,
+}: {
+  className?: string;
+  autoFocus?: boolean;
+  homeFilters?: boolean;
+}) {
   const { t } = useApp();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
@@ -147,8 +156,27 @@ function SearchBox({ className, autoFocus = false }: { className?: string; autoF
         onChange={(e) => setQ(e.target.value)}
         placeholder={t("nav.search_placeholder")}
         aria-label={t("common.search")}
-        className="h-11 min-w-0 w-full rounded-xl border border-hairline bg-surface pl-10 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+        className={cn(
+          "h-11 min-w-0 w-full rounded-xl border border-hairline bg-surface pl-10 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15",
+          homeFilters ? "pr-12" : "pr-3",
+        )}
       />
+      {homeFilters && (
+        <HomeCatalogFilter
+          query={q}
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("filter.title")}
+              className="absolute inset-y-1 end-1 h-auto w-10 rounded-s-none rounded-e-lg border-s border-hairline text-primary"
+            >
+              <SlidersHorizontal className="size-5" aria-hidden />
+            </Button>
+          }
+        />
+      )}
     </form>
   );
 }
@@ -275,7 +303,10 @@ export function Header({ mobileHome = false }: { mobileHome?: boolean } = {}) {
         >
           <Logo />
         </div>
-        <SearchBox className="hidden min-w-0 flex-1 md:block md:max-w-2xl" />
+        <SearchBox
+          className="hidden min-w-0 flex-1 md:block md:max-w-2xl"
+          homeFilters={mobileHome}
+        />
         {searchOpen && (
           <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
             <SearchBox className="min-w-0 flex-1" autoFocus />
