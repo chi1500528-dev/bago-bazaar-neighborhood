@@ -107,15 +107,43 @@ function purchase(sql, kind, item, hooks = {}) {
   });
 }
 
+function adjustImport(sql, item, hooks = {}) {
+  const account = hooks.account === undefined ? item.owner : hooks.account;
+  const product = hooks.product ?? item.product;
+  const shop = hooks.shop ?? item.shop;
+  const expectedCount = hooks.expectedCount === undefined ? 1 : hooks.expectedCount;
+  const newCount = hooks.newCount ?? 0;
+  const note = hooks.note ?? "Inventory fixture CSV";
+  const key = hooks.key ?? `inventory-csv-${item.product}`;
+  return sql.begin(async (tx) => {
+    await tx`set local role authenticated`;
+    await tx`set local statement_timeout = '8s'`;
+    await tx`select set_config('request.jwt.claim.sub', ${account ?? ""}, true)`;
+    const [{ pid }] = await tx`select pg_backend_pid() as pid`;
+    hooks.onStart?.(pid);
+    const [{ id }] = hooks.legacy
+      ? await tx`select public.adjust_stock(${product}::uuid, ${newCount}::int,
+          ${hooks.reason ?? "import"}, ${note}, ${key})::text as id`
+      : await tx`select public.adjust_import_stock(${shop}::uuid, ${product}::uuid,
+          ${expectedCount}::int, ${newCount}::int, ${note}, ${key})::text as id`;
+    assert.ok(id, "The adjustment returned an ID");
+    await hooks.beforeCommit?.(id, pid);
+    return id;
+  });
+}
+
 async function waitForContention(sql, winner, contender) {
   const deadline = Date.now() + 4_000;
   while (Date.now() < deadline) {
-    const [{ blocked }] =
-      await sql`select ${winner}::int = any(pg_blocking_pids(${contender}::int)) as blocked`;
+    const [{ blocked }] = await sql`with recursive blockers(pid) as (
+      select unnest(pg_blocking_pids(${contender}::int))
+      union
+      select unnest(pg_blocking_pids(pid)) from blockers
+    ) select exists (select 1 from blockers where pid = ${winner}::int) as blocked`;
     if (blocked) return;
     await sleep(20);
   }
-  assert.fail("The two purchase RPCs did not contend for the last unit concurrently.");
+  assert.fail("The contender did not wait on the expected PostgreSQL session.");
 }
 
 async function competingPurchases(
@@ -126,12 +154,23 @@ async function competingPurchases(
   expectedUnitPrice,
   contenderArgs,
 ) {
+  const {
+    id,
+    results: [contender],
+  } = await competingTransactions(
+    sql,
+    (hooks) => purchase(sql, winnerKind, item, { expectedUnitPrice, ...hooks }),
+    (hooks) =>
+      purchase(sql, contenderKind, item, { expectedUnitPrice, ...contenderArgs, ...hooks }),
+  );
+  return { id, contender };
+}
+
+async function competingTransactions(sql, runWinner, ...runContenders) {
   const winnerRan = Promise.withResolvers();
-  const contenderStarted = Promise.withResolvers();
   const releaseWinner = Promise.withResolvers();
 
-  const winner = purchase(sql, winnerKind, item, {
-    expectedUnitPrice,
+  const winner = runWinner({
     beforeCommit(id, pid) {
       winnerRan.resolve({ id, pid });
       return releaseWinner.promise;
@@ -140,31 +179,48 @@ async function competingPurchases(
   // Fail promptly if the RPC errors before reaching the commit barrier.
   const winning = await Promise.race([
     winnerRan.promise,
-    winner.then(() => assert.fail("The first purchase did not reach the commit barrier")),
+    winner.then(() => assert.fail("The first transaction did not reach the commit barrier")),
   ]);
-  const contender = purchase(sql, contenderKind, item, {
-    expectedUnitPrice,
-    ...contenderArgs,
-    onStart: contenderStarted.resolve,
+  const contenders = runContenders.map((run) => {
+    const started = Promise.withResolvers();
+    const transaction = run({ onStart: started.resolve });
+    return { started: started.promise, transaction };
   });
-  const [contention, result] = await Promise.allSettled([
+  const results = Promise.allSettled(contenders.map(({ transaction }) => transaction));
+  const observed = Promise.allSettled(
+    contenders.map(async ({ started, transaction }) => {
+      const pid = await Promise.race([
+        started,
+        transaction.then(() => assert.fail("A contender did not start a transaction")),
+      ]);
+      assert.notEqual(pid, winning.pid, "Transactions use independent PostgreSQL sessions");
+      // A contender can queue behind the other waiter on the same row.
+      return pid;
+    }),
+  );
+  const [contention] = await Promise.allSettled([
     (async () => {
       try {
-        const contenderPid = await Promise.race([
-          contenderStarted.promise,
-          contender.then(() => assert.fail("The second purchase did not start a transaction")),
-        ]);
-        assert.notEqual(contenderPid, winning.pid, "Purchases use independent PostgreSQL sessions");
-        await waitForContention(sql, winning.pid, contenderPid);
+        const started = await observed;
+        const pids = started.map((entry) => {
+          if (entry.status === "rejected") throw entry.reason;
+          return entry.value;
+        });
+        assert.equal(
+          new Set(pids).size,
+          pids.length,
+          "Contenders use distinct PostgreSQL sessions",
+        );
+        await Promise.all(pids.map((pid) => waitForContention(sql, winning.pid, pid)));
       } finally {
         releaseWinner.resolve();
         await winner;
       }
     })(),
-    contender,
+    results,
   ]);
   if (contention.status === "rejected") throw contention.reason;
-  return { id: winning.id, contender: result };
+  return { id: winning.id, results: await results };
 }
 
 async function testAdminCancellation(sql) {
@@ -521,6 +577,218 @@ async function testCheckoutPrivileges(sql) {
   console.log("checkout is authenticated-only, and replay metadata is private");
 }
 
+async function importState(sql, item) {
+  const [{ stock }] = await sql`select stock from public.products where id = ${item.product}`;
+  const adjustments = await sql`select id::text, old_count, new_count from public.stock_adjustments
+    where product_id = ${item.product}`;
+  const movements = await sql`select delta, stock_after, reason, ref_type, ref_id::text, note
+    from public.stock_movements where product_id = ${item.product} and reason <> 'new_product'
+    order by stock_after desc, reason`;
+  return { stock, adjustments: [...adjustments], movements: [...movements] };
+}
+
+async function reproduceLegacyCsvRace(sql) {
+  const item = await fixture(sql);
+  // Model the earlier browser read with a fixture snapshot. The disposable
+  // cluster lacks the hosted grants for helpers used by the product policies.
+  const [{ stock: observedStock }] =
+    await sql`select stock from public.products where id = ${item.product}`;
+  assert.equal(observedStock, 1);
+  const {
+    results: [legacy],
+  } = await competingTransactions(
+    sql,
+    (hooks) => purchase(sql, "pos", item, hooks),
+    (hooks) => adjustImport(sql, item, { ...hooks, legacy: true, newCount: 4 }),
+  );
+  assert.equal(legacy.status, "fulfilled");
+  const state = await importState(sql, item);
+  assert.equal(state.stock, 4);
+  assert.deepEqual(state.adjustments, [{ id: legacy.value, old_count: 0, new_count: 4 }]);
+  console.log("legacy CSV reproduces the stale-count overwrite after a POS sale");
+}
+
+async function testImportStockRaces(sql) {
+  for (const kind of ["pos", "online"]) {
+    const item = await fixture(sql);
+    const {
+      id,
+      results: [csv],
+    } = await competingTransactions(
+      sql,
+      (hooks) => purchase(sql, kind, item, { ...hooks, expectedUnitPrice: 100 }),
+      (hooks) => adjustImport(sql, item, { ...hooks, newCount: 4 }),
+    );
+    assert.equal(csv.status, "rejected");
+    assert.equal(csv.reason.message, "STOCK_CONFLICT");
+    assert.deepEqual(await importState(sql, item), {
+      stock: 0,
+      adjustments: [],
+      movements: [
+        {
+          delta: -1,
+          stock_after: 0,
+          reason: kind === "pos" ? "pos_sale" : "online_order",
+          ref_type: kind === "pos" ? "pos_sale" : "order",
+          ref_id: id,
+          note: null,
+        },
+      ],
+    });
+    console.log(kind + " wins: CSV waits, detects changed stock, and leaves the purchase intact");
+  }
+
+  const item = await fixture(sql);
+  const { id, results } = await competingTransactions(
+    sql,
+    (hooks) => adjustImport(sql, item, hooks),
+    (hooks) => purchase(sql, "pos", item, hooks),
+    (hooks) => purchase(sql, "online", item, { ...hooks, expectedUnitPrice: 100 }),
+  );
+  for (const result of results) {
+    assert.equal(result.status, "rejected");
+    assert.match(result.reason.message, /OUT_OF_STOCK/);
+  }
+  assert.deepEqual(await importState(sql, item), {
+    stock: 0,
+    adjustments: [{ id, old_count: 1, new_count: 0 }],
+    movements: [
+      {
+        delta: -1,
+        stock_after: 0,
+        reason: "stock_adjusted",
+        ref_type: "stock_adjustment",
+        ref_id: id,
+        note: "import: Inventory fixture CSV",
+      },
+    ],
+  });
+  const [purchases] = await sql`select
+    (select count(*)::int from public.pos_sales where shop_id = ${item.shop}) as sales,
+    (select count(*)::int from public.orders where shop_id = ${item.shop}) as orders`;
+  assert.deepEqual(purchases, { sales: 0, orders: 0 });
+  console.log(
+    "CSV wins a three-session race: POS and online checkout wait and fail without writes",
+  );
+}
+
+async function testImportStockReplay(sql) {
+  const item = await fixture(sql);
+  const other = await addProduct(sql, item.shop);
+  const original = { newCount: 4 };
+  const { id, results } = await competingTransactions(
+    sql,
+    (hooks) => adjustImport(sql, item, { ...original, ...hooks }),
+    (hooks) => adjustImport(sql, item, { ...original, ...hooks }),
+    (hooks) => adjustImport(sql, item, { ...original, ...hooks, product: other }),
+  );
+  assert.deepEqual(results[0], { status: "fulfilled", value: id });
+  assert.equal(results[1].status, "rejected");
+  assert.equal(results[1].reason.message, "IDEMPOTENCY_MISMATCH");
+  await purchase(sql, "online", item, { expectedUnitPrice: 100 });
+  assert.equal(await adjustImport(sql, item, { ...original, note: " Inventory fixture CSV " }), id);
+  for (const changed of [
+    { expectedCount: 3 },
+    { newCount: 5 },
+    { note: "Different CSV" },
+    { account: item.admin },
+  ]) {
+    await assert.rejects(
+      adjustImport(sql, item, { ...original, ...changed }),
+      /IDEMPOTENCY_MISMATCH/,
+    );
+  }
+  const state = await importState(sql, item);
+  assert.equal(state.stock, 3);
+  assert.deepEqual(state.adjustments, [{ id, old_count: 1, new_count: 4 }]);
+  assert.deepEqual(
+    state.movements.map(({ delta, reason }) => ({ delta, reason })),
+    [
+      { delta: 3, reason: "stock_adjusted" },
+      { delta: -1, reason: "online_order" },
+    ],
+  );
+  console.log(
+    "same-key CSV retries resolve once, reject changed intent, and replay after later sales",
+  );
+}
+
+async function testImportStockLegacyCompatibility(sql) {
+  const item = await fixture(sql);
+  const legacyId = await adjustImport(sql, item, { legacy: true, newCount: 4 });
+  assert.equal(await adjustImport(sql, item, { newCount: 4 }), legacyId);
+  await assert.rejects(
+    adjustImport(sql, item, { newCount: 4, expectedCount: 3 }),
+    /IDEMPOTENCY_MISMATCH/,
+  );
+
+  const other = await addProduct(sql, item.shop);
+  const key = crypto.randomUUID();
+  const {
+    id,
+    results: [csv],
+  } = await competingTransactions(
+    sql,
+    (hooks) => adjustImport(sql, item, { ...hooks, key, legacy: true, reason: "damaged" }),
+    (hooks) => adjustImport(sql, item, { ...hooks, key, product: other }),
+  );
+  assert.equal(csv.status, "rejected");
+  assert.equal(csv.reason.message, "IDEMPOTENCY_MISMATCH");
+  const [saved] = await sql`select id::text, reason from public.stock_adjustments
+    where shop_id = ${item.shop} and idempotency_key = ${key}`;
+  assert.deepEqual(saved, { id, reason: "damaged" });
+  assert.deepEqual(await importState(sql, { ...item, product: other }), {
+    stock: 1,
+    adjustments: [],
+    movements: [],
+  });
+  console.log(
+    "legacy adjustments stay compatible; the unique key protects a race on another product",
+  );
+}
+
+async function testImportStockAuthorizationAndRollback(sql) {
+  const item = await fixture(sql);
+  const other = await fixture(sql);
+  const [{ anon_rpc, owner_rpc }] = await sql`select
+    has_function_privilege('anon', 'public.adjust_import_stock(uuid,uuid,integer,integer,text,text)', 'execute') as anon_rpc,
+    has_function_privilege('authenticated', 'public.adjust_import_stock(uuid,uuid,integer,integer,text,text)', 'execute') as owner_rpc`;
+  assert.deepEqual({ anon_rpc, owner_rpc }, { anon_rpc: false, owner_rpc: true });
+  await assert.rejects(adjustImport(sql, item, { account: null }), /AUTH_REQUIRED/);
+  await assert.rejects(adjustImport(sql, item, { account: item.customer }), /FORBIDDEN/);
+  await assert.rejects(adjustImport(sql, item, { account: other.owner }), /FORBIDDEN/);
+  await assert.rejects(adjustImport(sql, item, { product: other.product }), /NOT_FOUND/);
+  await assert.rejects(adjustImport(sql, item, { expectedCount: null }), /INVALID_QUANTITY/);
+  await assert.rejects(adjustImport(sql, item, { newCount: 1 }), /NO_CHANGE/);
+
+  await sql
+    .unsafe(
+      `create function public.fixture_reject_ledger() returns trigger
+    language plpgsql as $$ begin raise exception 'FIXTURE_LEDGER_FAILURE'; end; $$;
+    create trigger fixture_reject_ledger before insert on public.stock_movements
+    for each row execute function public.fixture_reject_ledger();`,
+    )
+    .simple();
+  try {
+    await assert.rejects(adjustImport(sql, item), /FIXTURE_LEDGER_FAILURE/);
+  } finally {
+    await sql
+      .unsafe(
+        `drop trigger fixture_reject_ledger on public.stock_movements;
+      drop function public.fixture_reject_ledger();`,
+      )
+      .simple();
+  }
+  assert.deepEqual(await importState(sql, item), { stock: 1, adjustments: [], movements: [] });
+  const id = await adjustImport(sql, item, { account: item.admin });
+  assert.equal(await adjustImport(sql, item, { account: item.admin }), id);
+  await assert.rejects(adjustImport(sql, item, { account: item.customer }), /FORBIDDEN/);
+  assert.notEqual(await adjustImport(sql, other, { key: `inventory-csv-${item.product}` }), id);
+  console.log(
+    "CSV uses the existing owner/admin boundary; ledger failure rolls back stock and frees the key",
+  );
+}
+
 const parent = await realpath(tmpdir());
 const directory = await realpath(await mkdtemp(join(parent, "bago-pg-test-")));
 assert.equal(
@@ -559,7 +827,7 @@ try {
     "-o",
     `-h 127.0.0.1 -p ${port} -c cluster_name=${clusterName} -c fsync=off -c wal_level=logical`,
   );
-  sql = new SQL(`postgres://bago_test@127.0.0.1:${port}/postgres?sslmode=disable`, { max: 3 });
+  sql = new SQL(`postgres://bago_test@127.0.0.1:${port}/postgres?sslmode=disable`, { max: 4 });
   const [{ cluster_name: actualCluster }] = await sql`show cluster_name`;
   assert.equal(
     actualCluster,
@@ -588,6 +856,15 @@ try {
     await testCheckoutPrivileges(sql);
     await testLastUnit(sql, "pos", 100);
     await testLastUnit(sql, "online", 100);
+    await reproduceLegacyCsvRace(sql);
+    const pendingImport = fileURLToPath(
+      new URL("../pending/csv-atomic-stock-adjustment.sql", import.meta.url),
+    );
+    await sql.begin(async (tx) => tx.unsafe(await readFile(pendingImport, "utf8")).simple());
+    await testImportStockRaces(sql);
+    await testImportStockReplay(sql);
+    await testImportStockLegacyCompatibility(sql);
+    await testImportStockAuthorizationAndRollback(sql);
   }
 } finally {
   await sql?.close({ timeout: 3 });
