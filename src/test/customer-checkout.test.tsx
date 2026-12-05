@@ -91,17 +91,16 @@ vi.mock("@/lib/queries", () => ({
         },
   }),
 }));
-vi.mock("@/lib/addresses", () => ({
-  addressesQueryKey: () => ["addresses"],
+vi.mock("@/lib/addresses", async (actual) => ({
+  ...(await actual<typeof import("@/lib/addresses")>()),
   fetchAddresses: async () => [],
-  addressesTable: () => ({
-    insert: (payload: unknown) => request(() => mock.saveAddress(payload), mock.addressHeader),
-  }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (name: string, payload: unknown) =>
-      request(() => mock.rpc(name, payload), mock.orderHeader),
+      name === "save_customer_address"
+        ? request(() => mock.saveAddress(payload), mock.addressHeader)
+        : request(() => mock.rpc(name, payload), mock.orderHeader),
     from: (table: string) => {
       if (table !== "products") {
         return {
@@ -158,7 +157,7 @@ beforeEach(() => {
   mock.quote.mockImplementation(async () => freshProduct());
   mock.rpc.mockResolvedValue(succeeded);
   mock.clear.mockReturnValue(true);
-  mock.saveAddress.mockResolvedValue({ error: null });
+  mock.saveAddress.mockResolvedValue({ data: "0d56fe17-8181-4baa-8bb5-4a7b23567999", error: null });
   mock.authSession.mockImplementation(async () => ({
     data: {
       session: { user: { id: mock.activeAccount }, access_token: "token-" + mock.activeAccount },
@@ -455,7 +454,17 @@ it("reports a failed address save independently of a confirmed delivery order", 
     }),
   );
   expect(mock.clear).toHaveBeenCalledOnce();
-  expect(mock.saveAddress).toHaveBeenCalledOnce();
+  expect(mock.rpc).toHaveBeenCalledOnce();
+  expect(mock.saveAddress).toHaveBeenCalledExactlyOnceWith({
+    p_address_id: null,
+    p_label: null,
+    p_recipient_name: "Customer",
+    p_phone: "0912345678",
+    p_township_id: "bago",
+    p_address: "Fixture address",
+    p_default_action: "first",
+  });
+  expect(mock.addressHeader).toHaveBeenCalledWith("Authorization", "Bearer token-customer-a");
   const messages = [...mock.toastError.mock.calls, ...mock.toastWarning.mock.calls].flat();
   expect(messages).toContain("Your order was placed, but the address could not be saved.");
   checkout.clear();

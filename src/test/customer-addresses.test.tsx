@@ -5,16 +5,20 @@ import { afterEach, expect, it, vi } from "vitest";
 import { translate } from "@/lib/i18n/dict";
 import { Route } from "@/routes/addresses";
 
-const api = vi.hoisted(() => ({ fetch: vi.fn(), write: vi.fn(), error: vi.fn() }));
+const api = vi.hoisted(() => ({ fetch: vi.fn(), rpc: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: api.error, success: vi.fn() } }));
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({
-    session: { user: { id: "customer" } },
+    session: { user: { id: "customer" }, access_token: "fixture-token" },
+    pick: (_my: string, en: string) => en,
     t: (key: Parameters<typeof translate>[1]) => translate("en", key),
   }),
 }));
 vi.mock("@/lib/queries", () => ({
-  townshipsQuery: { queryKey: ["townships"], queryFn: async () => [] },
+  townshipsQuery: {
+    queryKey: ["townships"],
+    queryFn: async () => [{ id: "bago", name_en: "Bago", name_my: "ပဲခူး" }],
+  },
 }));
 vi.mock("@/components/site/cards", () => ({ useTownshipName: () => () => "Bago" }));
 vi.mock("@/components/site/account-layout", () => ({
@@ -23,27 +27,27 @@ vi.mock("@/components/site/account-layout", () => ({
 vi.mock("@/components/site/shell", () => ({
   RequireAuth: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@/lib/addresses", () => ({
-  addressesQueryKey: (id: string) => ["addresses", id],
+vi.mock("@/lib/addresses", async (actual) => ({
+  ...(await actual<typeof import("@/lib/addresses")>()),
   fetchAddresses: api.fetch,
-  addressesTable: () => ({
-    update: ({ is_default }: { is_default: boolean }) => {
-      const result = () => api.write(is_default);
-      const chain = {
-        eq: () => chain,
-        neq: () => chain,
-        select: () => chain,
-        single: result,
-        then: (resolve: (value: unknown) => void) => result().then(resolve),
-      };
-      return chain;
-    },
-  }),
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    rpc: (name: string, payload: unknown) => ({
+      setHeader: (header: string, value: string) => api.rpc(name, payload, header, value),
+    }),
+  },
 }));
 
+const details = {
+  recipient_name: "Fixture shopper",
+  phone: "0912345678",
+  township_id: "bago",
+  address: "Fixture address",
+};
 const addresses = [
-  { id: "old", label: "Home", is_default: true },
-  { id: "new", label: "Office", is_default: false },
+  { ...details, id: "old", label: "Home", is_default: true },
+  { ...details, id: "new", label: "Office", is_default: false },
 ];
 
 function show() {
@@ -56,6 +60,8 @@ function show() {
   );
 }
 
+const tr = (key: Parameters<typeof translate>[1]) => translate("en", key);
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -64,45 +70,100 @@ afterEach(() => {
 it("offers Retry after loading fails and distinguishes a later empty result", async () => {
   api.fetch.mockRejectedValueOnce(new Error("offline")).mockResolvedValue([]);
   show();
-  fireEvent.click(await screen.findByRole("button", { name: translate("en", "common.retry") }));
-  expect(await screen.findByText(translate("en", "addr.empty"))).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: tr("common.retry") }));
+  expect(await screen.findByText(tr("addr.empty"))).toBeVisible();
 });
 
-it("keeps the old default when setting the new default fails", async () => {
+it("keeps the old default when the atomic selection fails", async () => {
   api.fetch.mockResolvedValue(addresses);
-  api.write.mockImplementation(async (value: boolean) =>
-    value ? { error: new Error("offline") } : { error: null },
-  );
+  api.rpc.mockResolvedValue({ error: new Error("offline") });
   show();
-  fireEvent.click(
-    await screen.findByRole("button", { name: translate("en", "addr.make_default") }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: tr("addr.make_default") }));
   await waitFor(() => expect(api.error).toHaveBeenCalled());
-  expect(api.write.mock.calls).toEqual([[true]]);
+  expect(api.rpc).toHaveBeenCalledExactlyOnceWith(
+    "set_default_address",
+    { p_address_id: "new" },
+    "Authorization",
+    "Bearer fixture-token",
+  );
+  expect(
+    within(screen.getByText("Home").closest("li")!).getByText(tr("addr.default")),
+  ).toBeVisible();
 });
 
-it("refreshes the list and lets the customer recover from a partial default change", async () => {
-  api.fetch
-    .mockResolvedValueOnce(addresses)
-    .mockResolvedValue([addresses[0], { ...addresses[1], is_default: true }]);
-  api.write
-    .mockResolvedValueOnce({ data: { id: "new" }, error: null })
-    .mockResolvedValueOnce({ error: new Error("cleanup failed") });
+it("refreshes the authoritative default after a selection response is interrupted", async () => {
+  api.fetch.mockResolvedValueOnce(addresses).mockResolvedValue([
+    { ...addresses[0], is_default: false },
+    { ...addresses[1], is_default: true },
+  ]);
+  api.rpc.mockRejectedValueOnce(new Error("response lost"));
   show();
-  fireEvent.click(
-    await screen.findByRole("button", { name: translate("en", "addr.make_default") }),
-  );
-  await waitFor(() =>
-    expect(api.error).toHaveBeenCalledWith(translate("en", "addr.default_cleanup_failed")),
-  );
-  expect(api.write.mock.calls).toEqual([[true], [false]]);
-  await waitFor(() =>
-    expect(
-      screen.getAllByRole("button", { name: translate("en", "addr.make_default") }),
-    ).toHaveLength(2),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: tr("addr.make_default") }));
   const office = screen.getByText("Office").closest("li")!;
-  expect(
-    within(office).getByRole("button", { name: translate("en", "addr.make_default") }),
-  ).toBeEnabled();
+  expect(await within(office).findByText(tr("addr.default"))).toBeVisible();
+  expect(api.rpc).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["Office", true, "select"],
+  ["Home", true, "keep"],
+  ["Home", false, "clear"],
+] as const)("saves %s details and default intent in one RPC", async (label, checked, action) => {
+  api.fetch.mockResolvedValue(addresses);
+  const address = addresses.find((row) => row.label === label)!;
+  api.rpc.mockResolvedValue({ data: address.id, error: null });
+  show();
+  const row = (await screen.findByText(label)).closest("li")!;
+  fireEvent.click(within(row).getByRole("button", { name: tr("common.edit") }));
+  await screen.findByRole("option", { name: "Bago" });
+  const checkbox = screen.getByRole("checkbox", {
+    name: tr("addr.make_default"),
+  }) as HTMLInputElement;
+  if (checkbox.checked !== checked) fireEvent.click(checkbox);
+  fireEvent.change(screen.getByPlaceholderText(tr("addr.label_ph")), {
+    target: { value: "Edited" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: tr("common.save") }));
+  await waitFor(() =>
+    expect(api.rpc).toHaveBeenCalledExactlyOnceWith(
+      "save_customer_address",
+      {
+        p_address_id: address.id,
+        p_label: "Edited",
+        p_recipient_name: details.recipient_name,
+        p_phone: details.phone,
+        p_township_id: details.township_id,
+        p_address: details.address,
+        p_default_action: action,
+      },
+      "Authorization",
+      "Bearer fixture-token",
+    ),
+  );
+});
+
+it("lets the database decide whether a new address is first", async () => {
+  api.fetch.mockResolvedValue([]);
+  api.rpc.mockResolvedValue({ data: "created", error: null });
+  show();
+  await screen.findByText(tr("addr.empty"));
+  fireEvent.click(screen.getByRole("button", { name: tr("addr.add") }));
+  await screen.findByRole("option", { name: "Bago" });
+  fireEvent.change(document.querySelector('input[autocomplete="name"]')!, {
+    target: { value: details.recipient_name },
+  });
+  fireEvent.change(document.querySelector('input[type="tel"]')!, {
+    target: { value: details.phone },
+  });
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "bago" } });
+  fireEvent.change(document.querySelector("textarea")!, { target: { value: details.address } });
+  fireEvent.click(screen.getByRole("button", { name: tr("common.save") }));
+  await waitFor(() =>
+    expect(api.rpc).toHaveBeenCalledExactlyOnceWith(
+      "save_customer_address",
+      expect.objectContaining({ p_address_id: null, p_default_action: "first" }),
+      "Authorization",
+      "Bearer fixture-token",
+    ),
+  );
 });

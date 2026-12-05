@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Truck, Store } from "lucide-react";
@@ -22,7 +22,7 @@ import {
   type OrderIntent,
 } from "@/lib/domain/checkout";
 import { townshipsQuery, useCartShop } from "@/lib/queries";
-import { addressesQueryKey, addressesTable, fetchAddresses, type Address } from "@/lib/addresses";
+import { addressesQueryKey, fetchAddresses, saveAddress, type Address } from "@/lib/addresses";
 import { EmptyState, StickyActionBar } from "@/components/site/bits";
 import { useTownshipName } from "@/components/site/cards";
 import { RequireAuth } from "@/components/site/shell";
@@ -107,6 +107,7 @@ function Checkout() {
 function CheckoutForAccount({ accountId }: { accountId: string }) {
   const { t, lang, pick, cart, clearCart, session, township } = useApp();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const shop = useCartShop(cart[0]?.shopId);
   const towns = useQuery(townshipsQuery);
   const twName = useTownshipName();
@@ -264,17 +265,23 @@ function CheckoutForAccount({ accountId }: { accountId: string }) {
     const { payload } = intent;
     if (released && intent.saveAddress && payload.p_method === "delivery") {
       try {
-        const { error: addressError } = await addressesTable()
-          .insert({
-            user_id: accountId,
+        const { data: savedAddress, error: addressError } = await saveAddress(
+          null,
+          {
+            label: null,
             recipient_name: payload.p_recipient_name.trim(),
             phone: payload.p_phone.trim(),
             township_id: payload.p_township_id,
             address: payload.p_address.trim(),
-            is_default: intent.defaultAddress,
-          })
-          .setHeader("Authorization", "Bearer " + current.access_token);
-        if (addressError && mounted.current) toast.warning(t("checkout.address_save_failed"));
+          },
+          "first",
+          current.access_token,
+        );
+        if (addressError || !savedAddress) {
+          if (mounted.current) toast.warning(t("checkout.address_save_failed"));
+        } else {
+          void queryClient.invalidateQueries({ queryKey: addressesQueryKey(accountId) });
+        }
       } catch {
         if (mounted.current) toast.warning(t("checkout.address_save_failed"));
       }

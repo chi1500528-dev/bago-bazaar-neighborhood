@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SQL, sleep, spawnSync } from "bun";
+import { testDefaultAddresses } from "./default-addresses.mjs";
 
 const bin = process.env.BAGO_PG_BIN;
 assert.ok(bin, "Set BAGO_PG_BIN to the local PostgreSQL bin directory.");
@@ -835,8 +836,23 @@ try {
     "Refusing to write to a cluster not created by this run",
   );
   await bootstrap(sql);
-  await testAdminCancellation(sql);
-  if (!process.argv.includes("--admin-cancellation")) {
+  if (process.argv.includes("--addresses")) {
+    await testDefaultAddresses(sql, competingTransactions, async () => {
+      const candidate = await readFile(
+        new URL("../pending/checkout-price-and-replay.sql", import.meta.url),
+        "utf8",
+      );
+      await sql.begin(async (tx) => tx.unsafe(candidate).simple());
+      const item = await fixture(sql);
+      return {
+        account: item.customer,
+        id: await purchase(sql, "online", item, { expectedUnitPrice: 100 }),
+      };
+    });
+  } else if (process.argv.includes("--admin-cancellation")) {
+    await testAdminCancellation(sql);
+  } else {
+    await testAdminCancellation(sql);
     await testLastUnit(sql, "pos");
     await testLastUnit(sql, "online");
     await testStockReceiptReplay(sql);

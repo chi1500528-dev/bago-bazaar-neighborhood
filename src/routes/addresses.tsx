@@ -5,7 +5,15 @@ import { toast } from "sonner";
 import { MapPin, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { townshipsQuery } from "@/lib/queries";
-import { addressesQueryKey, addressesTable, fetchAddresses, type Address } from "@/lib/addresses";
+import {
+  addressesQueryKey,
+  addressesTable,
+  fetchAddresses,
+  saveAddress,
+  setDefaultAddress,
+  type Address,
+  type AddressDefaultAction,
+} from "@/lib/addresses";
 import { useTownshipName } from "@/components/site/cards";
 import { EmptyState, ErrorBox } from "@/components/site/bits";
 import { AccountLayout } from "@/components/site/account-layout";
@@ -55,28 +63,26 @@ const blank = {
 };
 
 function Addresses() {
+  const userId = useApp().session?.user.id;
+  return userId ? <AddressesForAccount key={userId} userId={userId} /> : null;
+}
+
+function AddressesForAccount({ userId }: { userId: string }) {
   const { t, pick, session } = useApp();
   const qc = useQueryClient();
   const twName = useTownshipName();
   const towns = useQuery(townshipsQuery);
-  const q = useQuery({ queryKey: addressesQueryKey(session?.user.id), queryFn: fetchAddresses });
-  const [edit, setEdit] = useState<(typeof blank & { id?: string }) | null>(null);
+  const q = useQuery({ queryKey: addressesQueryKey(userId), queryFn: fetchAddresses });
+  const [edit, setEdit] = useState<(typeof blank & { id?: string; wasDefault?: boolean }) | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Address | null>(null);
   const [removing, setRemoving] = useState(false);
-  const userId = session?.user.id;
   const refresh = () => qc.invalidateQueries({ queryKey: addressesQueryKey(userId) });
-
-  const clearOtherDefaults = async (keep: string) => {
-    const { error } = await addressesTable()
-      .update({ is_default: false })
-      .eq("user_id", userId)
-      .eq("is_default", true)
-      .neq("id", keep);
-    if (error) throw error;
-  };
+  const accessToken = session?.user.id === userId ? session.access_token : undefined;
   const save = async () => {
-    if (!edit || !userId || busy || removing || !q.isSuccess) return;
+    if (!edit || !accessToken || busy || removing || !q.isSuccess) return;
     if (!edit.recipient_name.trim() || !edit.address.trim() || !edit.township_id) {
       toast.error(t("checkout.required"));
       return;
@@ -86,37 +92,26 @@ function Addresses() {
       return;
     }
     setBusy(true);
-    const first = !(q.data ?? []).length;
+    let defaultAction: AddressDefaultAction = "keep";
+    if (!edit.id) defaultAction = edit.is_default ? "select" : "first";
+    else if (edit.is_default !== edit.wasDefault)
+      defaultAction = edit.is_default ? "select" : "clear";
     const payload = {
       label: edit.label.trim() || null,
       recipient_name: edit.recipient_name.trim(),
       phone: edit.phone.trim(),
       township_id: edit.township_id,
       address: edit.address.trim(),
-      is_default: edit.is_default || first,
     };
     try {
-      const { data, error } = edit.id
-        ? await addressesTable()
-            .update(payload)
-            .eq("user_id", userId)
-            .eq("id", edit.id)
-            .select("id")
-            .single()
-        : await addressesTable()
-            .insert({ ...payload, user_id: userId })
-            .select("id")
-            .single();
+      const { data, error } = await saveAddress(
+        edit.id ?? null,
+        payload,
+        defaultAction,
+        accessToken,
+      );
       if (error || !data) throw error ?? new Error("Address write returned no row");
       setEdit(null);
-      if (payload.is_default) {
-        try {
-          await clearOtherDefaults(data.id);
-        } catch {
-          toast.error(t("addr.default_cleanup_failed"));
-          return;
-        }
-      }
       toast.success(t("account.saved"));
     } catch {
       toast.error(t("err.generic"));
@@ -126,10 +121,14 @@ function Addresses() {
     }
   };
   const remove = async (a: Address) => {
-    if (!userId || busy || removing) return;
+    if (!accessToken || busy || removing) return;
     setRemoving(true);
     try {
-      const { error } = await addressesTable().delete().eq("user_id", userId).eq("id", a.id);
+      const { error } = await addressesTable()
+        .delete()
+        .eq("user_id", userId)
+        .eq("id", a.id)
+        .setHeader("Authorization", `Bearer ${accessToken}`);
       if (error) throw error;
       setDeleting(null);
       refresh();
@@ -140,22 +139,11 @@ function Addresses() {
     }
   };
   const makeDefault = async (a: Address) => {
-    if (!userId || busy || removing) return;
+    if (!accessToken || busy || removing) return;
     setBusy(true);
     try {
-      // Keep the previous default until the replacement is confirmed.
-      const { data, error } = await addressesTable()
-        .update({ is_default: true })
-        .eq("user_id", userId)
-        .eq("id", a.id)
-        .select("id")
-        .single();
-      if (error || !data) throw error ?? new Error("Default address write returned no row");
-      try {
-        await clearOtherDefaults(a.id);
-      } catch {
-        toast.error(t("addr.default_cleanup_failed"));
-      }
+      const { error } = await setDefaultAddress(a.id, accessToken);
+      if (error) throw error;
     } catch {
       toast.error(t("err.generic"));
     } finally {
@@ -331,6 +319,7 @@ function Addresses() {
                           township_id: a.township_id ?? "",
                           address: a.address,
                           is_default: a.is_default,
+                          wasDefault: a.is_default,
                         })
                       }
                     >
