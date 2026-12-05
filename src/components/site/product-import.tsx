@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Download, Upload, AlertTriangle } from "lucide-react";
-import { stock, newStockKey } from "@/lib/stock";
+import { newStockKey, retryImportStock, type ImportStockChange } from "@/lib/stock";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { Button } from "@/components/ui/button";
@@ -72,16 +72,31 @@ async function ensureCategories(
   return { map, failed };
 }
 
-type FailReason = "impf.category" | "impf.code" | "impf.sale" | "impf.other";
+type FailReason = "impf.category" | "impf.code" | "impf.sale" | "impf.other" | "impf.unconfirmed";
+type PendingStock = ImportStockChange & {
+  line: number;
+  name: string;
+  detailsSaved: boolean;
+  changed?: boolean;
+};
 function reason(e: { message?: string; code?: string } | null): FailReason {
   const m = `${e?.code ?? ""} ${e?.message ?? ""}`;
   if (m.includes("23505") || /duplicate|sku_uniq|barcode_uniq/i.test(m)) return "impf.code";
   if (m.includes("INVALID_SALE_PRICE")) return "impf.sale";
+  if (!e?.code) return "impf.unconfirmed";
   return "impf.other";
 }
 
-export function CsvImport({ shopId, onDone }: { shopId: string; onDone: () => void }) {
-  const { t } = useApp();
+export function CsvImport({
+  shopId,
+  onDone,
+  onBusyChange,
+}: {
+  shopId: string;
+  onDone: () => void;
+  onBusyChange?: (busy: boolean) => void;
+}) {
+  const { t, session } = useApp();
   const qc = useQueryClient();
   const existing = useExisting(shopId);
   const cats = useQuery(shopCategoriesQuery(shopId));
@@ -93,12 +108,15 @@ export function CsvImport({ shopId, onDone }: { shopId: string; onDone: () => vo
   const [dupOk, setDupOk] = useState<Record<number, boolean>>({});
   const [rawSkip, setSkip] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const [clearEmpty, setClearEmpty] = useState(false);
   const [result, setResult] = useState<{
     added: number;
     updated: number;
     failed: { line: number; name: string; why: FailReason }[];
     skipped: { line: number; name: string }[];
+    pendingStock: PendingStock[];
+    userId: string;
     historyErr: boolean;
   } | null>(null);
   const catNames = useMemo(
@@ -145,10 +163,21 @@ export function CsvImport({ shopId, onDone }: { shopId: string; onDone: () => vo
     setRows((r) => r!.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
 
   const save = async () => {
-    if (!rows || unresolvedRows(analyzed, dupOk, skip).length) return;
+    if (
+      !session ||
+      inFlight.current ||
+      !rows ||
+      !existing.isSuccess ||
+      !cats.isSuccess ||
+      unresolvedRows(analyzed, dupOk, skip).length
+    )
+      return;
+    inFlight.current = true;
+    onBusyChange?.(true);
     setBusy(true);
     try {
       const failed: { line: number; name: string; why: FailReason }[] = [];
+      const pendingStock: PendingStock[] = [];
       const fresh = analyzed.filter(
         (r) =>
           !skip[r.line] &&
@@ -209,6 +238,11 @@ export function CsvImport({ shopId, onDone }: { shopId: string; onDone: () => vo
           added += chunk.length;
           continue;
         }
+        if (!/^(?:22|23)[0-9A-Z]{3}$|^P0001$/.test(error.code ?? "")) {
+          for (const r of chunk)
+            failed.push({ line: r.line, name: r.values.name, why: "impf.unconfirmed" });
+          continue;
+        }
         // One bad row must not sink the rest: retry this chunk one row at a time.
         for (const r of chunk) {
           const { error: e1 } = await supabase.from("products").insert(toRow(r));
@@ -249,24 +283,40 @@ export function CsvImport({ shopId, onDone }: { shopId: string; onDone: () => vo
         }
         const newStock = upd.stock;
         delete upd.stock;
-        const { error } = Object.keys(upd).length
-          ? await supabase.from("products").update(upd).eq("id", r.matchId!)
-          : { error: null };
-        if (error) {
-          failed.push({ line: r.line, name: r.values.name, why: reason(error) });
-          continue;
+        const detailsSaved = Object.keys(upd).length > 0;
+        if (detailsSaved) {
+          const { data, error } = await supabase
+            .from("products")
+            .update(upd)
+            .eq("shop_id", shopId)
+            .eq("id", cur.id)
+            .select("id")
+            .maybeSingle();
+          if (error || !data) {
+            failed.push({ line: r.line, name: r.values.name, why: reason(error) });
+            continue;
+          }
         }
         // Stock changes go through the audited correction function (reason "import"), never a direct write.
         if (newStock != null && newStock !== cur.stock) {
-          const { error: se } = await stock.adjust(
-            r.matchId!,
-            newStock,
-            "import",
-            file.slice(0, 120),
-            newStockKey(),
-          );
-          if (se) {
-            failed.push({ line: r.line, name: r.values.name, why: reason(se) });
+          const change: PendingStock = {
+            productId: cur.id,
+            count: newStock,
+            previous: cur.stock,
+            key: newStockKey(),
+            note: file.slice(0, 120),
+            line: r.line,
+            name: r.values.name,
+            detailsSaved,
+          };
+          let outcome: Awaited<ReturnType<typeof retryImportStock>> = "unconfirmed";
+          try {
+            outcome = await retryImportStock(shopId, change, session.access_token);
+          } catch {
+            // The stock request may have been saved. Retain its original key for verification.
+          }
+          if (outcome !== "saved") {
+            pendingStock.push({ ...change, changed: outcome === "changed" });
             continue;
           }
         }
@@ -277,16 +327,53 @@ export function CsvImport({ shopId, onDone }: { shopId: string; onDone: () => vo
         file_name: file.slice(0, 200),
         added,
         updated,
-        failed: importCounts(added, updated, failed.length, skipped.length).notSaved,
+        failed: importCounts(added, updated, failed.length + pendingStock.length, skipped.length)
+          .notSaved,
       });
       qc.invalidateQueries();
       failed.sort((x, y) => x.line - y.line);
-      setResult({ added, updated, failed, skipped, historyErr: !!hErr });
-      if (!failed.length && !skipped.length && !hErr) {
+      setResult({
+        added,
+        updated,
+        failed,
+        skipped,
+        pendingStock,
+        userId: session.user.id,
+        historyErr: !!hErr,
+      });
+      if (!failed.length && !pendingStock.length && !skipped.length && !hErr) {
         toast.success(t("imp.done", { a: added, u: updated }));
         onDone();
       }
     } finally {
+      inFlight.current = false;
+      onBusyChange?.(false);
+      setBusy(false);
+    }
+  };
+
+  const retryStock = async () => {
+    if (!result || inFlight.current || result.userId !== session?.user.id) return;
+    inFlight.current = true;
+    onBusyChange?.(true);
+    setBusy(true);
+    try {
+      const remaining: PendingStock[] = [];
+      let saved = 0;
+      for (const change of result.pendingStock) {
+        try {
+          const outcome = await retryImportStock(shopId, change, session.access_token);
+          if (outcome === "saved") saved++;
+          else remaining.push({ ...change, changed: outcome === "changed" });
+        } catch {
+          remaining.push(change);
+        }
+      }
+      setResult({ ...result, updated: result.updated + saved, pendingStock: remaining });
+      void qc.invalidateQueries();
+    } finally {
+      inFlight.current = false;
+      onBusyChange?.(false);
       setBusy(false);
     }
   };
@@ -304,6 +391,30 @@ export function CsvImport({ shopId, onDone }: { shopId: string; onDone: () => vo
           })}
         </p>
         {result.historyErr && <p className="text-sm text-destructive">{t("imp.history_failed")}</p>}
+        {result.pendingStock.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              {t("imp.stock_pending", { n: result.pendingStock.length })}
+            </p>
+            <p className="text-sm text-muted-foreground">{t("imp.stock_pending_help")}</p>
+            <ul className="max-h-[30vh] divide-y overflow-y-auto rounded-lg border bg-card text-sm">
+              {result.pendingStock.map((row) => (
+                <li key={row.key} className="p-2">
+                  {t("imp.row", { n: row.line })} · {row.name}
+                  {row.detailsSaved && <p>{t("imp.details_saved")}</p>}
+                  {row.changed && <p>{t("imp.stock_changed")}</p>}
+                </li>
+              ))}
+            </ul>
+            <Button
+              variant="outline"
+              onClick={retryStock}
+              disabled={busy || result.userId !== session?.user.id}
+            >
+              {busy ? t("common.loading") : t("imp.retry_stock")}
+            </Button>
+          </div>
+        )}
         {result.skipped.length > 0 && (
           <div>
             <p className="mb-1 text-sm font-medium">
@@ -331,7 +442,7 @@ export function CsvImport({ shopId, onDone }: { shopId: string; onDone: () => vo
             </ul>
           </div>
         )}
-        <Button className="w-full" onClick={onDone}>
+        <Button className="w-full" onClick={onDone} disabled={busy}>
           {t("imp.close")}
         </Button>
       </div>
@@ -499,10 +610,15 @@ export function CsvImport({ shopId, onDone }: { shopId: string; onDone: () => vo
             </p>
           )}
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setRows(null)}>
+            <Button variant="ghost" onClick={() => setRows(null)} disabled={busy}>
               {t("imp.back")}
             </Button>
-            <Button onClick={save} disabled={busy || pending.length > 0}>
+            <Button
+              onClick={save}
+              disabled={
+                busy || !session || !existing.isSuccess || !cats.isSuccess || pending.length > 0
+              }
+            >
               {busy ? t("common.loading") : t("imp.save")}
             </Button>
           </div>

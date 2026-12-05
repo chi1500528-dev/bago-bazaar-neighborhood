@@ -911,6 +911,7 @@ function MerchantProducts({
   const { t, lang } = useApp();
   const [editing, setEditing] = useState<ProductRow | "new" | null>(null);
   const [mode, setMode] = useState<"csv" | "tpl" | null>(null);
+  const [csvBusy, setCsvBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<InventoryFilter>(initialFilter);
   const [page, setPage] = useState(0);
@@ -1124,12 +1125,19 @@ function MerchantProducts({
           )}
         </DialogContent>
       </Dialog>
-      <Dialog open={!!mode} onOpenChange={(o) => !o && setMode(null)}>
+      <Dialog open={!!mode} onOpenChange={(o) => !o && !csvBusy && setMode(null)}>
         <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{mode === "csv" ? t("imp.title") : t("tpl.title")}</DialogTitle>
           </DialogHeader>
-          {mode === "csv" && <CsvImport shopId={shop.id} onDone={() => setMode(null)} />}
+          {mode === "csv" && (
+            <CsvImport
+              key={shop.id}
+              shopId={shop.id}
+              onDone={() => setMode(null)}
+              onBusyChange={setCsvBusy}
+            />
+          )}
           {mode === "tpl" && <TemplatePicker shopId={shop.id} onDone={() => setMode(null)} />}
         </DialogContent>
       </Dialog>

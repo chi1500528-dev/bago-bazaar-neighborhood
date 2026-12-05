@@ -17,6 +17,13 @@ const from = (t: string) => (supabase.from as any).call(supabase, t);
 
 export const newStockKey = () => crypto.randomUUID();
 export type ProfitReport = { start: string; end: string; pos: CostFigures; online: CostFigures };
+export type ImportStockChange = {
+  productId: string;
+  count: number;
+  previous: number;
+  key: string;
+  note: string;
+};
 
 export const stock = {
   receive: (
@@ -42,14 +49,17 @@ export const stock = {
     reason: AdjustReason | "import",
     note: string,
     key: string,
-  ) =>
-    rpc<string>("adjust_stock", {
+    accessToken?: string,
+  ) => {
+    const request = rpc<string>("adjust_stock", {
       p_product_id: productId,
       p_new_count: newCount,
       p_reason: reason,
       p_note: note,
       p_idempotency_key: key,
-    }),
+    });
+    return accessToken ? request.setHeader("Authorization", `Bearer ${accessToken}`) : request;
+  },
   setCost: (productId: string, cost: number | null) =>
     rpc<null>("set_product_cost", { p_product_id: productId, p_cost: cost }),
   cost: async (productId: string) => {
@@ -62,3 +72,38 @@ export const stock = {
   profit: async (shopId: string, r: DayRange) =>
     rpc<ProfitReport>("profit_report_range", { p_shop_id: shopId, p_start: r.start, p_end: r.end }),
 };
+
+export async function retryImportStock(
+  shopId: string,
+  change: ImportStockChange,
+  accessToken: string,
+) {
+  const headers = `Bearer ${accessToken}`;
+  const adjustment = await from("stock_adjustments")
+    .select("id")
+    .eq("shop_id", shopId)
+    .eq("product_id", change.productId)
+    .eq("idempotency_key", change.key)
+    .maybeSingle()
+    .setHeader("Authorization", headers);
+  if (adjustment.error) return "unconfirmed";
+  if (adjustment.data?.id) return "saved";
+  const product = await supabase
+    .from("products")
+    .select("stock")
+    .eq("shop_id", shopId)
+    .eq("id", change.productId)
+    .maybeSingle()
+    .setHeader("Authorization", headers);
+  if (product.error) return "unconfirmed";
+  if (!product.data || product.data.stock !== change.previous) return "changed";
+  const result = await stock.adjust(
+    change.productId,
+    change.count,
+    "import",
+    change.note,
+    change.key,
+    accessToken,
+  );
+  return !result.error && result.data ? "saved" : "unconfirmed";
+}
