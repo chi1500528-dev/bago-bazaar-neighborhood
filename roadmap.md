@@ -25,6 +25,11 @@
 
 ## Current state
 
+### Phase 6 CSV production release blockers
+
+- [ ] Make pending CSV stock recovery survive closing the import result or refreshing the browser. Persist the original stock intent and idempotency key before submission, scope it to the authenticated account and shop, and verify recovery never repeats saved metadata or product inserts.
+- [ ] Make the CSV expected-stock check and adjustment atomic in the database. Keep the stock ledger and idempotency checks in the same transaction and test against concurrent POS and online orders in an isolated database before release.
+
 - [x] Milestone 1 — product onboarding (SKU/barcode, validation, draft description, CSV import + safe re-import, import history, template picker) and latest CSV safety fixes: implemented.
   - [ ] Owner testing in Preview — pending.
 - [ ] Starter catalog / template content — waiting for review by local Burmese-speaking shop owners. Not seeded.
