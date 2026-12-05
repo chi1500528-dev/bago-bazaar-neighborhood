@@ -43,7 +43,13 @@ vi.mock("@/components/site/shell", () => ({
 vi.mock("@/lib/queries", () => ({
   categoriesQuery: { queryKey: ["categories"], queryFn: async () => [] },
   townshipsQuery: { queryKey: ["townships"], queryFn: async () => [] },
+  shopCategoriesQuery: (id: string) => ({
+    queryKey: ["shop-categories", id],
+    queryFn: async () => [],
+  }),
 }));
+vi.mock("@/components/site/product-import", () => ({ ImportHistory: () => null }));
+vi.mock("@/components/site/stock-actions", () => ({ StockActions: () => null }));
 vi.mock("@/components/site/upload", () => ({ ImageField: () => null }));
 vi.mock("@/components/site/receipt-settings", () => ({
   ReceiptSettingsCard: ({
@@ -91,6 +97,7 @@ vi.mock("@/integrations/supabase/client", () => ({
             lt: add("lt"),
             lte: add("lte"),
             in: add("in"),
+            or: (condition: string) => add("or")("search", condition),
             order: (field: string, options: unknown) => {
               ordering.push([field, options]);
               return request;
@@ -103,7 +110,9 @@ vi.mock("@/integrations/supabase/client", () => ({
             abortSignal: () =>
               bounds ? mock.page(table, filters, ordering, bounds) : mock.summary(table, filters),
             then: (resolve: (value: unknown) => void) =>
-              Promise.resolve(mock.summary(table, filters)).then(resolve),
+              Promise.resolve(
+                bounds ? mock.page(table, filters, ordering, bounds) : mock.summary(table, filters),
+              ).then(resolve),
           };
           return request;
         },
@@ -137,6 +146,63 @@ const shop = (id: string, name: string, address: string) => ({
   status: "pending",
   offers_delivery: true,
   offers_pickup: false,
+});
+
+it("returns to the previous Low-stock page when its last product moves out of the filter", async () => {
+  vi.mocked(Route.useSearch).mockReturnValue({ tab: "products", low: true });
+  const records = Array.from({ length: 16 }, (_, index) => ({
+    id: `product-${index + 1}`,
+    name: `Fixture item ${index + 1}`,
+    stock: 2,
+    price: 1000,
+    images: [],
+    is_active: index % 2 === 0,
+  }));
+  mock.summary.mockImplementation(async () => ({ error: null, count: records.length, data: [] }));
+  mock.page.mockImplementation(async (_table, _filters, _ordering, [from, to]) =>
+    from >= records.length
+      ? { error: { code: "PGRST103" }, count: null, data: null }
+      : { error: null, count: records.length, data: records.slice(from, to + 1) },
+  );
+  const { qc } = mount();
+  expect(await screen.findByText("Page 1 of 2")).toBeVisible();
+  expect(screen.getByRole("button", { name: /^Low stock/, pressed: true })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: translate("en", "inv.next") }));
+  expect(await screen.findByText("Fixture item 16")).toBeVisible();
+  records.pop();
+  await act(() => qc.invalidateQueries({ queryKey: ["my-products", "shop-a"] }));
+  expect(await screen.findByText("Fixture item 1")).toBeVisible();
+  expect(screen.getByRole("button", { name: /^Low stock/, pressed: true })).toBeVisible();
+  expect(screen.queryByText("Fixture item 16")).toBeNull();
+});
+
+it("offers Retry for an inventory failure and hides unrelated rows while a new search loads", async () => {
+  mock.search = "products";
+  let finishSearch: (value: unknown) => void = () => {};
+  mock.page
+    .mockResolvedValueOnce({ error: { code: "OFFLINE" }, count: null, data: null })
+    .mockResolvedValueOnce({
+      error: null,
+      count: 1,
+      data: [{ id: "p1", name: "Fixture kettle", stock: 4, images: [], price: 1000 }],
+    })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSearch = resolve;
+        }),
+    );
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: translate("en", "common.retry") }));
+  expect(await screen.findByText("Fixture kettle")).toBeVisible();
+  fireEvent.change(
+    screen.getByRole("textbox", { name: translate("en", "merchant.search_products") }),
+    { target: { value: "tea" } },
+  );
+  await waitFor(() => expect(mock.page).toHaveBeenCalledTimes(3));
+  expect(screen.queryByText("Fixture kettle")).toBeNull();
+  await act(() => finishSearch({ error: null, count: 0, data: [] }));
+  expect(await screen.findByText(translate("en", "product.empty"))).toBeVisible();
 });
 const shopA = shop("shop-a", "Shop A", "Address A");
 const shopB = shop("shop-b", "Shop B", "Address B");

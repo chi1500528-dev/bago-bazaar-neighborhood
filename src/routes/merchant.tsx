@@ -425,7 +425,7 @@ function Dash({
   onNew: () => void;
 }) {
   const { t } = useApp();
-  const { tab, orderView, channel } = Route.useSearch();
+  const { tab, orderView, channel, low } = Route.useSearch();
   const isMobile = useIsMobile();
   const [shopDraft, setShopDraft] = useState(emptyDraftState);
   const [receiptDraft, setReceiptDraft] = useState(emptyDraftState);
@@ -660,7 +660,13 @@ function Dash({
           />
         )}
         {active === "chat" && <ChatInbox side="shop" shopId={s.id} />}
-        {active === "products" && <MerchantProducts shop={s} />}
+        {active === "products" && (
+          <MerchantProducts
+            key={low ? "low" : "all"}
+            shop={s}
+            initialFilter={low ? "low" : "all"}
+          />
+        )}
         {active === "reports" && (
           <MerchantReports
             key={channel ?? "default"}
@@ -895,45 +901,63 @@ function ShopForm({
   );
 }
 
-function MerchantProducts({ shop }: { shop: ShopRow }) {
+function MerchantProducts({
+  shop,
+  initialFilter,
+}: {
+  shop: ShopRow;
+  initialFilter: InventoryFilter;
+}) {
   const { t, lang } = useApp();
   const [editing, setEditing] = useState<ProductRow | "new" | null>(null);
   const [mode, setMode] = useState<"csv" | "tpl" | null>(null);
   const [search, setSearch] = useState("");
-  const { low: lowParam } = Route.useSearch();
-  const [filter, setFilter] = useState<InventoryFilter>(lowParam ? "low" : "all");
+  const [filter, setFilter] = useState<InventoryFilter>(initialFilter);
   const [page, setPage] = useState(0);
-  useEffect(() => {
-    setFilter(lowParam ? "low" : "all");
-  }, [lowParam]);
-  useEffect(() => setPage(0), [filter, search]);
   const term = search.trim();
   // Server-side, shop-scoped page with deterministic order; keyed under ["my-products", shopId] so existing invalidations refresh it.
   const q = useQuery({
     queryKey: ["my-products", shop.id, "page", filter, term, page],
-    placeholderData: (prev) => prev,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const f = inventoryQuery(filter, page);
-      let r = supabase.from("products").select("*", { count: "exact" }).eq("shop_id", shop.id);
-      if (f.stock && "gte" in f.stock) r = r.gte("stock", f.stock.gte);
-      if (f.stock) r = r.lte("stock", f.stock.lte);
-      if (f.active !== null) r = r.eq("is_active", f.active);
-      if (term) {
-        const like = `%${term.replace(/[%_,()]/g, " ")}%`;
-        r = r.or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`);
-      }
-      const { data, error, count } = await r
+      const matchingProducts = (head = false) => {
+        let rows = supabase
+          .from("products")
+          .select("*", { count: "exact", head })
+          .eq("shop_id", shop.id);
+        if (f.stock && "gte" in f.stock) rows = rows.gte("stock", f.stock.gte);
+        if (f.stock) rows = rows.lte("stock", f.stock.lte);
+        if (f.active !== null) rows = rows.eq("is_active", f.active);
+        if (term) {
+          const like = `%${term.replace(/[%_,()]/g, " ")}%`;
+          rows = rows.or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`);
+        }
+        return rows;
+      };
+      const { data, error, count } = await matchingProducts()
         .order(filter === "low" ? "stock" : "created_at", { ascending: filter === "low" })
         .order("id")
-        .range(f.from, f.to);
+        .range(f.from, f.to)
+        .abortSignal(signal);
+      if (error?.code === "PGRST103" && page > 0) {
+        const recount = await matchingProducts(true).abortSignal(signal);
+        if (recount.error) throw recount.error;
+        if (recount.count !== null && recount.count <= f.from)
+          return { rows: [], count: recount.count };
+      }
       if (error) throw error;
-      return { rows: data, count: count ?? 0 };
+      if (count === null) throw new Error("Missing inventory count");
+      return { rows: data ?? [], count };
     },
   });
   const pages = Math.max(1, Math.ceil((q.data?.count ?? 0) / INVENTORY_PAGE_SIZE));
+  const pageOutOfRange = !!q.data && page >= pages;
+  useEffect(() => {
+    if (pageOutOfRange) setPage(pages - 1);
+  }, [pageOutOfRange, pages]);
   const filterLabel: Record<InventoryFilter, string> = {
     all: t("merchant.all"),
-    low: `${t("merchant.low_filter")} (${t("merchant.low_stock_hint")})`,
+    low: t("inv.low", { max: LOW_STOCK_AT }),
     out: t("inv.out"),
     active: t("inv.active"),
     hidden: t("inv.hidden"),
@@ -957,18 +981,25 @@ function MerchantProducts({ shop }: { shop: ShopRow }) {
       </div>
       <Input
         className="mb-3 h-11"
+        aria-label={t("merchant.search_products")}
         placeholder={t("merchant.search_products")}
         value={search}
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={(e) => {
+          setSearch(e.target.value);
+          setPage(0);
+        }}
       />
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div role="group" aria-label={t("filter.title")} className="mb-3 flex flex-wrap gap-2">
         {INVENTORY_FILTERS.map((v) => (
           <button
             key={v}
             type="button"
             aria-pressed={filter === v}
-            onClick={() => setFilter(v)}
-            className={`min-h-10 rounded-full border px-3 text-sm ${filter === v ? "border-primary bg-primary/10 font-medium text-primary" : "bg-card"}`}
+            onClick={() => {
+              setFilter(v);
+              setPage(0);
+            }}
+            className={`min-h-11 max-w-full rounded-full border px-3 py-1 text-sm ${filter === v ? "border-primary bg-primary/10 font-medium text-primary" : "bg-card"}`}
           >
             {filterLabel[v]}
           </button>
@@ -976,7 +1007,7 @@ function MerchantProducts({ shop }: { shop: ShopRow }) {
       </div>
       {q.isError ? (
         <ErrorBox onRetry={() => q.refetch()} />
-      ) : q.isLoading ? (
+      ) : q.isLoading || pageOutOfRange ? (
         <LoadingGrid />
       ) : (q.data?.rows ?? []).length === 0 ? (
         <EmptyState text={t("product.empty")} />
@@ -1057,18 +1088,18 @@ function MerchantProducts({ shop }: { shop: ShopRow }) {
               <Button
                 variant="outline"
                 className="min-h-11"
-                disabled={page === 0}
+                disabled={page === 0 || q.isFetching}
                 onClick={() => setPage(page - 1)}
               >
                 {t("inv.prev")}
               </Button>
-              <span className="text-sm tabular-nums text-muted-foreground">
+              <span aria-live="polite" className="text-sm tabular-nums text-muted-foreground">
                 {t("inv.page", { n: page + 1, total: pages })}
               </span>
               <Button
                 variant="outline"
                 className="min-h-11"
-                disabled={page + 1 >= pages}
+                disabled={page + 1 >= pages || q.isFetching}
                 onClick={() => setPage(page + 1)}
               >
                 {t("inv.next")}
