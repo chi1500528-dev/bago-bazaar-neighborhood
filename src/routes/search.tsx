@@ -3,14 +3,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { categoriesQuery, SHOP_FIELDS, type Shop } from "@/lib/queries";
 import { ErrorBox, Section } from "@/components/site/bits";
 import { ShopCard } from "@/components/site/cards";
 import { ProductBrowser } from "@/components/site/browser";
-import { catalogFilterSearchParam, emptyCatalogFilters } from "@/lib/catalog";
+import { catalogFilterSearchParam, emptyCatalogFilters, type CatalogFilters } from "@/lib/catalog";
+import { CatalogFilterSheet } from "@/components/site/catalog-filters";
+import { Button } from "@/components/ui/button";
 
 const filterSearch = z
   .object({
@@ -85,6 +87,16 @@ function SearchPage() {
   });
   const cats = useQuery(categoriesQuery);
   const lower = q.toLowerCase();
+  const activeFilters = filters ?? emptyCatalogFilters;
+  const applyFilters = (next: CatalogFilters) =>
+    void navigate({
+      search: (previous) => ({
+        ...previous,
+        q: input.trim() || undefined,
+        filters: catalogFilterSearchParam(next),
+      }),
+      replace: true,
+    });
   const matchedCats = q
     ? (cats.data ?? []).filter(
         (c) => c.name_my.includes(q) || c.name_en.toLowerCase().includes(lower),
@@ -106,7 +118,26 @@ function SearchPage() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("nav.search_placeholder")}
-          className="h-12 w-full rounded-full border bg-card pl-12 pr-4 text-base shadow-soft outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+          className="h-12 w-full rounded-full border bg-card pl-12 pr-4 text-base shadow-soft outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 md:pr-16"
+        />
+        <CatalogFilterSheet
+          filters={activeFilters}
+          onApply={applyFilters}
+          categories={(cats.data ?? []).map((c) => ({
+            id: c.id,
+            name: pick(c.name_my, c.name_en),
+          }))}
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("filter.title")}
+              className="absolute inset-y-1 end-1 hidden size-10 rounded-s-none rounded-e-full border-s border-hairline text-primary md:inline-flex"
+            >
+              <SlidersHorizontal className="size-5" aria-hidden />
+            </Button>
+          }
         />
       </div>
       <p className="mt-2 text-sm text-muted-foreground">{t("shopping.delivery_coverage")}</p>
@@ -137,18 +168,10 @@ function SearchPage() {
       <Section variant="marketplace" title={t("search.products")}>
         <ProductBrowser
           q={q}
-          appliedFilters={filters ?? emptyCatalogFilters}
+          appliedFilters={activeFilters}
           appliedSort={sort ?? "relevance"}
-          onFiltersChange={(next) =>
-            void navigate({
-              search: (previous) => ({
-                ...previous,
-                q: input.trim() || undefined,
-                filters: catalogFilterSearchParam(next),
-              }),
-              replace: true,
-            })
-          }
+          onFiltersChange={applyFilters}
+          searchHeaderFilters
           onSortChange={(next) =>
             void navigate({
               search: (previous) => ({

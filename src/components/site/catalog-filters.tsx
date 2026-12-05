@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 const control =
-  "min-h-11 w-full min-w-0 rounded-lg border bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";
+  "min-h-11 w-full min-w-0 rounded-lg border border-input bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";
 
 type FilterFieldsProps = {
   filters: CatalogFilters;

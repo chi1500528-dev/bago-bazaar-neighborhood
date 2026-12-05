@@ -561,7 +561,7 @@ function CheckoutForAccount({ accountId }: { accountId: string }) {
                     id="township"
                     value={form.township}
                     onChange={(e) => setForm({ ...form, township: e.target.value })}
-                    className="h-11 w-full rounded-md border bg-card px-2 text-sm"
+                    className="field-select w-full"
                   >
                     <option value="">—</option>
                     {towns.data?.map((x) => (

@@ -396,28 +396,37 @@ export function Promotions(scope: AdminScope) {
                   ? "admin.promo_ended"
                   : "admin.promo_public";
             return (
-              <li key={promotion.id} className="flex flex-wrap items-center gap-3 p-3">
-                <MediaImg path={promotion.image_url} alt="" className="h-12 w-24 rounded-lg" />
-                <div className="min-w-0 flex-1 break-words text-sm">
-                  <p className="font-medium">{pick(promotion.title_my, promotion.title_en)}</p>
+              <li key={promotion.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
+                <MediaImg
+                  path={promotion.image_url}
+                  alt=""
+                  className="h-12 w-20 shrink-0 rounded-lg sm:w-24"
+                />
+                <div className="min-w-0 flex-1 basis-40 wrap-anywhere text-sm">
+                  <p className="font-semibold text-heading">
+                    {pick(promotion.title_my, promotion.title_en)}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {promotionDay(promotion.starts_at)} →{" "}
-                    {promotionDay(promotion.ends_at, true) || "∞"} · {t(state)}
+                    {promotionDay(promotion.ends_at, true) || "∞"}
                   </p>
+                  <p className="text-xs text-muted-foreground">{t(state)}</p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => open(promotion)}>
-                  {t("common.edit")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setIssue(null);
-                    setRemove(promotion);
-                  }}
-                >
-                  {t("common.delete")}
-                </Button>
+                <div className="ml-auto flex shrink-0 gap-1">
+                  <Button size="sm" variant="outline" onClick={() => open(promotion)}>
+                    {t("common.edit")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setIssue(null);
+                      setRemove(promotion);
+                    }}
+                  >
+                    {t("common.delete")}
+                  </Button>
+                </div>
               </li>
             );
           })}

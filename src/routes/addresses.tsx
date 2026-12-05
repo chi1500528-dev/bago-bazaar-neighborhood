@@ -242,7 +242,7 @@ function Addresses() {
             <div className="space-y-1.5">
               <Label>{t("checkout.township")}</Label>
               <select
-                className="h-10 w-full rounded-md border bg-card px-2 text-sm"
+                className="field-select w-full"
                 value={edit.township_id}
                 onChange={(e) => setEdit({ ...edit, township_id: e.target.value })}
               >

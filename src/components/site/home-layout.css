@@ -9,12 +9,15 @@
   }
 
   .home-content .homepage-hero::after {
-    background: linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--surface) 86%, transparent),
-      color-mix(in oklab, var(--surface) 70%, transparent) 43%,
-      color-mix(in oklab, var(--surface) 47%, transparent) 57%,
-      transparent 66%
+    background: var(
+      --hero-wash-mobile,
+      linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--surface) 86%, transparent),
+        color-mix(in oklab, var(--surface) 70%, transparent) 43%,
+        color-mix(in oklab, var(--surface) 47%, transparent) 57%,
+        transparent 66%
+      )
     );
   }
 

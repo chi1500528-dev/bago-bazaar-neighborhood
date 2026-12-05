@@ -650,7 +650,7 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
       )}
       {change === "too_low" && <p className="text-sm text-destructive">{t("pos.too_low")}</p>}
       {uncertain && (
-        <p role="status" className="rounded-md bg-gold-soft/60 p-2 text-sm">
+        <p role="status" className="notice bg-gold-soft text-sm text-gold-foreground">
           {t("pos.locked")}
         </p>
       )}
@@ -839,7 +839,7 @@ function PosDay({ shopId }: { shopId: string }) {
       {day && !day.sales.length ? (
         <EmptyState text={t("pos.no_sales")} />
       ) : (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="surface divide-y shadow-marketplace">
           {(day?.sales ?? []).map((s) => (
             <li key={s.id} className="flex items-center gap-2 p-3">
               <Link
@@ -930,9 +930,7 @@ function VoidDialog({ id, onClose }: { id: string | null; onClose: (ok: boolean)
             />
             {t("pos.void_back")}
           </label>
-          <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">
-            {t("pos.void_note")}
-          </p>
+          <p className="notice bg-muted text-xs text-muted-foreground">{t("pos.void_note")}</p>
           <Button
             variant="destructive"
             className="h-11 w-full"

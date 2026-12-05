@@ -11,7 +11,16 @@
 @import "@fontsource/fraunces/latin-700.css";
 @import "./components/site/home-layout.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark {
+  &:is(.dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:is(:root:not(.light) *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --font-sans:
@@ -36,6 +45,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
+  --color-brand-action: var(--brand-action);
+  --color-brand-action-hover: var(--brand-action-hover);
   --color-heading: var(--heading);
   --color-price: var(--price);
   --color-forest: var(--forest);
@@ -75,6 +86,7 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.5rem;
   --background: var(--brand-surface);
   --page-canvas: #f3f7f2;
@@ -100,6 +112,8 @@
   --popover: var(--surface);
   --popover-foreground: var(--foreground);
   --primary: #006b2d;
+  --brand-action: var(--primary);
+  --brand-action-hover: var(--primary-hover);
   --primary-hover: #005022;
   --heading: #00451c;
   --price: #005d20;
@@ -206,12 +220,16 @@
 }
 
 @utility field-select {
-  @apply min-h-11 rounded-xl border border-hairline bg-surface px-3 text-sm text-foreground;
+  @apply min-h-11 rounded-xl border border-input bg-surface px-3 text-sm text-foreground;
 
   &:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+}
+
+@utility notice {
+  @apply rounded-xl border border-hairline p-3;
 }
 
 @utility lift {
@@ -315,9 +333,13 @@ select {
 
 /* Shared physical bar dimensions: POS never covers the phone navigation. */
 :root {
-  --bottom-nav-height: calc(
-    4rem + 1px + max(0.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))
+  --floating-nav-gap: 0.625rem;
+  --floating-nav-padded-height: 4rem;
+  --floating-nav-inner-inset: 0.25rem;
+  --floating-nav-bottom: calc(
+    var(--floating-nav-gap) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
   );
+  --bottom-nav-height: calc(var(--floating-nav-padded-height) + 2px + var(--floating-nav-bottom));
   --shell-header-height: calc(
     4rem + 1px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))
   );
@@ -349,36 +371,80 @@ select {
   padding-bottom: max(1.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
-.dark {
-  --background: oklch(0.17 0.008 155);
+@utility dark-theme {
+  color-scheme: dark;
+  --background: #111a15;
   --page-canvas: var(--background);
-  --surface: oklch(0.21 0.008 155);
-  --foreground: oklch(0.94 0.005 150);
+  --surface: #1d2a22;
+  --foreground: #eaf3eb;
   --card-foreground: var(--foreground);
   --popover: var(--surface);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.74 0.08 155);
-  --primary-hover: oklch(0.8 0.08 155);
-  --heading: oklch(0.9 0.04 155);
-  --price: oklch(0.82 0.1 155);
+  --primary: #8bd4a4;
+  --primary-hover: #a5e6ba;
+  --brand-action: #006b2d;
+  --brand-action-hover: #005a28;
+  --heading: var(--foreground);
+  --price: var(--primary);
   --hero-sky: var(--primary-soft);
-  --primary-foreground: oklch(0.19 0.015 155);
-  --primary-soft: oklch(0.28 0.035 155);
-  --forest: var(--primary-soft);
-  --hairline: oklch(0.32 0.006 150);
-  --input: oklch(0.38 0.008 150);
-  --muted: oklch(0.25 0.007 155);
-  --muted-foreground: oklch(0.73 0.008 150);
+  --hero-wash: linear-gradient(
+    90deg,
+    rgb(17 26 21 / 96%),
+    rgb(17 26 21 / 80%) 38%,
+    rgb(17 26 21 / 65%) 52%,
+    transparent 71%
+  );
+  --hero-wash-mobile: linear-gradient(
+    90deg,
+    rgb(17 26 21 / 96%),
+    rgb(17 26 21 / 82%) 49%,
+    rgb(17 26 21 / 69%) 61%,
+    transparent 75%
+  );
+  --primary-foreground: var(--background);
+  --primary-soft: #294536;
+  --forest: #173b28;
+  --hairline: #35483c;
+  --input: #667f6e;
+  --muted: #23332a;
+  --muted-foreground: #a8b8ac;
   --secondary: var(--muted);
   --secondary-foreground: var(--foreground);
   --accent: var(--primary-soft);
   --accent-foreground: var(--primary);
   --sage: var(--primary-soft);
   --ivory: var(--background);
-  --gold-soft: oklch(0.3 0.035 85);
-  --gold-foreground: oklch(0.87 0.06 85);
-  --success: oklch(0.74 0.1 150);
+  --gold-soft: #392e19;
+  --gold-foreground: #f7d58d;
+  --destructive: #f5a39d;
+  --destructive-foreground: #281313;
+  --success: var(--primary);
+  --warning: var(--gold);
+  --overlay: rgb(0 0 0 / 65%);
+  --shadow-marketplace-v: 0 3px 14px rgb(0 0 0 / 25%);
+  --shadow-soft-v: 0 1px 3px rgb(0 0 0 / 24%);
+  --shadow-lift-v: 0 8px 26px rgb(0 0 0 / 38%);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--hairline);
+  --sidebar-ring: var(--ring);
   --ring: var(--primary);
+}
+.dark {
+  @apply dark-theme;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    @apply dark-theme;
+  }
+}
+/* Solid gold badges use dark ink in both palettes. Soft gold notices inherit their theme ink. */
+.bg-gold {
+  --gold-foreground: #202820;
 }
 input[inputmode="numeric"],
 input[type="number"],
@@ -465,13 +531,6 @@ html:lang(en) .homepage-hero-copy h1 {
 @media (width < 768px) {
   .mobile-home-shell {
     --home-canvas: var(--page-canvas);
-    --home-nav-gap: 0.625rem;
-    --home-nav-height: 4rem;
-    --home-nav-inner-inset: 0.25rem;
-    --home-nav-bottom: calc(
-      var(--home-nav-gap) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
-    );
-
     background: var(--home-canvas);
   }
   .mobile-home-shell .site-header {
@@ -481,42 +540,42 @@ html:lang(en) .homepage-hero-copy h1 {
   .mobile-home-shell .home-logo-row {
     height: 3.5rem;
   }
-  .mobile-home-shell > main {
+  .page-main {
     /* Leave room for the fixed pill and a small gap below the last action. */
-    padding-bottom: calc(var(--home-nav-height) + 2px + var(--home-nav-bottom) + 0.75rem);
+    padding-bottom: calc(var(--bottom-nav-height) + 0.75rem);
   }
-  .home-bottom-nav {
-    inset-inline-start: max(var(--home-nav-gap), env(safe-area-inset-left, 0px));
-    inset-inline-end: max(var(--home-nav-gap), env(safe-area-inset-right, 0px));
-    bottom: var(--home-nav-bottom);
+  .floating-bottom-nav {
+    inset-inline-start: max(var(--floating-nav-gap), env(safe-area-inset-left, 0px));
+    inset-inline-end: max(var(--floating-nav-gap), env(safe-area-inset-right, 0px));
+    bottom: var(--floating-nav-bottom);
     background: transparent;
   }
-  .home-bottom-nav::before {
+  .floating-bottom-nav::before {
     content: "";
     position: fixed;
     z-index: -1;
     inset: auto 0 0;
-    height: calc(var(--home-nav-bottom) + var(--home-nav-height) + 1rem);
+    height: calc(var(--bottom-nav-height) + 0.875rem);
     pointer-events: none;
     background: linear-gradient(
       to bottom,
       transparent,
-      color-mix(in oklab, var(--home-canvas) 82%, transparent) 45%,
-      var(--home-canvas) 90%
+      color-mix(in oklab, var(--page-canvas) 82%, transparent) 45%,
+      var(--page-canvas) 90%
     );
   }
-  .home-bottom-nav > ul {
-    padding: var(--home-nav-inner-inset);
+  .floating-bottom-nav > ul {
+    padding: var(--floating-nav-inner-inset);
     border-color: var(--hairline);
     background-color: var(--card);
     box-shadow: 0 8px 24px color-mix(in oklab, var(--scrim) 16%, transparent);
   }
-  .home-nav-tab {
-    height: calc(var(--home-nav-height) - 2 * var(--home-nav-inner-inset));
+  .floating-nav-tab {
+    height: calc(var(--floating-nav-padded-height) - 2 * var(--floating-nav-inner-inset));
     font-size: 0.6875rem;
     line-height: 1rem;
   }
-  .home-nav-tab[aria-current="page"]::after {
+  .floating-nav-tab[data-selected]::after {
     content: "";
     position: absolute;
     bottom: 0.25rem;
@@ -531,6 +590,17 @@ html:lang(en) .homepage-hero-copy h1 {
 }
 .catalog-filter-footer {
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+@media (width >= 768px) {
+  .catalog-filter-sheet {
+    inset-inline: auto max(1rem, calc((100vw - 77rem) / 2));
+    bottom: 1rem;
+    width: min(28rem, calc(100% - 2rem));
+    overflow: hidden;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-lift-v);
+  }
 }
 @utility storefront-scroll {
   scrollbar-width: none;

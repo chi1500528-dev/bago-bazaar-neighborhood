@@ -28,6 +28,7 @@ export function ProductBrowser({
   onFiltersChange,
   appliedSort,
   onSortChange,
+  searchHeaderFilters = false,
   emptyAction,
 }: CatalogScope & {
   shopCategories?: { id: string; name: string }[];
@@ -35,6 +36,7 @@ export function ProductBrowser({
   onFiltersChange?: (filters: CatalogFilters) => void;
   appliedSort?: CatalogSort;
   onSortChange?: (sort: CatalogSort) => void;
+  searchHeaderFilters?: boolean;
   emptyAction?: ReactNode;
 }) {
   const { t, pick } = useApp();
@@ -136,7 +138,10 @@ export function ProductBrowser({
             categories={filterCategories}
             shopCategories={Boolean(shopId)}
             trigger={
-              <Button variant="outline" className="shrink-0 lg:hidden">
+              <Button
+                variant="outline"
+                className={searchHeaderFilters ? "shrink-0 md:hidden" : "shrink-0 lg:hidden"}
+              >
                 <SlidersHorizontal className="size-4" />
                 {t("filter.title")}
                 {active.length > 0 && <span className="tabular-nums">({active.length})</span>}

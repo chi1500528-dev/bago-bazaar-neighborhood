@@ -390,41 +390,24 @@ export function BottomNav({ mobileHome = false }: { mobileHome?: boolean } = {})
   return (
     <nav
       className={cn(
-        "marketplace-bottom-nav fixed inset-x-0 bottom-0 z-40 md:hidden",
-        mobileHome ? "home-bottom-nav" : "border-t",
+        "marketplace-bottom-nav floating-bottom-nav fixed inset-x-0 bottom-0 z-40 md:hidden",
+        mobileHome && "home-bottom-nav",
       )}
-      style={
-        mobileHome
-          ? undefined
-          : {
-              paddingBottom:
-                "max(0.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
-            }
-      }
     >
-      <ul
-        className={cn(
-          "grid grid-cols-5 bg-card shadow-marketplace",
-          mobileHome ? "rounded-[2rem] border border-hairline/80" : "mx-2 rounded-2xl",
-        )}
-      >
+      <ul className="grid grid-cols-5 rounded-[2rem] border border-hairline/80 bg-card shadow-marketplace">
         {items.map((it) => (
           <li key={it.to}>
             <Link
               to={it.to}
+              data-selected={it.active || undefined}
               className={cn(
                 "relative flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 py-0.5 text-xs leading-[18px]",
-                mobileHome && "home-nav-tab rounded-[1.65rem]",
-                mobileHome && it.active && "bg-primary-soft",
+                "floating-nav-tab rounded-[1.65rem]",
+                it.active && "bg-primary-soft",
                 it.active ? "font-semibold text-primary" : "font-medium text-foreground/70",
               )}
             >
-              <span
-                className={cn(
-                  "grid h-7 w-11 place-items-center rounded-full",
-                  it.active && !mobileHome && "bg-primary-soft",
-                )}
-              >
+              <span className="grid h-7 w-11 place-items-center rounded-full">
                 <it.icon className="size-5" strokeWidth={it.active ? 2.4 : 2} />
               </span>
               <span className="max-w-full whitespace-nowrap px-0.5 text-center">{it.label}</span>
@@ -519,33 +502,7 @@ function BackButton() {
   );
 }
 
-function MobileUtilityLinks() {
-  const { t } = useApp();
-  return (
-    <>
-      {(
-        [
-          ["/help", "footer.help"],
-          ["/contact", "footer.contact"],
-          ["/terms", "footer.terms"],
-          ["/privacy", "footer.privacy"],
-        ] as const
-      ).map(([to, key]) => (
-        <Button
-          key={to}
-          variant="link"
-          asChild
-          className="min-w-0 justify-start px-0 text-left text-xs"
-        >
-          <Link to={to}>{t(key)}</Link>
-        </Button>
-      ))}
-    </>
-  );
-}
-
 export function PageShell({ children }: { children: ReactNode }) {
-  const { t } = useApp();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const mobileHome = path === "/";
   return (
@@ -556,20 +513,10 @@ export function PageShell({ children }: { children: ReactNode }) {
       )}
     >
       <Header key={mobileHome ? "home" : "shared"} mobileHome={mobileHome} />
-      <main className="container-page min-w-0 flex-1 pb-8">
+      <main className="page-main container-page min-w-0 flex-1 pb-8">
         <BackButton />
         {children}
       </main>
-      {!mobileHome && (
-        <div className="container-page pb-24 md:hidden">
-          <nav
-            aria-label={t("footer.utilities")}
-            className="grid grid-cols-2 gap-x-3 border-t py-4"
-          >
-            <MobileUtilityLinks />
-          </nav>
-        </div>
-      )}
       <Footer />
       <BottomNav mobileHome={mobileHome} />
     </div>

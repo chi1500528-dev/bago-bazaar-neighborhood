@@ -291,6 +291,7 @@ it("opens catalog results from Home with or without a query and clears only appl
   catalog.range
     .mockResolvedValueOnce({ data: [{ id: "1", name: "Lower-priced result" }], error: null })
     .mockResolvedValueOnce({ data: [{ id: "2", name: "Filtered kettle" }], error: null })
+    .mockResolvedValueOnce({ data: [{ id: "2", name: "Filtered kettle" }], error: null })
     .mockResolvedValueOnce({ data: [{ id: "3", name: "Other kettle" }], error: null });
   const root = createRootRoute();
   const home = createRoute({ getParentRoute: () => root, path: "/", component: MobileHomeSearch });
@@ -312,7 +313,8 @@ it("opens catalog results from Home with or without a query and clears only appl
   );
 
   const openFilters = async () => {
-    fireEvent.click(await screen.findByRole("button", { name: /^Filter products/ }));
+    const search = await screen.findByRole("searchbox");
+    fireEvent.click(within(search.parentElement!).getByRole("button", { name: "Filter products" }));
     return within(await screen.findByRole("dialog", { name: "Filter products" }));
   };
   const apply = (sheet: Awaited<ReturnType<typeof openFilters>>) =>
@@ -348,12 +350,19 @@ it("opens catalog results from Home with or without a query and clears only appl
   expect(catalog.lower).toHaveBeenCalledWith("price", 500);
   expect(catalog.search).toHaveBeenCalledWith("name.ilike.%kettle%,description.ilike.%kettle%");
 
+  fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), {
+    target: { value: "price_desc" },
+  });
+  await waitFor(() => expect(router.state.location.search).toMatchObject({ sort: "price_desc" }));
+  expect(await screen.findByText("Filtered kettle")).toBeVisible();
+
   sheet = await openFilters();
   fireEvent.click(sheet.getByRole("button", { name: "Clear all" }));
   await dismiss();
   expect(screen.getByText("Filtered kettle")).toBeVisible();
   expect(screen.getByRole("button", { name: "Remove filter: Min: 500" })).toBeVisible();
   expect(screen.getByRole("searchbox")).toHaveValue("kettle");
+  expect(router.state.location.search).toMatchObject({ q: "kettle", sort: "price_desc" });
 
   sheet = await openFilters();
   fireEvent.click(sheet.getByRole("button", { name: "Clear all" }));

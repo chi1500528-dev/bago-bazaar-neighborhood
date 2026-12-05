@@ -16,7 +16,15 @@
 - The mobile homepage at `8849201` is the final visual reference for the app. Its mobile rendering at `335ef76` is the current equivalent. These checkpoints supersede older conflicting visual instructions and mockups. Preserve the mobile homepage as approved.
 - The 390 px Myanmar and English reference captures are in the local review folder `Bago Market Repair Review/screenshots/approved-homepage-full-page`.
 - Use the same pale sage page canvas, white cards, existing primary green, local Myanmar and English fonts, and shared spacing, radii, shadows and controls across viewport sizes. Keep each page's layout and workflow, including the desktop homepage hero, category art and green footer.
-- Keep scenic artwork inside approved content such as the homepage hero. The page canvas and areas behind footers use the shared theme without scenic artwork. Preserve the existing dark-mode token overrides.
+- Keep scenic artwork inside approved content such as the homepage hero. The page canvas and areas behind footers use the shared theme without scenic artwork.
+
+## Final shared design requirements
+
+- Preserve the approved light-mode mobile and desktop Home at `8fdbd12`, including their artwork and layouts. Extend the approved floating mobile navigation to interior pages while keeping Home's navigation and the role-specific tabs, states and badges. Reserve only the clearance needed for the navigation, safe area and fixed actions. Keep Help, Contact, Terms and Privacy in Account, and keep the green desktop footer.
+- Place the desktop filter beside the search field on Search. It uses the existing catalog filter sheet, URL state and sort controls. Preserve the keyword and applied filters on dismissal, and keep the effective-price backend draft separate.
+- Use semantic theme tokens throughout light and dark modes. Dark mode follows the system preference. Use `#111A15` for the canvas, `#1D2A22` for cards, `#294536` for selected surfaces, `#006B2D` for brand actions, `#8BD4A4` for accents, `#EAF3EB` and `#A8B8AC` for text, `#35483C` for structural borders, and `#F5B323` for gold. Use stronger borders and appropriate text colors where contrast requires them. Keep the original logo legible on a light brand surface where needed.
+- Use shared form controls, panels and notices for Address and Checkout fields, Order Details, merchant POS and Reports, and Administration tabs and Promotions. Preserve their business behavior and navigation.
+- Review shared design changes in Myanmar and English on desktop and mobile, including dark mode. Verify mobile clearance, desktop filter behavior and light Home visual parity with focused checks before a review checkpoint.
 
 ## Architecture rules
 

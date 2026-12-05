@@ -194,7 +194,7 @@ export function OrderDetail({
         <div
           className={
             as === "customer"
-              ? "rounded-lg border bg-card p-4 text-sm leading-relaxed space-y-2"
+              ? "surface space-y-2 p-4 text-sm leading-relaxed shadow-marketplace"
               : "space-y-2 border-t py-4 text-sm leading-relaxed"
           }
         >
@@ -236,7 +236,7 @@ export function OrderDetail({
         </div>
         <div
           className={
-            as === "customer" ? "rounded-lg border bg-card p-4 text-sm" : "border-t py-4 text-sm"
+            as === "customer" ? "surface p-4 text-sm shadow-marketplace" : "border-t py-4 text-sm"
           }
         >
           <p className="mb-2 font-semibold">{t("orders.history")}</p>
@@ -252,7 +252,7 @@ export function OrderDetail({
           </ol>
         </div>
       </div>
-      <div className={as === "customer" ? "rounded-lg border bg-card p-4" : "border-y py-4"}>
+      <div className={as === "customer" ? "surface p-4 shadow-marketplace" : "border-y py-4"}>
         <p className="mb-3 font-semibold">{t("orders.items")}</p>
         <ul className="divide-y">
           {o.order_items.map((it) => (

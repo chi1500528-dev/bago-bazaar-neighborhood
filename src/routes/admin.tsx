@@ -113,7 +113,7 @@ function Admin() {
         value={tab}
         onValueChange={(value) => void navigate({ search: { tab: value as AdminTab } })}
       >
-        <TabsList className="flex h-auto flex-wrap justify-start gap-1 border border-hairline bg-surface shadow-marketplace [&_[data-state=active]]:bg-primary-soft [&_[data-state=active]]:text-primary [&_[data-state=active]]:shadow-none">
+        <TabsList className="grid h-auto grid-cols-3 gap-1 border border-hairline bg-surface shadow-marketplace sm:flex sm:flex-wrap sm:justify-start max-sm:[&_[role=tab]]:min-w-0 max-sm:[&_[role=tab]]:px-1.5 max-sm:[&_[role=tab]]:wrap-anywhere [&_[data-state=active]]:bg-primary-soft [&_[data-state=active]]:text-primary [&_[data-state=active]]:shadow-none">
           <TabsTrigger value="overview">{t("admin.overview")}</TabsTrigger>
           <TabsTrigger value="shops">{t("admin.shops")}</TabsTrigger>
           <TabsTrigger value="products">{t("admin.products")}</TabsTrigger>

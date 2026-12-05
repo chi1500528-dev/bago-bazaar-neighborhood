@@ -50,7 +50,7 @@ export function MerchantReports({
   const ok = validRange(range);
   return (
     <div className="space-y-4">
-      <div className="space-y-3 rounded-2xl border border-border/70 bg-card p-4">
+      <div className="surface space-y-3 p-4 shadow-marketplace">
         <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1 [scrollbar-width:none]">
           {RANGE_PRESETS.map((p) => (
             <Button
@@ -121,7 +121,7 @@ function Note({
 }) {
   return (
     <p
-      className={`flex gap-2 rounded-md p-3 text-xs ${tone === "gold" ? "bg-gold-soft text-gold-foreground" : "bg-muted text-muted-foreground"}`}
+      className={`notice flex gap-2 text-xs ${tone === "gold" ? "bg-gold-soft text-gold-foreground" : "bg-muted text-muted-foreground"}`}
     >
       <Info className="mt-0.5 size-4 shrink-0" />
       {children}
@@ -133,7 +133,7 @@ function Top({ rows }: { rows: TopRow[] }) {
   const { t, lang } = useApp();
   if (!rows.length) return null;
   return (
-    <div className="border-t py-5">
+    <div className="surface p-4 shadow-marketplace">
       <h3 className="mb-2 font-semibold">{t("rep.top")}</h3>
       <table className="w-full text-sm">
         <thead>
@@ -143,7 +143,7 @@ function Top({ rows }: { rows: TopRow[] }) {
             <th className="font-normal text-right">{t("rep.amount")}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y">
           {sortTop(rows).map((r) => (
             <tr key={r.name} className="border-t">
               <td className="py-1.5 pr-2">{r.name}</td>

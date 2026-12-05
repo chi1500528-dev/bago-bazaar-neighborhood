@@ -29,6 +29,8 @@ export function Logo({ compact = false, onDark = false }: { compact?: boolean; o
       aria-label={t("brand.name")}
       className={cn(
         "flex min-w-0 max-w-full items-center",
+        !onDark &&
+          "dark:rounded-sm dark:bg-brand-surface dark:outline-4 dark:outline-brand-surface",
         onDark && "w-fit rounded-lg bg-brand-surface px-3 py-2",
       )}
     >
