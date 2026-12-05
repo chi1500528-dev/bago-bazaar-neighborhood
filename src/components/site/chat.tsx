@@ -1,130 +1,297 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircle, Send } from "lucide-react";
-import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
+import {
+  advanceChatRead,
+  compareTime,
+  conversationCursor,
+  deliverMessage,
+  getConversationPage,
+  getMessagePage,
+  getOrCreateConversation,
+  inboxKey,
+  isUnread,
+  mergeChatRows,
+  messageCursor,
+  readField,
+  recordNotificationRead,
+  threadKey,
+  type ChatScope,
+  type ChatSide,
+  type Conversation,
+  type Message,
+  type MessageIntent,
+} from "@/lib/chat-data";
+import { useChatPages } from "@/lib/use-chat-pages";
+import { ErrorBox } from "@/components/site/bits";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-export type Conversation = {
-  id: string;
-  shop_id: string;
-  customer_id: string;
-  customer_name: string | null;
-  last_message: string | null;
-  last_message_at: string;
-  customer_last_read: string;
-  shop_last_read: string;
-  shops?: { name: string; slug: string } | null;
-};
-type Msg = {
-  id: string;
-  sender_id: string;
-  body: string;
-  created_at: string;
-  product_id: string | null;
-};
+const POLL = 4000; // Same-origin Supabase relay does not carry Realtime sockets.
 
-const POLL = 4000; // Realtime is not relayed on blocked networks, so poll.
-
-export function ChatThread({
-  conversationId,
-  side,
-  product,
-}: {
+type ProductRef = { id: string; name: string };
+type ThreadProps = {
   conversationId: string;
-  side: "customer" | "shop";
-  product?: { id: string; name: string } | null;
-}) {
-  const { t, session } = useApp();
+  side: ChatSide;
+  shopId: string;
+  product?: ProductRef | null;
+  onRead?: (timestamp: string) => void;
+};
+
+function getIntent(key: string): MessageIntent | null {
+  try {
+    const saved: Partial<MessageIntent> | null = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    return saved &&
+      typeof saved.id === "string" &&
+      typeof saved.body === "string" &&
+      typeof saved.draft === "string" &&
+      (saved.productId === null || typeof saved.productId === "string")
+      ? { id: saved.id, body: saved.body, draft: saved.draft, productId: saved.productId }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepIntent(key: string, intent: MessageIntent | null) {
+  try {
+    if (intent) sessionStorage.setItem(key, JSON.stringify(intent));
+    else sessionStorage.removeItem(key);
+  } catch {
+    // Retry remains available in this open thread if browser storage is blocked.
+  }
+}
+
+export function ChatThread(props: ThreadProps) {
+  const { session } = useApp();
+  if (!session) return null;
+  const scope = { account: session.user.id, side: props.side, shopId: props.shopId };
+  return (
+    <Thread
+      key={JSON.stringify(threadKey(scope, props.conversationId))}
+      {...props}
+      scope={scope}
+      token={session.access_token}
+    />
+  );
+}
+
+function Thread({
+  scope,
+  token,
+  conversationId,
+  product,
+  onRead,
+}: ThreadProps & { scope: ChatScope; token: string }) {
+  const { t, lang } = useApp();
   const qc = useQueryClient();
-  const me = session?.user.id;
-  const [text, setText] = useState("");
+  const key = threadKey(scope, conversationId);
+  const storageKey = `bm.chat.send:${JSON.stringify(key)}`;
+  const [pending, setPending] = useState(() => getIntent(storageKey));
+  const [text, setText] = useState(() => pending?.draft ?? "");
   const [attach, setAttach] = useState(product ?? null);
-  const end = useRef<HTMLDivElement>(null);
-  const msgs = useQuery({
-    queryKey: ["messages", conversationId],
-    refetchInterval: POLL,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("messages")
-        .select("id, sender_id, body, created_at, product_id")
-        .eq("conversation_id", conversationId)
-        .order("created_at")
-        .limit(500);
-      if (error) throw error;
-      return data as Msg[];
-    },
-  });
-  const count = msgs.data?.length ?? 0;
+  const [delivery, setDelivery] = useState<
+    "idle" | "sending" | "sent" | "rejected" | "unconfirmed"
+  >(pending ? "unconfirmed" : "idle");
+  const [confirmed, setConfirmed] = useState<Message[]>([]);
+  const sending = useRef(false);
+  const reading = useRef(false);
+  const readThrough = useRef<string | null>(null);
+  const follow = useRef(true);
+  const scrollBox = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{ id: string; top: number } | null>(null);
+  const [atBottom, setAtBottom] = useState(false);
+  const [visible, setVisible] = useState(() => typeof document !== "undefined" && !document.hidden);
+  const history = useChatPages(
+    key,
+    messageCursor,
+    (request, signal) => getMessagePage(token, conversationId, request, signal),
+    POLL,
+  );
+  const rows = mergeChatRows(messageCursor, history.records, confirmed);
+  const latest = rows[0];
+  const oldestId = rows.at(-1)?.id;
+  const lastTimestamp = latest?.created_at;
+  const lastId = latest?.id;
+
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-    if (count)
-      supabase
-        .from("conversations")
-        .update(
-          side === "customer"
-            ? { customer_last_read: new Date().toISOString() }
-            : { shop_last_read: new Date().toISOString() },
-        )
-        .eq("id", conversationId)
-        .then(() => qc.invalidateQueries({ queryKey: ["conversations"] }));
-  }, [count, conversationId, side, qc]);
-  const send = useMutation({
-    mutationFn: async () => {
-      const body = (attach ? `[${attach.name}]\n` : "") + text.trim();
-      const { error } = await supabase.from("messages").insert({
-        conversation_id: conversationId,
-        body,
-        product_id: attach?.id ?? null,
-        sender_id: me!,
+    const change = () => setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", change);
+    return () => document.removeEventListener("visibilitychange", change);
+  }, []);
+
+  const measure = () => {
+    const box = scrollBox.current;
+    if (!box) return;
+    const bottom = box.scrollHeight - box.scrollTop - box.clientHeight <= 8;
+    follow.current = bottom;
+    setAtBottom(bottom);
+  };
+
+  useLayoutEffect(() => {
+    const box = scrollBox.current;
+    if (!box) return;
+    const saved = anchor.current;
+    anchor.current = null;
+    if (saved) {
+      const node = [...box.querySelectorAll<HTMLElement>("[data-chat-message]")].find(
+        (el) => el.dataset["chatMessage"] === saved.id,
+      );
+      if (node) box.scrollTop += node.getBoundingClientRect().top - saved.top;
+    } else if (follow.current) {
+      box.scrollTop = box.scrollHeight;
+    }
+    measure();
+  }, [lastId, oldestId, history.hasOlder, delivery]);
+
+  useEffect(() => {
+    if (
+      !atBottom ||
+      !visible ||
+      !lastTimestamp ||
+      reading.current ||
+      (readThrough.current && compareTime(lastTimestamp, readThrough.current) <= 0)
+    )
+      return;
+    reading.current = true;
+    void advanceChatRead(scope, token, conversationId, lastTimestamp)
+      .then(() => {
+        readThrough.current = lastTimestamp;
+        onRead?.(lastTimestamp);
+        void recordNotificationRead(qc, scope.account, conversationId, scope.side, lastTimestamp);
+      })
+      .catch(() => {
+        /* Keep unread state until the server acknowledges the update. */
+      })
+      .finally(() => {
+        reading.current = false;
       });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      setText("");
-      setAttach(null);
-      qc.invalidateQueries({ queryKey: ["messages", conversationId] });
-      qc.invalidateQueries({ queryKey: ["conversations"] });
-    },
-    onError: () => toast.error(t("err.generic")),
-  });
-  const fmt = (s: string) =>
-    new Date(s).toLocaleString([], {
+  }, [
+    atBottom,
+    visible,
+    lastTimestamp,
+    history.newest.dataUpdatedAt,
+    scope,
+    token,
+    conversationId,
+    qc,
+    onRead,
+  ]);
+
+  const loadOlder = () =>
+    void history.loadOlder(() => {
+      const box = scrollBox.current;
+      if (!box) return;
+      const top = box.getBoundingClientRect().top;
+      const first = [...box.querySelectorAll<HTMLElement>("[data-chat-message]")].find(
+        (node) => node.getBoundingClientRect().bottom > top,
+      );
+      const id = first?.dataset["chatMessage"];
+      if (id && first) anchor.current = { id, top: first.getBoundingClientRect().top };
+    });
+
+  const attachmentPrefix = attach ? `[${attach.name}]\n` : "";
+  const send = async () => {
+    if (sending.current || (!pending && !text.trim())) return;
+    const intent = pending ?? {
+      id: crypto.randomUUID(),
+      body: attachmentPrefix + text.trim(),
+      productId: attach?.id ?? null,
+      draft: text,
+    };
+    sending.current = true;
+    setPending(intent);
+    keepIntent(storageKey, intent);
+    setDelivery("sending");
+    try {
+      const result = await deliverMessage(scope, token, conversationId, intent);
+      setDelivery(result.status);
+      if (result.status === "unconfirmed") return;
+      keepIntent(storageKey, null);
+      setPending(null);
+      if (result.status === "sent") {
+        follow.current = true;
+        setConfirmed((sent) => [...sent, result.message]);
+        setText("");
+        setAttach(null);
+        void qc.invalidateQueries({ queryKey: key, exact: true });
+        void qc.invalidateQueries({ queryKey: inboxKey(scope), exact: true });
+        void qc.invalidateQueries({ queryKey: ["notify-feed", scope.account], exact: true });
+      }
+    } finally {
+      sending.current = false;
+    }
+  };
+
+  const fmt = (value: string) =>
+    new Date(value).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
       month: "short",
       day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
     });
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
-        {msgs.isLoading && (
-          <p className="text-center text-sm text-muted-foreground">{t("common.loading")}</p>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={scrollBox}
+        onScroll={measure}
+        role="region"
+        aria-label={t("chat.title")}
+        tabIndex={0}
+        className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-4 [overflow-anchor:none]"
+      >
+        {history.newest.isPending && !rows.length && (
+          <p role="status" className="text-center text-sm text-muted-foreground">
+            {t("common.loading")}
+          </p>
         )}
-        {count === 0 && !msgs.isLoading && (
+        {history.newest.isError && <ErrorBox onRetry={() => void history.newest.refetch()} />}
+        {history.newest.isSuccess && !rows.length && (
           <p className="py-8 text-center text-sm text-muted-foreground">{t("chat.empty")}</p>
         )}
-        {msgs.data?.map((m) => {
-          const mine = m.sender_id === me;
+        {history.hasOlder && (
+          <div className="text-center">
+            {history.olderError && (
+              <p role="alert" className="text-sm text-destructive">
+                {t("common.error")}
+              </p>
+            )}
+            <Button size="sm" variant="outline" disabled={history.loadingOlder} onClick={loadOlder}>
+              {t(
+                history.loadingOlder
+                  ? "common.loading"
+                  : history.olderError
+                    ? "common.retry"
+                    : "chat.older",
+              )}
+            </Button>
+          </div>
+        )}
+        {[...rows].reverse().map((message) => {
+          const mine = message.sender_id === scope.account;
           return (
-            <div key={m.id} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
+            <div
+              key={message.id}
+              data-chat-message={message.id}
+              className={cn("flex flex-col", mine ? "items-end" : "items-start")}
+            >
               <div
                 className={cn(
-                  "max-w-[80%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2 text-sm",
+                  "max-w-[85%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2 text-sm",
                   mine
                     ? "rounded-br-sm bg-primary text-primary-foreground"
                     : "rounded-bl-sm bg-muted text-foreground",
                 )}
               >
-                {m.body}
-                {m.product_id && (
+                {message.body}
+                {message.product_id && (
                   <Link
                     to="/p/$id"
-                    params={{ id: m.product_id }}
+                    params={{ id: message.product_id }}
                     className={cn(
                       "mt-1 block text-xs underline",
                       mine ? "text-primary-foreground/90" : "text-primary",
@@ -134,132 +301,149 @@ export function ChatThread({
                   </Link>
                 )}
               </div>
-              <span className="mt-0.5 px-1 text-[11px] text-muted-foreground">
-                {fmt(m.created_at)}
-              </span>
+              <time
+                dateTime={message.created_at}
+                className="mt-0.5 px-1 text-xs text-muted-foreground"
+              >
+                {fmt(message.created_at)}
+              </time>
             </div>
           );
         })}
-        <div ref={end} />
       </div>
       <form
-        className="border-t bg-card p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim() && !send.isPending) send.mutate();
+        className="shrink-0 border-t bg-card p-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void send();
         }}
       >
-        {attach && (
+        {attach && !pending && (
           <div className="mb-2 flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-1.5 text-xs">
             <span className="truncate">
               {t("chat.about")}: <b>{attach.name}</b>
             </span>
             <button
               type="button"
-              className="text-muted-foreground"
+              className="min-h-8 min-w-8 text-muted-foreground"
               onClick={() => setAttach(null)}
-              aria-label="×"
+              aria-label={t("chat.remove_attachment")}
             >
               ×
             </button>
           </div>
         )}
-        <div className="flex gap-2">
+        {delivery !== "idle" && (
+          <p
+            role="status"
+            className={cn(
+              "mb-2 text-xs",
+              delivery === "rejected" || delivery === "unconfirmed"
+                ? "text-destructive"
+                : "text-muted-foreground",
+            )}
+          >
+            {t(
+              delivery === "rejected"
+                ? "chat.send_error"
+                : delivery === "unconfirmed"
+                  ? "chat.send_unconfirmed"
+                  : delivery === "sending"
+                    ? "chat.sending"
+                    : "chat.sent",
+            )}
+          </p>
+        )}
+        <div className="flex items-center gap-2">
           <input
             value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={1900}
+            onChange={(event) => {
+              setText(event.target.value);
+              setDelivery("idle");
+            }}
+            maxLength={Math.max(0, Math.min(1900, 2000 - attachmentPrefix.length))}
+            aria-label={t("chat.placeholder")}
             placeholder={t("chat.placeholder")}
-            className="h-11 min-w-0 flex-1 rounded-full border bg-background px-4 text-sm outline-none focus:border-primary"
+            readOnly={!!pending}
+            className="h-11 min-w-0 flex-1 rounded-full border bg-background px-4 text-sm focus:border-primary"
           />
-          <Button
-            type="submit"
-            size="icon"
-            className="size-11 shrink-0 rounded-full"
-            disabled={!text.trim() || send.isPending}
-            aria-label={t("chat.send")}
-          >
-            <Send className="size-4" />
-          </Button>
+          {delivery === "unconfirmed" ? (
+            <Button type="submit" size="sm">
+              {t("chat.retry_send")}
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              size="icon"
+              className="size-11 shrink-0 rounded-full"
+              disabled={!text.trim() || !!pending}
+              aria-label={t("chat.send")}
+            >
+              <Send className="size-4" />
+            </Button>
+          )}
         </div>
       </form>
     </div>
   );
 }
 
-/** "Chat with shop" button that opens a drawer. Creates the conversation on first open. */
-export function ChatWithShop({
-  shopId,
-  shopName,
-  ownerId,
-  product,
-  className,
-  iconOnly,
-}: {
+type ShopChatProps = {
   shopId: string;
   shopName: string;
   ownerId?: string;
-  product?: { id: string; name: string };
+  product?: ProductRef;
   className?: string;
   iconOnly?: boolean;
-}) {
+};
+
+export function ChatWithShop(props: ShopChatProps) {
+  const { session } = useApp();
+  if (props.ownerId && session?.user.id === props.ownerId) return null;
+  return (
+    <ShopChat
+      key={JSON.stringify([session?.user.id, props.shopId, props.product?.id])}
+      {...props}
+    />
+  );
+}
+
+function ShopChat({ shopId, shopName, product, className, iconOnly }: ShopChatProps) {
   const { t, session } = useApp();
   const [open, setOpen] = useState(false);
-  const [convId, setConvId] = useState<string | null>(null);
-  if (ownerId && session?.user.id === ownerId) return null;
-  const start = async () => {
-    if (!session) {
-      toast(t("chat.signin"));
-      return;
-    }
-    setOpen(true);
-    if (convId) return;
-    const uid = session.user.id;
-    const found = await supabase
-      .from("conversations")
-      .select("id")
-      .eq("shop_id", shopId)
-      .eq("customer_id", uid)
-      .maybeSingle();
-    if (found.data) {
-      setConvId(found.data.id);
-      return;
-    }
-    const { data: prof } = await supabase
-      .from("profiles")
-      .select("full_name")
-      .eq("id", uid)
-      .maybeSingle();
-    const { data, error } = await supabase
-      .from("conversations")
-      .insert({
-        shop_id: shopId,
-        customer_id: uid,
-        customer_name: prof?.full_name || session.user.email || null,
-        product_id: product?.id ?? null,
-      })
-      .select("id")
-      .single();
-    if (error) {
-      toast.error(t("err.generic"));
-      setOpen(false);
-      return;
-    }
-    setConvId(data.id);
-  };
-  return (
+  const account = session?.user.id ?? "";
+  const conversation = useQuery({
+    queryKey: ["chat-conversation", account, shopId],
+    enabled: open && !!session,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: () =>
+      getOrCreateConversation(
+        { account, side: "customer", shopId },
+        session!.access_token,
+        product?.id,
+        session!.user.email ?? null,
+      ),
+  });
+  const trigger = (
     <>
+      <MessageCircle className={iconOnly ? "size-5" : "size-4"} />
+      {!iconOnly && t("chat.with_shop")}
+    </>
+  );
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
       {session ? (
-        <Button
-          variant="outline"
-          size={iconOnly ? "icon" : "default"}
-          aria-label={t("chat.with_shop")}
-          className={cn("gap-2", className)}
-          onClick={start}
-        >
-          <MessageCircle className={iconOnly ? "size-5" : "size-4"} />
-          {!iconOnly && t("chat.with_shop")}
-        </Button>
+        <SheetTrigger asChild>
+          <Button
+            variant="outline"
+            size={iconOnly ? "icon" : "default"}
+            aria-label={t("chat.with_shop")}
+            className={cn("gap-2", className)}
+          >
+            {trigger}
+          </Button>
+        </SheetTrigger>
       ) : (
         <Button
           asChild
@@ -268,106 +452,183 @@ export function ChatWithShop({
           aria-label={t("chat.with_shop")}
           className={cn("gap-2", className)}
         >
-          <Link to="/auth">
-            <MessageCircle className={iconOnly ? "size-5" : "size-4"} />
-            {!iconOnly && t("chat.with_shop")}
-          </Link>
+          <Link to="/auth">{trigger}</Link>
         </Button>
       )}
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b p-4">
-            <SheetTitle>{shopName}</SheetTitle>
-          </SheetHeader>
-          {convId ? (
-            <ChatThread conversationId={convId} side="customer" product={product ?? null} />
-          ) : (
-            <p className="p-6 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
-          )}
-        </SheetContent>
-      </Sheet>
-    </>
+      <SheetContent side="right" className="flex min-h-0 w-full flex-col gap-0 p-0 sm:max-w-md">
+        <SheetHeader className="shrink-0 border-b p-4">
+          <SheetTitle>{shopName}</SheetTitle>
+        </SheetHeader>
+        {conversation.data ? (
+          <ChatThread
+            conversationId={conversation.data}
+            side="customer"
+            shopId={shopId}
+            product={product ?? null}
+          />
+        ) : conversation.isError ? (
+          <ErrorBox onRetry={() => void conversation.refetch()} />
+        ) : (
+          <p role="status" className="p-6 text-center text-sm text-muted-foreground">
+            {t("common.loading")}
+          </p>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
 
-export function isUnread(c: Conversation, side: "customer" | "shop") {
-  if (!c.last_message) return false;
-  return (
-    new Date(c.last_message_at) >
-    new Date(side === "customer" ? c.customer_last_read : c.shop_last_read)
-  );
+export function ChatInbox({ side, shopId }: { side: ChatSide; shopId?: string }) {
+  const { session } = useApp();
+  if (!session || (side === "shop" && !shopId)) return null;
+  const scope = { account: session.user.id, side, shopId: shopId ?? "" };
+  return <Inbox key={JSON.stringify(inboxKey(scope))} scope={scope} token={session.access_token} />;
 }
 
-/** Inbox list + selected thread. Used by customers (/messages) and merchants (dashboard tab). */
-export function ChatInbox({ side, shopId }: { side: "customer" | "shop"; shopId?: string }) {
-  const { t, session } = useApp();
-  const [sel, setSel] = useState<string | null>(null);
-  const list = useQuery({
-    queryKey: ["conversations", side, shopId ?? session?.user.id],
-    enabled: !!session,
-    refetchInterval: POLL * 2,
-    queryFn: async () => {
-      let q = supabase
-        .from("conversations")
-        .select(
-          "id, shop_id, customer_id, customer_name, last_message, last_message_at, customer_last_read, shop_last_read, shops(name, slug)",
-        )
-        .not("last_message", "is", null)
-        .order("last_message_at", { ascending: false })
-        .limit(100);
-      q = side === "shop" ? q.eq("shop_id", shopId!) : q.eq("customer_id", session!.user.id);
-      const { data, error } = await q;
-      if (error) throw error;
-      return data as unknown as Conversation[];
-    },
-  });
-  const current = list.data?.find((c) => c.id === sel);
-  const title = (c: Conversation) =>
-    side === "shop" ? c.customer_name || t("chat.customer") : (c.shops?.name ?? "");
-  if (list.isLoading)
-    return <p className="py-10 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
-  if (!list.data?.length)
+function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
+  const { t } = useApp();
+  const [selected, setSelected] = useState<Conversation | null>(null);
+  const [read, setRead] = useState<Record<string, string>>({});
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef<string | null>(null);
+  const listBox = useRef<HTMLUListElement>(null);
+  const list = useChatPages(
+    inboxKey(scope),
+    conversationCursor,
+    (request, signal) => getConversationPage(token, scope, request, signal),
+    POLL * 2,
+  );
+  const current = list.records.find((row) => row.id === selected?.id) ?? selected;
+  const selectedId = current?.id ?? null;
+  useLayoutEffect(() => {
+    if (selectedId) heading.current?.focus({ preventScroll: true });
+    else if (previous.current) {
+      const button = [
+        ...(listBox.current?.querySelectorAll<HTMLButtonElement>("[data-conversation]") ?? []),
+      ].find((row) => row.dataset["conversation"] === previous.current);
+      button?.focus();
+    }
+    previous.current = selectedId;
+  }, [selectedId]);
+
+  const title = (row: Conversation) =>
+    scope.side === "shop"
+      ? row.customer_name || t("chat.customer")
+      : row.shops?.name || t("chat.shop");
+  const unread = (row: Conversation) => {
+    const marker = read[row.id];
+    return isUnread(
+      marker && compareTime(marker, row[readField(scope.side)]) > 0
+        ? { ...row, [readField(scope.side)]: marker }
+        : row,
+      scope.side,
+    );
+  };
+  if (list.newest.isPending)
+    return (
+      <p role="status" className="py-10 text-center text-sm text-muted-foreground">
+        {t("common.loading")}
+      </p>
+    );
+  if (list.newest.isError && !list.records.length)
+    return <ErrorBox onRetry={() => void list.newest.refetch()} />;
+  if (!list.records.length)
     return (
       <p className="surface p-8 text-center text-sm text-muted-foreground">
         {t("chat.no_conversations")}
       </p>
     );
+
   return (
-    <div className="surface grid h-[70vh] min-h-[420px] overflow-hidden md:grid-cols-[280px_1fr]">
-      <ul className={cn("overflow-y-auto border-r", sel && "hidden md:block")}>
-        {list.data.map((c) => (
-          <li key={c.id}>
+    <div className="surface grid h-[70dvh] min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden md:grid-cols-[280px_minmax(0,1fr)]">
+      <ul
+        ref={listBox}
+        className={cn(
+          "min-h-0 overflow-y-auto overscroll-contain md:border-r",
+          selectedId && "hidden md:block",
+        )}
+      >
+        {list.newest.isError && (
+          <li>
+            <ErrorBox onRetry={() => void list.newest.refetch()} />
+          </li>
+        )}
+        {list.records.map((row) => (
+          <li key={row.id}>
             <button
-              onClick={() => setSel(c.id)}
+              data-conversation={row.id}
+              onClick={() => setSelected(row)}
+              aria-current={selectedId === row.id || undefined}
               className={cn(
                 "flex w-full flex-col items-start gap-0.5 border-b px-4 py-3 text-left hover:bg-accent",
-                sel === c.id && "bg-accent",
+                selectedId === row.id && "bg-accent",
               )}
             >
               <span className="flex w-full items-center gap-2 text-sm font-semibold">
-                <span className="truncate">{title(c)}</span>
-                {isUnread(c, side) && (
+                <span className="truncate">{title(row)}</span>
+                {unread(row) && (
                   <span
                     className="ml-auto size-2.5 shrink-0 rounded-full bg-gold"
+                    role="img"
                     aria-label={t("chat.new")}
                   />
                 )}
               </span>
-              <span className="line-clamp-1 text-xs text-muted-foreground">{c.last_message}</span>
+              <span className="line-clamp-1 text-xs text-muted-foreground">{row.last_message}</span>
             </button>
           </li>
         ))}
+        {list.hasOlder && (
+          <li className="space-y-1 p-3 text-center">
+            {list.olderError && (
+              <p role="alert" className="text-sm text-destructive">
+                {t("common.error")}
+              </p>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={list.loadingOlder}
+              onClick={() => void list.loadOlder()}
+            >
+              {t(
+                list.loadingOlder
+                  ? "common.loading"
+                  : list.olderError
+                    ? "common.retry"
+                    : "chat.more_conversations",
+              )}
+            </Button>
+          </li>
+        )}
       </ul>
-      <div className={cn("min-h-0 flex-col", sel ? "flex" : "hidden md:flex")}>
+      <div className={cn("min-h-0 min-w-0 flex-col", selectedId ? "flex" : "hidden md:flex")}>
         {current ? (
           <>
-            <div className="flex items-center gap-3 border-b px-4 py-3">
-              <button className="text-sm text-primary md:hidden" onClick={() => setSel(null)}>
+            <div className="flex shrink-0 items-center gap-3 border-b px-3 py-2">
+              <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
                 ← {t("chat.back")}
-              </button>
-              <span className="truncate font-semibold">{title(current)}</span>
+              </Button>
+              <h2 ref={heading} tabIndex={-1} className="min-w-0 truncate font-semibold">
+                {scope.side === "customer" && current.shops?.slug ? (
+                  <Link
+                    to="/shops/$slug"
+                    params={{ slug: current.shops.slug }}
+                    className="underline"
+                  >
+                    {title(current)}
+                  </Link>
+                ) : (
+                  title(current)
+                )}
+              </h2>
             </div>
-            <ChatThread key={current.id} conversationId={current.id} side={side} />
+            <ChatThread
+              conversationId={current.id}
+              side={scope.side}
+              shopId={current.shop_id}
+              onRead={(at) => setRead((currentRead) => ({ ...currentRead, [current.id]: at }))}
+            />
           </>
         ) : (
           <p className="m-auto text-sm text-muted-foreground">{t("chat.pick")}</p>

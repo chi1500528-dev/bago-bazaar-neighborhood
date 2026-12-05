@@ -447,7 +447,7 @@ function Dash({
   const openNew = () => {
     if (canLeaveShop()) onNew();
   };
-  const alerts = useUnreadCounts();
+  const alerts = useUnreadCounts(s.id);
   const tiles = [
     { id: "sell" as const, label: t("pos.tab"), sub: t("pos.tile"), icon: Store, n: 0 },
     {

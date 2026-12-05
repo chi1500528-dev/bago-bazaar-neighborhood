@@ -25,6 +25,11 @@
 
 ## Current state
 
+### Messaging read state
+
+- [ ] Verify authenticated execution of the existing messaging policy helpers in isolated Supabase before release. A fresh generic PostgreSQL replay of the tracked migrations lacked the helper privileges used by the conversation policies. The browser fixture and the disposable database test with those fixture privileges exercise the application flow and the existing policies.
+- [ ] Review a server-authoritative read cursor with both timestamp and message ID if per-message unread state is needed for messages with the exact same timestamp. The current repair keeps the existing timestamp columns and advances them only through the newest message visible in the thread.
+
 ### Phase 7 reviewed backend work
 
 - [ ] Design and review a separate, administrator-controlled product moderation state. The current customer visibility switch edits the existing product flag, which merchants can also change.

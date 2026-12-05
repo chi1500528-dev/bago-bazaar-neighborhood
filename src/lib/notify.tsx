@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
-import { isUnread, type Conversation } from "@/components/site/chat";
+import {
+  conversationCursor,
+  getConversationPage,
+  isUnread,
+  mergeChatRows,
+  type Conversation,
+} from "@/lib/chat-data";
 
 const SOUND_KEY = "bm.sound";
 let ctx: AudioContext | null = null;
@@ -71,27 +77,37 @@ type OrderLite = {
   recipient_name: string;
   updated_at: string;
 };
-type Feed = { me: string; myShops: string[]; convs: Conversation[]; orders: OrderLite[] };
+type Feed = {
+  me: string;
+  myShops: string[];
+  convs: Conversation[];
+  olderConvs: Conversation[];
+  olderCheckedAt: number;
+  orders: OrderLite[];
+};
+const recentCount = 100;
 
 export function useNotifyFeed() {
   const { session } = useApp();
   const me = session?.user.id;
+  const qc = useQueryClient();
+  const key = ["notify-feed", me] as const;
   return useQuery({
-    queryKey: ["notify-feed", me],
+    queryKey: key,
     enabled: !!me,
     refetchInterval: 8000,
     refetchIntervalInBackground: true,
-    queryFn: async (): Promise<Feed> => {
-      const shops = await supabase.from("shops").select("id").eq("owner_id", me!);
+    queryFn: async ({ signal }): Promise<Feed> => {
+      const token = session!.access_token;
+      const authorization = `Bearer ${token}`;
+      const previous = qc.getQueryData<Feed>(key);
+      const shops = await supabase
+        .from("shops")
+        .select("id")
+        .eq("owner_id", me!)
+        .setHeader("Authorization", authorization)
+        .abortSignal(signal);
       const myShops = (shops.data ?? []).map((s) => s.id);
-      const convs = await supabase
-        .from("conversations")
-        .select(
-          "id, shop_id, customer_id, customer_name, last_message, last_message_at, customer_last_read, shop_last_read, shops(name, slug)",
-        )
-        .not("last_message", "is", null)
-        .order("last_message_at", { ascending: false })
-        .limit(100);
       let oq = supabase
         .from("orders")
         .select("id, shop_id, customer_id, status, recipient_name, updated_at")
@@ -100,15 +116,67 @@ export function useNotifyFeed() {
       oq = myShops.length
         ? oq.or(`customer_id.eq.${me},shop_id.in.(${myShops.join(",")})`)
         : oq.eq("customer_id", me!);
-      const orders = await oq;
+      const [convs, orders] = await Promise.all([
+        getConversationPage(token, null, { direction: "latest" }, signal, recentCount).catch(
+          () => previous?.convs ?? [],
+        ),
+        oq.setHeader("Authorization", authorization).abortSignal(signal),
+      ]);
+      const boundary = convs.at(-1);
+      const latestIds = new Set(convs.map((row) => row.id));
+      let olderCheckedAt = previous?.olderCheckedAt ?? 0;
+      let olderConvs =
+        convs.length === recentCount
+          ? mergeChatRows(
+              conversationCursor,
+              previous?.olderConvs ?? [],
+              previous?.convs ?? [],
+            ).filter((row) => !latestIds.has(row.id))
+          : [];
+      // Alert at the existing cadence. Read older badges less often and only when visible.
+      if (
+        convs.length === recentCount &&
+        boundary &&
+        typeof document !== "undefined" &&
+        !document.hidden &&
+        Date.now() - olderCheckedAt >= 60_000
+      ) {
+        olderCheckedAt = Date.now();
+        olderConvs = await olderNotificationConversations(token, signal, boundary).catch(
+          () => olderConvs,
+        );
+      }
       return {
         me: me!,
         myShops,
-        convs: (convs.data ?? []) as unknown as Conversation[],
+        convs,
+        olderConvs,
+        olderCheckedAt,
         orders: (orders.data ?? []) as OrderLite[],
       };
     },
   });
+}
+
+async function olderNotificationConversations(
+  token: string,
+  signal: AbortSignal,
+  boundary: Conversation,
+) {
+  const rows: Conversation[] = [];
+  const batchSize = 500;
+  while (true) {
+    const last = rows.at(-1) ?? boundary;
+    const batch = await getConversationPage(
+      token,
+      null,
+      { direction: "older", cursor: conversationCursor(last) },
+      signal,
+      batchSize,
+    );
+    rows.push(...batch);
+    if (batch.length < batchSize) return rows;
+  }
 }
 
 export function sideOf(c: Conversation, me: string): "customer" | "shop" {
@@ -116,13 +184,14 @@ export function sideOf(c: Conversation, me: string): "customer" | "shop" {
 }
 
 /** Counts used by badges. */
-export function useUnreadCounts() {
+export function useUnreadCounts(shopId?: string) {
   const f = useNotifyFeed().data;
   if (!f) return { messages: 0, shopMessages: 0, newOrders: 0 };
-  const unread = f.convs.filter((c) => isUnread(c, sideOf(c, f.me)));
+  const unread = [...f.convs, ...f.olderConvs].filter((c) => isUnread(c, sideOf(c, f.me)));
   return {
     messages: unread.filter((c) => c.customer_id === f.me).length,
-    shopMessages: unread.filter((c) => c.customer_id !== f.me).length,
+    shopMessages: unread.filter((c) => c.customer_id !== f.me && (!shopId || c.shop_id === shopId))
+      .length,
     newOrders: f.orders.filter((o) => f.myShops.includes(o.shop_id) && o.status === "pending")
       .length,
   };
@@ -133,7 +202,9 @@ export function Notifier() {
   const { t } = useApp();
   const navigate = useNavigate();
   const feed = useNotifyFeed();
-  const prev = useRef<{ msg: Map<string, string>; ord: Map<string, string> } | null>(null);
+  const prev = useRef<{ me: string; msg: Map<string, string>; ord: Map<string, string> } | null>(
+    null,
+  );
   const [, force] = useState(0);
 
   // Unlock audio on first tap (browsers block sound until the user interacts).
@@ -156,8 +227,8 @@ export function Notifier() {
     const msg = new Map(f.convs.map((c) => [c.id, c.last_message_at]));
     const ord = new Map(f.orders.map((o) => [o.id, o.status]));
     const p = prev.current;
-    prev.current = { msg, ord };
-    if (!p) return; // first load: no alerts for old items
+    prev.current = { me: f.me, msg, ord };
+    if (!p || p.me !== f.me) return; // first load: no alerts for old items
     let sound: "message" | "order" | null = null;
     for (const c of f.convs) {
       const side = sideOf(c, f.me);
@@ -172,7 +243,10 @@ export function Notifier() {
             description: c.last_message ?? "",
             action: {
               label: t("notify.open"),
-              onClick: () => navigate({ to: side === "shop" ? "/merchant" : "/messages" }),
+              onClick: () =>
+                side === "shop"
+                  ? navigate({ to: "/merchant", search: { tab: "chat" } })
+                  : navigate({ to: "/messages" }),
             },
           });
         sound ??= "message";

@@ -102,6 +102,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!previous || previous === uid) return;
     qc.removeQueries({ queryKey: ["roles", previous], exact: true });
     qc.removeQueries({ queryKey: ["admin", previous] });
+    for (const key of ["chat-inbox", "chat-thread", "chat-conversation", "notify-feed"]) {
+      qc.removeQueries({ queryKey: [key, previous] });
+    }
   }, [qc, uid]);
 
   // Load saved profile language once signed in.
