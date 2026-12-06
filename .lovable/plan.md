@@ -1,3 +1,5 @@
+> **Historical plan — superseded wherever it conflicts with the current owner-approved requirements.** See `AGENTS.md`, `roadmap.md`, and `docs/project-knowledge.md`. This plan is not active build approval.
+
 # Homepage redesign (from the uploaded brief + mobile mockup)
 
 ## What already exists (checked)

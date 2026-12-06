@@ -11,6 +11,11 @@
 
 <!-- LOVABLE:END -->
 
+## Current continuation authority
+
+- Develop from migration-free `406f924`; preserved Codex backend documents are reference-only — avoids callers requiring unapplied SQL.
+- Current owner requirements override conflicting historical plans; use `roadmap.md` and `docs/project-knowledge.md` — avoids rebuilding completed work.
+
 ## Approved visual reference
 
 - The mobile homepage at `8849201` is the final visual reference for the app. Its mobile rendering at `335ef76` is the current equivalent. These checkpoints supersede older conflicting visual instructions and mockups. Preserve the mobile homepage as approved.
@@ -19,6 +24,7 @@
 - Keep scenic artwork inside approved content such as the homepage hero. The page canvas and areas behind footers use the shared theme without scenic artwork.
 
 ## Final shared design requirements
+
 
 - Preserve the approved light-mode mobile and desktop Home at `8fdbd12`, including their artwork and layouts. Extend the approved floating mobile navigation to interior pages while keeping Home's navigation and the role-specific tabs, states and badges. Reserve only the clearance needed for the navigation, safe area and fixed actions. Keep Help, Contact, Terms and Privacy in Account, and keep the green desktop footer.
 - Place the desktop filter beside the search field on Home and Search. The Home control is an approved exception to the desktop Home design freeze. Reuse the existing catalog filter sheet, URL state and sort controls. Preserve the keyword and applied filters on dismissal, and keep the effective-price backend draft separate.
@@ -39,7 +45,7 @@
 - Netlify self-deploys are configured only via `netlify.toml` (`NITRO_PRESET=netlify`, publish `dist`); keep `vite.config.ts` preset-free so Lovable hosting stays on its default target.
 - Browser Supabase traffic (REST/Auth/Storage) is rewritten to the same-origin relay `/api/public/sb/*` by `src/lib/sb-relay.ts` — `*.supabase.co` is blocked on many Myanmar networks; the relay forwards the caller's own key/token so RLS stays the authority. Realtime (websocket) is not relayed.
 - Native Android/iOS apps are a Capacitor shell (`capacitor.config.ts`) loading the published site via `server.url` — the app is SSR and needs the live server + relay; see `docs/capacitor.md`.
-- Cloudflare Workers is the primary self-deploy target via the default (preset-free) build; steps in `docs/cloudflare.md` — serves Myanmar from Bangkok/Singapore edges.
+- Preserve current Google Cloud VPS/Caddy/Bun/Nitro `node-server` hosting; Netlify/Cloudflare are alternative/historical targets — protects owner-managed deployment.
 - Public pages (home, shop, product, category) pre-fill catalog data in route loaders via shared queryOptions in `src/lib/queries.ts` + `warm()` (time-capped) and SSR query hydration — first paint shows products without extra round-trips on slow Myanmar networks.
 - Shop owners (`merchant` role) are sent to `/merchant` once per browser session from `/`; the dashboard uses `?tab=` sub-pages, not separate route files — keeps one owner screen simple.
 - Shop-owned categories live in `shop_categories` (marketplace `categories` stay admin-only); renamed shops get a new slug and old slugs resolve via `shop_slug_history` (trigger-managed).
