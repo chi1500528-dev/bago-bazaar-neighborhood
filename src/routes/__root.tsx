@@ -17,6 +17,7 @@ import { AppProvider } from "../lib/app-state";
 import { PageShell } from "../components/site/shell";
 import { Toaster } from "../components/ui/sonner";
 import { Notifier } from "../lib/notify";
+import { ThemeProvider, themeBootstrapScript } from "../lib/theme";
 
 function NotFoundComponent() {
   return (
@@ -96,6 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    scripts: [{ children: themeBootstrapScript }],
     links: [
       {
         rel: "stylesheet",
@@ -135,11 +137,13 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <AppProvider>
-        <PageShell>
-          <Outlet />
-        </PageShell>
-        <Notifier />
-        <Toaster position="top-center" />
+        <ThemeProvider>
+          <PageShell>
+            <Outlet />
+          </PageShell>
+          <Notifier />
+          <Toaster position="top-center" />
+        </ThemeProvider>
       </AppProvider>
     </QueryClientProvider>
   );

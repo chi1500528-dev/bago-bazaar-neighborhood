@@ -15,6 +15,7 @@ import {
   Receipt,
   ShieldCheck,
   Store,
+  SunMoon,
   Trash2,
   UserRound,
   Lock,
@@ -40,6 +41,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { playChime, setSoundOn, soundOn, useUnreadCounts } from "@/lib/notify";
+import { normalizeThemePreference, useTheme } from "@/lib/theme";
 
 export const Route = createFileRoute("/account")({
   head: () => ({
@@ -110,6 +112,7 @@ function Row({
 
 function Account() {
   const { t, session, roles } = useApp();
+  const { preference, setPreference } = useTheme();
   const counts = useUnreadCounts();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -243,6 +246,22 @@ function Account() {
             <IconBox icon={Globe} />
             <span className="flex-1 text-sm font-medium">{t("account.language")}</span>
             <LangSwitch />
+          </div>
+          <div className="flex items-center gap-3 px-4 py-3.5">
+            <IconBox icon={SunMoon} />
+            <Label htmlFor="account-appearance" className="flex-1 text-sm font-medium">
+              {t("account.appearance")}
+            </Label>
+            <select
+              id="account-appearance"
+              className="field-select w-auto max-w-40 px-2"
+              value={preference}
+              onChange={(event) => setPreference(normalizeThemePreference(event.target.value))}
+            >
+              <option value="light">{t("theme.light")}</option>
+              <option value="dark">{t("theme.dark")}</option>
+              <option value="system">{t("theme.system")}</option>
+            </select>
           </div>
           <label className="flex cursor-pointer items-center gap-3 px-4 py-3.5">
             <IconBox icon={Bell} />
