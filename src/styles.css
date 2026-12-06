@@ -357,6 +357,14 @@ select {
 .pos-checkout-bar {
   bottom: var(--bottom-nav-height);
 }
+.shop-save-bar {
+  bottom: calc(var(--bottom-nav-height) + 0.5rem);
+}
+@media (width >= 768px) {
+  .shop-save-bar {
+    bottom: 1rem;
+  }
+}
 .pos-tap,
 .pos-cart button {
   touch-action: manipulation;

@@ -34,7 +34,7 @@ Until separately addressed, `406f924` retains known server quote/replay gaps, no
 
 - [x] Full-catalog POS name and SKU search (exact barcode lookup is already catalog-wide).
 - [x] Merchant order card presentation improvements; retain completed functional repairs.
-- [ ] Shop settings layout.
+- [x] Shop settings layout.
 - [ ] Receipt settings and new-shop layout.
 - [ ] Independent admin product moderation, separate from merchant-editable visibility.
 - [ ] Persistent shop decision history and stored admin order action reasons.

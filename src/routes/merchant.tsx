@@ -804,98 +804,144 @@ function ShopForm({
     }
   };
   const top = (cats.data ?? []).filter((c) => !c.parent_id);
-  const sel = "h-9 w-full rounded-md border bg-card px-2 text-sm";
+  const sel =
+    "h-11 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring";
+  const section = "min-w-0 rounded-2xl border border-border/70 bg-card p-4 shadow-xs sm:p-5";
+  const heading = "mb-4 text-base font-semibold leading-relaxed text-heading";
+  const field = "min-w-0 space-y-1.5";
   return (
-    <fieldset disabled={busy} className="grid min-w-0 gap-5 border-b pb-6 sm:grid-cols-2">
-      <div className="space-y-1.5 sm:col-span-2">
-        <Label>{t("merchant.shop_name")}</Label>
-        <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-      </div>
-      <div className="space-y-1.5 sm:col-span-2">
-        <Label>{t("merchant.description")}</Label>
-        <Textarea
-          rows={3}
-          value={f.description}
-          onChange={(e) => setF({ ...f, description: e.target.value })}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label>{t("merchant.category")}</Label>
-        <select
-          className={sel}
-          value={f.category_id}
-          onChange={(e) => setF({ ...f, category_id: e.target.value })}
-        >
-          <option value="">—</option>
-          {top.map((c) => (
-            <option key={c.id} value={c.id}>
-              {pick(c.name_my, c.name_en)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="space-y-1.5">
-        <Label>{t("nav.township")}</Label>
-        <select
-          className={sel}
-          value={f.township_id}
-          onChange={(e) => setF({ ...f, township_id: e.target.value })}
-        >
-          <option value="">—</option>
-          {towns.data?.map((c) => (
-            <option key={c.id} value={c.id}>
-              {pick(c.name_my, c.name_en)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="space-y-1.5">
-        <Label>{t("shop.address")}</Label>
-        <Input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
-      </div>
-      <div className="space-y-1.5">
-        <Label>{t("shop.phone")}</Label>
-        <Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-      </div>
-      <div className="space-y-1.5 sm:col-span-2">
-        <Label>{t("shop.hours")}</Label>
-        <HoursPicker value={f.opening_hours} onChange={(v) => setF({ ...f, opening_hours: v })} />
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <Switch
-          checked={f.offers_delivery}
-          onCheckedChange={(v) => setF({ ...f, offers_delivery: v })}
-        />
-        {t("shop.delivery")}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <Switch
-          checked={f.offers_pickup}
-          onCheckedChange={(v) => setF({ ...f, offers_pickup: v })}
-        />
-        {t("shop.pickup")}
-      </label>
-      {f.offers_pickup && (
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label>{t("merchant.pickup_info")}</Label>
-          <Input
-            value={f.pickup_info}
-            onChange={(e) => setF({ ...f, pickup_info: e.target.value })}
+    <fieldset disabled={busy} className="min-w-0 space-y-4">
+      <section className={section}>
+        <h2 className={heading}>{t("merchant.sec_details")}</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className={`${field} sm:col-span-2`}>
+            <Label>{t("merchant.shop_name")}</Label>
+            <Input
+              className="h-11 rounded-xl"
+              value={f.name}
+              onChange={(e) => setF({ ...f, name: e.target.value })}
+            />
+          </div>
+          <div className={`${field} sm:col-span-2`}>
+            <Label>{t("merchant.description")}</Label>
+            <Textarea
+              rows={3}
+              className="rounded-xl leading-relaxed"
+              value={f.description}
+              onChange={(e) => setF({ ...f, description: e.target.value })}
+            />
+          </div>
+          <div className={field}>
+            <Label>{t("merchant.category")}</Label>
+            <select
+              className={sel}
+              value={f.category_id}
+              onChange={(e) => setF({ ...f, category_id: e.target.value })}
+            >
+              <option value="">—</option>
+              {top.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {pick(c.name_my, c.name_en)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </section>
+      <section className={section}>
+        <h2 className={heading}>{t("merchant.sec_location")}</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className={field}>
+            <Label>{t("nav.township")}</Label>
+            <select
+              className={sel}
+              value={f.township_id}
+              onChange={(e) => setF({ ...f, township_id: e.target.value })}
+            >
+              <option value="">—</option>
+              {towns.data?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {pick(c.name_my, c.name_en)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className={field}>
+            <Label>{t("shop.phone")}</Label>
+            <Input
+              type="tel"
+              className="h-11 rounded-xl"
+              value={f.phone}
+              onChange={(e) => setF({ ...f, phone: e.target.value })}
+            />
+          </div>
+          <div className={`${field} sm:col-span-2`}>
+            <Label>{t("shop.address")}</Label>
+            <Input
+              className="h-11 rounded-xl"
+              value={f.address}
+              onChange={(e) => setF({ ...f, address: e.target.value })}
+            />
+          </div>
+          <div className={`${field} sm:col-span-2`}>
+            <Label>{t("shop.hours")}</Label>
+            <HoursPicker value={f.opening_hours} onChange={(v) => setF({ ...f, opening_hours: v })} />
+          </div>
+        </div>
+      </section>
+      <section className={section}>
+        <h2 className={heading}>{t("merchant.sec_fulfilment")}</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border/70 bg-background px-3 text-sm">
+            <span className="min-w-0">{t("shop.delivery")}</span>
+            <Switch
+              className="shrink-0"
+              checked={f.offers_delivery}
+              onCheckedChange={(v) => setF({ ...f, offers_delivery: v })}
+            />
+          </label>
+          <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border/70 bg-background px-3 text-sm">
+            <span className="min-w-0">{t("shop.pickup")}</span>
+            <Switch
+              className="shrink-0"
+              checked={f.offers_pickup}
+              onCheckedChange={(v) => setF({ ...f, offers_pickup: v })}
+            />
+          </label>
+          {f.offers_pickup && (
+            <div className={`${field} sm:col-span-2`}>
+              <Label>{t("merchant.pickup_info")}</Label>
+              <Input
+                className="h-11 rounded-xl"
+                value={f.pickup_info}
+                onChange={(e) => setF({ ...f, pickup_info: e.target.value })}
+              />
+            </div>
+          )}
+        </div>
+      </section>
+      <section className={section}>
+        <h2 className={heading}>{t("merchant.sec_images")}</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <ImageField
+            label={t("merchant.logo")}
+            value={f.logo}
+            onChange={(v) => setF({ ...f, logo: v })}
+          />
+          <ImageField
+            label={t("merchant.cover")}
+            value={f.cover}
+            onChange={(v) => setF({ ...f, cover: v })}
           />
         </div>
-      )}
-      <ImageField
-        label={t("merchant.logo")}
-        value={f.logo}
-        onChange={(v) => setF({ ...f, logo: v })}
-      />
-      <ImageField
-        label={t("merchant.cover")}
-        value={f.cover}
-        onChange={(v) => setF({ ...f, cover: v })}
-      />
-      <div className="sm:col-span-2">
-        <Button onClick={save} disabled={busy}>
+      </section>
+      <div className="shop-save-bar sticky z-30 flex items-center justify-end gap-3 rounded-2xl border border-border/70 bg-card/95 p-3 shadow-sm backdrop-blur-sm">
+        {dirty && (
+          <span className="min-w-0 flex-1 text-xs text-gold-foreground">
+            {t("merchant.unsaved")}
+          </span>
+        )}
+        <Button className="h-11 min-w-32 rounded-xl" onClick={save} disabled={busy}>
           {busy ? t("common.loading") : shop ? t("common.save") : t("merchant.create")}
         </Button>
       </div>
