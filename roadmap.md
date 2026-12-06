@@ -32,7 +32,7 @@ Until separately addressed, `406f924` retains known server quote/replay gaps, no
 
 ## Package A — remaining approved scope
 
-- [ ] Full-catalog POS name and SKU search (exact barcode lookup is already catalog-wide).
+- [x] Full-catalog POS name and SKU search (exact barcode lookup is already catalog-wide).
 - [ ] Merchant order card presentation improvements; retain completed functional repairs.
 - [ ] Shop settings layout.
 - [ ] Receipt settings and new-shop layout.

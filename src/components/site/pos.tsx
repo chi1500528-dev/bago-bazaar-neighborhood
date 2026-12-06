@@ -64,6 +64,8 @@ export function PosSell({ shopId }: { shopId: string }) {
   return <PosSellSession key={JSON.stringify([accountId, shopId])} {...{ accountId, shopId }} />;
 }
 
+const POS_SEARCH_LIMIT = 24;
+
 function PosSellSession({ accountId, shopId }: { accountId: string | undefined; shopId: string }) {
   const { t, lang } = useApp();
   const qc = useQueryClient();
@@ -166,19 +168,35 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
   const received = method === "cash" && cash ? Number(cash) : null;
   const change = cashChange(method, total, received);
   const needle = q.trim().toLowerCase();
+  // Debounced, shop-scoped server search across the whole catalog (name/SKU); cached per term.
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const id = setTimeout(() => setTerm(needle), 250);
+    return () => clearTimeout(id);
+  }, [needle]);
+  const search = useQuery({
+    queryKey: ["pos-products", shopId, "search", term],
+    enabled: !!term,
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const like = `%${term.replace(/[%_,()*\\]/g, " ")}%`;
+      const { data, error } = await supabase
+        .from("products")
+        .select("id,name,sku,barcode,price,sale_price,stock,images")
+        .eq("shop_id", shopId)
+        .or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`)
+        .order("name")
+        .order("id")
+        .limit(POS_SEARCH_LIMIT)
+        .abortSignal(signal);
+      if (error) throw error;
+      return data;
+    },
+  });
+  const settled = !!needle && needle === term && !search.isFetching;
   const matches = useMemo(
-    () =>
-      !needle
-        ? []
-        : (products.data ?? [])
-            .filter(
-              (p) =>
-                p.name.toLowerCase().includes(needle) ||
-                (p.sku ?? "").toLowerCase().includes(needle) ||
-                (p.barcode ?? "").includes(needle),
-            )
-            .slice(0, 8),
-    [needle, products.data],
+    () => (needle && needle === term ? (search.data ?? []) : []),
+    [needle, term, search.data],
   );
 
   type P = {
@@ -255,7 +273,7 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
         if (data.length > 1) return fail(t("pos.ambiguous"));
         if (data.length === 1) return add(data[0]!, false);
         const lc = code.toLowerCase();
-        const sku = (products.data ?? []).filter((p) => (p.sku ?? "").toLowerCase() === lc);
+        const sku = matches.filter((p) => (p.sku ?? "").toLowerCase() === lc);
         const hit = sku.length === 1 ? sku[0] : matches.length === 1 ? matches[0] : undefined;
         if (hit) add(hit, false);
         else fail(t("pos.not_found"));
@@ -716,7 +734,23 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
               }
             }}
           />
-          {needle && matches.length >= 8 && (
+          {needle && !settled && (
+            <p className="text-xs text-muted-foreground" role="status">
+              {t("pos.searching")}
+            </p>
+          )}
+          {settled && search.isError && (
+            <p className="text-sm text-destructive" role="alert">
+              {t("pos.search_failed")}{" "}
+              <button type="button" className="underline" onClick={() => search.refetch()}>
+                {t("pos.search_retry")}
+              </button>
+            </p>
+          )}
+          {settled && !search.isError && matches.length === 0 && (
+            <p className="text-sm text-muted-foreground">{t("pos.no_results")}</p>
+          )}
+          {needle && matches.length >= POS_SEARCH_LIMIT && (
             <p className="text-xs text-muted-foreground">{t("pos.search_limit")}</p>
           )}
           {displayedProducts.length > 0 && (
