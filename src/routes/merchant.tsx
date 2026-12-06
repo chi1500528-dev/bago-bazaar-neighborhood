@@ -19,6 +19,8 @@ import {
   MoreHorizontal,
   ArrowLeft,
   ArrowRight,
+  Truck,
+  ChevronRight,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -1517,34 +1519,52 @@ function MerchantOrders({
       ) : !q.data?.rows.length ? (
         <EmptyState text={t("merchant.no_orders")} />
       ) : (
-        <ul className="divide-y border-y bg-card">
-          {q.data.rows.map((o) => (
-            <li key={o.id}>
-              <button
-                onClick={() => setOpen(o.id)}
-                className="flex w-full flex-wrap items-center justify-between gap-2 p-4 text-left hover:bg-muted/50"
-              >
-                <div>
-                  <p className="font-medium">
-                    {t("orders.number", { n: o.order_no })} · {o.recipient_name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {t(o.delivery_method === "delivery" ? "checkout.delivery" : "checkout.pickup")}{" "}
-                    ·{" "}
-                    {new Date(o.created_at).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
-                      timeZone: "Asia/Yangon",
-                    })}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-medium tabular-nums">
-                    {formatMMK(o.total, lang)}
-                  </span>
-                  <StatusBadge status={o.status} />
-                </div>
-              </button>
-            </li>
-          ))}
+        <ul className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+          {q.data.rows.map((o) => {
+            const delivery = o.delivery_method === "delivery";
+            const Icon = delivery ? Truck : Store;
+            return (
+              <li key={o.id}>
+                <button
+                  type="button"
+                  onClick={() => setOpen(o.id)}
+                  className={`group flex h-full w-full flex-col gap-2.5 rounded-2xl border bg-card p-3.5 text-left shadow-xs transition hover:border-primary/50 focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring ${o.status === "pending" ? "border-gold/70" : "border-border/70"}`}
+                >
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold tabular-nums text-heading">
+                        {t("orders.number", { n: o.order_no })}
+                      </p>
+                      <p className="truncate text-sm leading-relaxed">{o.recipient_name}</p>
+                    </div>
+                    <StatusBadge status={o.status} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 font-medium text-primary">
+                      <Icon className="size-3.5 shrink-0" aria-hidden />
+                      {t(delivery ? "checkout.delivery" : "checkout.pickup")}
+                    </span>
+                    <span className="tabular-nums">
+                      {new Date(o.created_at).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
+                        timeZone: "Asia/Yangon",
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </span>
+                  </div>
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                    <span className="text-base font-semibold tabular-nums text-price">
+                      {formatMMK(o.total, lang)}
+                    </span>
+                    <span className="inline-flex min-h-9 items-center gap-0.5 text-sm font-medium text-primary">
+                      {t("merchant.order_open")}
+                      <ChevronRight className="size-4 shrink-0" aria-hidden />
+                    </span>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       {!!totalPages && !q.isError && page < totalPages && (
