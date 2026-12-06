@@ -35,8 +35,8 @@ Until separately addressed, `406f924` retains known server quote/replay gaps, no
 - [x] Full-catalog POS name and SKU search (exact barcode lookup is already catalog-wide).
 - [x] Merchant order card presentation improvements; retain completed functional repairs.
 - [x] Shop settings layout.
-- [ ] Receipt settings and new-shop layout.
-- [ ] Independent admin product moderation, separate from merchant-editable visibility.
+- [x] Receipt settings/preview and improved ShopForm/new-shop layout accepted by owner; no redesign. Physical printing verification remains pending.
+- [ ] Independent admin product moderation, separate from merchant-editable visibility. Review-only draft prepared in `supabase/pending/admin-product-moderation.sql`; application activation and SQL rollout await explicit approval. See [review notes](docs/admin-product-moderation.md).
 - [ ] Persistent shop decision history and stored admin order action reasons.
 
 ## Package B — approved scope, deferred implementation
