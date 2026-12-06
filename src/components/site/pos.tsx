@@ -175,7 +175,7 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
     return () => clearTimeout(id);
   }, [needle]);
   const search = useQuery({
-    queryKey: ["pos-products", shopId, "search", term],
+    queryKey: ["pos-products", shopId, "search", accountId ?? "", term],
     enabled: !!term,
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
@@ -272,11 +272,23 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
         if (error) return fail(t("pos.lookup_failed"));
         if (data.length > 1) return fail(t("pos.ambiguous"));
         if (data.length === 1) return add(data[0]!, false);
-        const lc = code.toLowerCase();
-        const sku = matches.filter((p) => (p.sku ?? "").toLowerCase() === lc);
-        const hit = sku.length === 1 ? sku[0] : matches.length === 1 ? matches[0] : undefined;
-        if (hit) add(hit, false);
-        else fail(t("pos.not_found"));
+        // Exact SKU (case-insensitive) across the whole shop catalog, independent of search results.
+        const bySku = await supabase
+          .from("products")
+          .select("id,name,price,sale_price,stock,images")
+          .eq("shop_id", scanShop)
+          .ilike("sku", code.replace(/[\\%_]/g, "\\$&"))
+          .order("id")
+          .limit(2);
+        const again = { ...live, lock: lockRef.current ?? posGuard.state, mounted: mounted.current };
+        if (!canApplyScan(again)) {
+          if (mounted.current) toast.error(t("pos.leave_blocked"));
+          return;
+        }
+        if (bySku.error) return fail(t("pos.lookup_failed"));
+        if (bySku.data.length > 1) return fail(t("pos.ambiguous"));
+        if (bySku.data.length === 1) return add(bySku.data[0]!, false);
+        fail(t("pos.not_found"));
       })
       .catch(() => fail(t("pos.lookup_failed")));
   };
