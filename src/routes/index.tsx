@@ -137,7 +137,7 @@ function Home() {
                     key={c.id}
                     to="/c/$slug"
                     params={{ slug: c.slug }}
-                    className="home-category-card group flex w-[calc((100%-2rem)/3.5)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-hairline bg-surface p-1.5 text-center shadow-marketplace sm:w-28 md:w-32 lg:w-36"
+                    className="home-category-card group flex w-[calc((100%-2rem)/3.5)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-hairline bg-surface p-1.5 text-center shadow-marketplace sm:w-32 md:w-40 lg:w-44"
                   >
                     <span className="home-category-image grid aspect-square w-full place-items-center overflow-hidden rounded-xl bg-surface text-primary">
                       <CategoryArtwork

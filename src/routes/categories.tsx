@@ -5,7 +5,7 @@ import { useApp } from "@/lib/app-state";
 import { categoriesQuery } from "@/lib/queries";
 import { ErrorBox } from "@/components/site/bits";
 import { CategoryArtwork } from "@/components/site/artwork";
-import { ChevronRight, LayoutGrid } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 
 export const Route = createFileRoute("/categories")({
   head: () => ({
@@ -47,46 +47,39 @@ function Categories() {
         </div>
       </header>
       {q.isLoading && (
-        <div className="grid gap-3 md:grid-cols-3" aria-busy="true">
+        <div
+          className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4"
+          aria-busy="true"
+        >
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-lg bg-muted md:h-48" />
+            <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
       )}
-      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
         {top.map((c) => {
           const subs = all.filter((s) => s.parent_id === c.id);
           return (
             <div
               key={c.id}
-              className="min-w-0 overflow-hidden rounded-xl border border-hairline bg-surface shadow-soft"
+              className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface shadow-marketplace"
             >
               <Link
                 to="/c/$slug"
                 params={{ slug: c.slug }}
-                className="group flex min-w-0 items-center gap-3 p-3 hover:text-primary md:flex-col md:items-stretch md:gap-0 md:p-0"
+                className="group flex min-w-0 flex-col hover:text-primary"
               >
-                <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-sage text-primary md:hidden">
+                <span className="flex min-h-[3lh] min-w-0 items-start px-3 pb-2 pt-3 md:min-h-[2lh] text-sm font-bold leading-relaxed text-heading group-hover:text-primary md:px-4 md:pt-4 md:text-base">
+                  <span className="min-w-0 break-words">{pick(c.name_my, c.name_en)}</span>
+                </span>
+                <span className="grid aspect-square w-full place-items-center overflow-hidden bg-surface text-primary">
                   <CategoryArtwork
                     key={c.slug}
                     slug={c.slug}
                     icon={c.icon}
                     customPath={c.image_url}
+                    variant="square"
                   />
-                </span>
-                <span className="hidden aspect-[3/2] w-full place-items-center overflow-hidden bg-surface text-primary md:grid">
-                  <CategoryArtwork
-                    slug={c.slug}
-                    icon={c.icon}
-                    customPath={c.image_url}
-                    variant="small"
-                  />
-                </span>
-                <span className="flex min-w-0 flex-1 items-center justify-between gap-2 md:p-4">
-                  <span className="min-w-0 break-words text-sm font-semibold leading-relaxed md:text-base">
-                    {pick(c.name_my, c.name_en)}
-                  </span>
-                  <ChevronRight aria-hidden className="size-5 shrink-0 text-primary" />
                 </span>
               </Link>
               {subs.length > 0 ? (

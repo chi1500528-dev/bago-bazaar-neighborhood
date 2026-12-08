@@ -43,7 +43,7 @@ export function CategoryArtwork({
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const image = categoryArtwork[slug]?.[variant];
-  if (customPath) return <MediaImg path={customPath} alt="" className="size-full object-contain" />;
+  if (customPath) return <MediaImg path={customPath} alt="" className="size-full object-cover" />;
   if (!image || failedSrc === image.src) return <CategoryIcon name={icon} className="size-7" />;
   return (
     <img

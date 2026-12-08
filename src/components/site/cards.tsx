@@ -170,29 +170,6 @@ export function ShopCard({
           <h3 className="break-words text-sm font-bold leading-relaxed md:text-base group-hover:text-primary">
             {s.name}
           </h3>
-          {s.township_id && (
-            <p className="truncate text-xs text-muted-foreground">{tw(s.township_id)}</p>
-          )}
-          <div className="homepage-shop-services flex flex-wrap gap-x-2 gap-y-1 text-xs text-primary">
-            {s.offers_delivery && (
-              <span
-                title={t("shop.delivery")}
-                aria-label={t("shop.delivery")}
-                className="inline-flex items-center gap-1"
-              >
-                <Bike className="size-4" />
-              </span>
-            )}
-            {s.offers_pickup && (
-              <span
-                title={t("shop.pickup")}
-                aria-label={t("shop.pickup")}
-                className="inline-flex items-center gap-1"
-              >
-                <Store className="size-4" />
-              </span>
-            )}
-          </div>
         </div>
       </Link>
     );
