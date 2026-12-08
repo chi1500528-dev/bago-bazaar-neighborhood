@@ -15,7 +15,7 @@ export function CheckoutSection({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-lg border bg-card p-4 sm:p-5">
+    <section className="surface p-4 shadow-marketplace sm:p-5">
       <h2 className="hidden font-bold md:block">{title}</h2>
       <Button
         type="button"

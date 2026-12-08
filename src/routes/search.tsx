@@ -158,7 +158,7 @@ function SearchPage() {
       {(shops.isError || (shops.data?.length ?? 0) > 0) && (
         <Section variant="marketplace" title={t("search.shops")}>
           {shops.isError && <ErrorBox onRetry={() => shops.refetch()} />}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(shops.data ?? []).map((s) => (
               <ShopCard key={s.id} s={s} />
             ))}

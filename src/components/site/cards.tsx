@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Bike, ShoppingCart, Store } from "lucide-react";
+import { ShoppingCart, Store } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { MediaImg } from "./bits";
 import { HeartButton } from "@/lib/wishlist";
@@ -143,75 +143,37 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
 
 export function ShopCard({
   s,
-  spotlight = false,
   variant = "default",
 }: {
   s: Shop;
-  spotlight?: boolean;
   variant?: "default" | "homepage";
 }) {
-  const { t } = useApp();
-  const tw = useTownshipName();
-  if (variant === "homepage")
-    return (
-      <Link
-        to="/shops/$slug"
-        params={{ slug: s.slug }}
-        className="homepage-shop group flex w-60 shrink-0 snap-start items-center gap-3 rounded-2xl border border-hairline bg-surface p-3 text-left shadow-marketplace md:w-72 md:gap-3 md:p-4"
-      >
-        <div className="homepage-shop-image size-16 shrink-0 overflow-hidden rounded-xl border border-hairline bg-surface md:size-16">
-          <MediaImg
-            path={s.logo_url || s.cover_url}
-            alt=""
-            className="size-full bg-surface object-contain"
-          />
-        </div>
-        <div className="homepage-shop-details flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="break-words text-sm font-bold leading-relaxed md:text-base group-hover:text-primary">
-            {s.name}
-          </h3>
-        </div>
-      </Link>
-    );
+  const homepage = variant === "homepage";
   return (
     <Link
       to="/shops/$slug"
       params={{ slug: s.slug }}
-      className={`group flex min-w-0 flex-col overflow-hidden rounded-lg border border-hairline bg-surface transition-colors hover:border-primary/30 ${spotlight ? "sm:flex-row" : ""}`}
+      className={
+        homepage
+          ? "homepage-shop group flex w-60 shrink-0 snap-start items-center gap-3 rounded-2xl border border-hairline bg-surface p-3 text-left shadow-marketplace md:w-72 md:gap-3 md:p-4"
+          : "group flex h-full min-w-0 items-center gap-3 rounded-2xl border border-hairline bg-surface p-3 text-left shadow-marketplace transition-colors hover:border-primary/30 md:p-4"
+      }
     >
       <div
-        className={`relative aspect-[2.5/1] bg-muted ${spotlight ? "sm:aspect-auto sm:w-1/3 sm:min-h-44 sm:shrink-0" : ""}`}
+        className={`${homepage ? "homepage-shop-image " : ""}size-16 shrink-0 overflow-hidden rounded-xl border border-hairline bg-surface`}
       >
-        <div className="size-full overflow-hidden">
-          <MediaImg path={s.cover_url} alt={s.name} className="size-full" />
-        </div>
-        <div
-          className={`absolute -bottom-7 left-4 size-14 overflow-hidden rounded-full border-[3px] border-card bg-card ${spotlight ? "sm:bottom-3" : ""}`}
-        >
-          <MediaImg path={s.logo_url} alt="" className="size-full" />
-        </div>
+        <MediaImg
+          path={s.logo_url || s.cover_url}
+          alt=""
+          className="size-full bg-surface object-contain"
+        />
       </div>
       <div
-        className={`flex min-w-0 flex-1 flex-col gap-1 px-3 pb-3 pt-8 ${spotlight ? "sm:py-4" : ""}`}
+        className={`${homepage ? "homepage-shop-details " : ""}flex min-w-0 flex-1 flex-col gap-1`}
       >
-        <h3 className="line-clamp-2 font-display text-base font-semibold group-hover:text-primary">
+        <h3 className="break-words text-sm font-bold leading-relaxed md:text-base group-hover:text-primary">
           {s.name}
         </h3>
-        {s.township_id && <p className="text-xs text-muted-foreground">{tw(s.township_id)}</p>}
-        <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
-          {s.offers_delivery && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-primary">
-              <Bike className="size-3" />
-              {t("shop.delivery")}
-            </span>
-          )}
-          {s.offers_pickup && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-secondary-foreground">
-              <Store className="size-3" />
-              {t("shop.pickup")}
-            </span>
-          )}
-        </div>
       </div>
     </Link>
   );

@@ -81,11 +81,11 @@ function CategoryPage() {
           </>
         )}
       </nav>
-      <header className="flex min-w-0 items-center justify-between gap-4 border-b bg-primary-soft px-4 py-4 md:px-6">
+      <header className="flex min-w-0 items-center justify-between gap-4 overflow-hidden rounded-2xl border border-hairline bg-primary-soft px-4 py-4 shadow-marketplace md:px-6">
         <h1 className="min-w-0 break-words text-2xl font-bold text-heading md:text-3xl">
           {pick(cat.name_my, cat.name_en)}
         </h1>
-        <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg md:h-28 md:w-44">
+        <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl md:h-28 md:w-44">
           <CategoryArtwork
             slug={parent?.slug ?? cat.slug}
             icon={cat.icon}
@@ -100,10 +100,10 @@ function CategoryPage() {
               to="/c/$slug"
               params={{ slug: parent.slug }}
               className={cn(
-                "inline-flex min-h-11 max-w-full items-center rounded-lg border px-3 py-2 text-sm leading-relaxed",
+                "inline-flex min-h-11 max-w-full items-center rounded-full border px-4 py-2 text-sm leading-relaxed",
                 cat.id === parent.id
                   ? "border-primary bg-primary text-primary-foreground"
-                  : "hover:border-primary",
+                  : "border-hairline bg-surface hover:border-primary",
               )}
             >
               {t("filter.all")}
@@ -115,10 +115,10 @@ function CategoryPage() {
               to="/c/$slug"
               params={{ slug: s.slug }}
               className={cn(
-                "inline-flex min-h-11 max-w-full items-center rounded-lg border px-3 py-2 text-sm leading-relaxed",
+                "inline-flex min-h-11 max-w-full items-center rounded-full border px-4 py-2 text-sm leading-relaxed",
                 s.id === cat.id
                   ? "border-primary bg-primary text-primary-foreground"
-                  : "hover:border-primary",
+                  : "border-hairline bg-surface hover:border-primary",
               )}
             >
               {pick(s.name_my, s.name_en)}
@@ -129,7 +129,7 @@ function CategoryPage() {
       {(shops.isError || (shops.data?.length ?? 0) > 0) && (
         <Section variant="marketplace" title={t("search.shops")}>
           {shops.isError && <ErrorBox onRetry={() => shops.refetch()} />}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(shops.data ?? []).map((s) => (
               <ShopCard key={s.id} s={s} />
             ))}

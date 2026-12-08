@@ -15,10 +15,10 @@ export function InfoPage(
         ? props.my
         : props.en;
   return (
-    <article className="mx-auto max-w-2xl space-y-4 py-8">
-      <h1 className="text-2xl font-bold">{c.title}</h1>
+    <article className="surface mx-auto my-6 max-w-2xl space-y-4 p-5 shadow-marketplace md:my-8 md:p-8">
+      <h1 className="text-2xl font-bold text-heading">{c.title}</h1>
       {c.body.map((p, i) => (
-        <p key={i} className="text-muted-foreground">
+        <p key={i} className="leading-relaxed text-muted-foreground">
           {p}
         </p>
       ))}

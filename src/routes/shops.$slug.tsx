@@ -62,8 +62,8 @@ function ShopPage() {
 
   return (
     <div className="py-5">
-      <div className="min-w-0 border-b bg-surface">
-        <div className="relative aspect-[3/1] max-h-64 w-full overflow-hidden rounded-2xl bg-muted md:aspect-[4/1]">
+      <div className="surface min-w-0 overflow-hidden shadow-marketplace">
+        <div className="relative aspect-[3/1] max-h-64 w-full overflow-hidden bg-muted md:aspect-[4/1]">
           <MediaImg
             path={s.cover_url}
             alt={s.name}

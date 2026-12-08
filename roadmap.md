@@ -6,6 +6,7 @@ Current owner-approved scope, December 6, 2026. Development continues with Lovab
 
 - [x] Approved bilingual Home and shared light/dark styling, local fonts, approved artwork/logos, floating role-aware mobile navigation, desktop search/filter and green footer.
 - [x] Account Appearance setting for all roles: Light, Dark and System (default), persisted locally with startup restoration and automatic device-theme following.
+- [x] Approved card style extended to interior pages: customer order cards, category detail header and pills, logo-and-name shop cards in Category and Search, Checkout sections, shop storefront header, Help/Contact/About/Terms/Privacy and the Account sidebar.
 - [x] Paginated public catalog, stable ordering, cancellable mobile filters, shopping/account error recovery, wishlist/cart, auth/recovery, customer order pagination and existing address handling.
 - [x] Fresh checkout quotes, price-change confirmation and existing same-key recovery; later database enforcement remains separate.
 - [x] POS transaction safeguards and durable retry, catalog-wide exact barcode lookup, compact Sell, paginated/filterable inventory and audited stock receiving/corrections/cost snapshots.

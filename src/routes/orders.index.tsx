@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Receipt, Store, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Receipt, Store, Truck } from "lucide-react";
 import { customerOrders, ORDER_PAGE_SIZE, type OrderFilter } from "@/lib/customer-shopping";
 import { AccountLayout } from "@/components/site/account-layout";
 import { Button } from "@/components/ui/button";
@@ -82,39 +82,52 @@ function Orders() {
         ) : !q.data?.rows.length ? (
           <EmptyState text={t("orders.empty")} />
         ) : (
-          <ul className="space-y-3">
-            {q.data.rows.map((o) => (
-              <li key={o.id} className="rounded-lg border bg-card">
-                <Link
-                  to="/orders/$id"
-                  params={{ id: o.id }}
-                  className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/50"
-                >
-                  <div>
-                    <p className="font-bold">{t("orders.number", { n: o.order_no })}</p>
-                    <p className="text-sm text-muted-foreground">{o.shops?.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(o.created_at).toLocaleDateString(lang === "my" ? "my-MM" : "en-GB")}
-                    </p>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                      {o.delivery_method === "delivery" ? (
-                        <Truck className="size-3" />
-                      ) : (
-                        <Store className="size-3" />
-                      )}
-                      {t(
-                        o.delivery_method === "delivery" ? "checkout.delivery" : "checkout.pickup",
-                      )}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-sm font-bold text-price">{formatMMK(o.total, lang)}</span>
-                    <StatusBadge status={o.status} />
-                    <ArrowRight className="size-4 text-primary" />
-                  </div>
-                </Link>
-              </li>
-            ))}
+          <ul className="grid gap-2.5 md:grid-cols-2">
+            {q.data.rows.map((o) => {
+              const delivery = o.delivery_method === "delivery";
+              const Icon = delivery ? Truck : Store;
+              return (
+                <li key={o.id}>
+                  <Link
+                    to="/orders/$id"
+                    params={{ id: o.id }}
+                    className={`group flex h-full flex-col gap-2.5 rounded-2xl border bg-card p-3.5 shadow-marketplace transition-colors hover:border-primary/50 ${o.status === "pending" ? "border-gold/70" : "border-hairline"}`}
+                  >
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold tabular-nums text-heading">
+                          {t("orders.number", { n: o.order_no })}
+                        </p>
+                        <p className="truncate text-sm leading-relaxed">{o.shops?.name}</p>
+                      </div>
+                      <StatusBadge status={o.status} />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 font-medium text-primary">
+                        <Icon className="size-3.5 shrink-0" aria-hidden />
+                        {t(delivery ? "checkout.delivery" : "checkout.pickup")}
+                      </span>
+                      <span className="tabular-nums">
+                        {new Date(o.created_at).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
+                          timeZone: "Asia/Yangon",
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </span>
+                    </div>
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                      <span className="text-base font-semibold tabular-nums text-price">
+                        {formatMMK(o.total, lang)}
+                      </span>
+                      <span className="inline-flex min-h-9 items-center gap-0.5 text-sm font-medium text-primary">
+                        {t("merchant.order_open")}
+                        <ChevronRight className="size-4" aria-hidden />
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
         {!!q.data?.count && (
