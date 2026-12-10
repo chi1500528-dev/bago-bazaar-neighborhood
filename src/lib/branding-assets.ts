@@ -25,10 +25,14 @@ export const brandingAssets = {
     small: asset("backgrounds/marketplace-768.webp", 768, 432),
     large: asset("backgrounds/marketplace-1600.webp", 1600, 900),
   },
+  // Bump the ?v= value whenever the icon files change, so browsers drop cached copies.
   favicon: {
-    ico: "/bago-assets/brand/bago-market-favicon.ico",
-    small: "/bago-assets/brand/bago-market-favicon-32.png",
-    large: "/bago-assets/brand/bago-market-favicon-48.png",
+    ico: "/favicon.ico?v=20261211",
+    tiny: "/favicon-16x16.png?v=20261211",
+    small: "/favicon-32x32.png?v=20261211",
+    large: "/favicon-48x48.png?v=20261211",
+    appleTouch: "/apple-touch-icon.png?v=20261211",
+    manifest: "/manifest.webmanifest?v=20261211",
   },
 } as const;
 

@@ -36,7 +36,14 @@ Edit `server.url` in `capacitor.config.ts` (e.g. your Netlify or custom domain),
 
 ## Icons & splash
 
-`npm i -D @capacitor/assets`, put a 1024px `assets/icon.png`, run `npx capacitor-assets generate`.
+Every icon is cut from the approved `public/bago-assets/brand/bago-market-app-icon-1024.png`
+(white background, never redrawn): browser favicons and PWA icons in `public/`, Android
+launcher icons in `android-res/mipmap-*` (adaptive foreground is transparent over a
+`#FFFFFF` background, logo inside the 66dp safe circle), splash in
+`android-res/drawable/splash.png`, and iOS/source art in `resources/` and `brand/`.
+After changing them, bump the `?v=` value in `src/lib/branding-assets.ts` and
+`public/manifest.webmanifest`. Phones show new launcher/splash art only after a rebuilt
+APK/AAB is installed; an installed home-screen web app may need to be re-added.
 
 ## Google sign-in in the apps (not built yet)
 

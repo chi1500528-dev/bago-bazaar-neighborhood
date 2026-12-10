@@ -74,6 +74,8 @@ These are future follow-ups, not work authorized during documentation cleanup:
 - [ ] Owner-provided support contact; preserve Help/Contact entry points. **Waiting for owner-approved content.**
 - [ ] Owner-approved Terms and Privacy content; preserve current Account links. **Waiting for owner-approved content.**
 - [ ] Starter catalog/template content review by local Burmese-speaking shop owners; do not fabricate or seed unapproved content.
+- [x] Browser, home-screen, Android launcher and splash icons recut from the approved cart-leaf-pagoda icon with versioned URLs; Account shows personal details as a summary with Edit, and the duplicate Language row is gone.
+- [ ] Owner: rebuild and reinstall the Android APK/AAB to see the new launcher icon and white splash; signed-in check of Account → Edit → Save.
 - [ ] Owner signed-in customer/merchant/admin smoke checks, including checkout recovery, saved addresses, POS/stock, settings and reports, within the agreed pre-launch scope.
 - [ ] Real owner scanner and physical receipt-printer checks; Android device checks and future iOS compatibility remain unverified.
 - [ ] Messaging authenticated helper grants/RLS verification; review timestamp-plus-ID read cursor only if exact tied-timestamp per-message state is needed.

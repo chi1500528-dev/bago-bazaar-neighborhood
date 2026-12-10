@@ -7,7 +7,6 @@ import {
   ChevronRight,
   MapPin,
   FileText,
-  Globe,
   Info,
   LogOut,
   MessageSquare,
@@ -18,6 +17,7 @@ import {
   Trash2,
   UserRound,
   Lock,
+  Pencil,
 } from "lucide-react";
 import { deleteOwnAccount } from "@/lib/account.functions";
 import {
@@ -34,7 +34,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { AccountLayout } from "@/components/site/account-layout";
-import { LangSwitch, RequireAuth } from "@/components/site/shell";
+import { RequireAuth } from "@/components/site/shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -137,12 +137,20 @@ function Account() {
       active = false;
     };
   }, [userId]);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState(f);
   const save = async () => {
-    const { error } = await supabase.from("profiles").update(f).eq("id", session!.user.id);
+    setSaving(true);
+    const next = { full_name: draft.full_name.trim(), phone: draft.phone.trim() };
+    const { error } = await supabase.from("profiles").update(next).eq("id", session!.user.id);
+    setSaving(false);
     if (error) {
       toast.error(t("err.generic"));
       return;
     }
+    setF(next);
+    setEditing(false);
     toast.success(t("account.saved"));
   };
   const [deleting, setDeleting] = useState(false);
@@ -219,31 +227,79 @@ function Account() {
           <div className="space-y-4 px-4 py-4">
             <div className="flex items-center gap-3">
               <IconBox icon={UserRound} />
-              <span className="text-sm font-medium">{t("account.personal")}</span>
+              <span className="min-w-0 flex-1 text-sm font-medium">{t("account.personal")}</span>
+              {!editing && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  disabled={!loaded}
+                  onClick={() => {
+                    setDraft(f);
+                    setEditing(true);
+                  }}
+                >
+                  <Pencil aria-hidden />
+                  {t("common.edit")}
+                </Button>
+              )}
             </div>
-            <div className="space-y-1.5">
-              <Label>{t("auth.name")}</Label>
-              <Input
-                value={f.full_name}
-                onChange={(e) => setF({ ...f, full_name: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>{t("checkout.phone")}</Label>
-              <Input
-                type="tel"
-                value={f.phone}
-                onChange={(e) => setF({ ...f, phone: e.target.value })}
-              />
-            </div>
-            <Button onClick={save} className="w-full">
-              {t("common.save")}
-            </Button>
-          </div>
-          <div className="flex items-center gap-3 px-4 py-3.5">
-            <IconBox icon={Globe} />
-            <span className="flex-1 text-sm font-medium">{t("account.language")}</span>
-            <LangSwitch />
+            {editing ? (
+              <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void save();
+                }}
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="account-name">{t("auth.name")}</Label>
+                  <Input
+                    id="account-name"
+                    autoFocus
+                    value={draft.full_name}
+                    onChange={(e) => setDraft({ ...draft, full_name: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="account-phone">{t("checkout.phone")}</Label>
+                  <Input
+                    id="account-phone"
+                    type="tel"
+                    value={draft.phone}
+                    onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={saving}
+                    onClick={() => setEditing(false)}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button type="submit" disabled={saving}>
+                    {t("common.save")}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <dl className="space-y-3 text-sm">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
+                  <dt className="text-muted-foreground">{t("auth.name")}</dt>
+                  <dd className="max-w-[60vw] truncate text-right font-medium sm:max-w-64">
+                    {f.full_name || "—"}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
+                  <dt className="text-muted-foreground">{t("checkout.phone")}</dt>
+                  <dd className="max-w-[60vw] truncate text-right font-medium sm:max-w-64">
+                    {f.phone || "—"}
+                  </dd>
+                </div>
+              </dl>
+            )}
           </div>
           <div className="flex items-center gap-3 px-4 py-3.5">
             <IconBox icon={SunMoon} />

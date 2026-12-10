@@ -40,7 +40,7 @@ jobs:
           cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <color name="ic_launcher_background">#FDFAF1</color>
+              <color name="ic_launcher_background">#FFFFFF</color>
           </resources>
           EOF
           sed -i 's/^          //' "$RES/values/ic_launcher_background.xml"
