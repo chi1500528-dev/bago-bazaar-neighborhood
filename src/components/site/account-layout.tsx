@@ -21,6 +21,8 @@ export function AccountLayout({ children }: { children: ReactNode }) {
   const { t, roles } = useApp();
   const counts = useUnreadCounts();
   const { pathname } = useLocation();
+  const showSidebar = !["/account", "/wishlist", "/orders"].includes(pathname) &&
+    !pathname.startsWith("/orders/");
   const qc = useQueryClient();
   const navigate = useNavigate();
   const links = [
@@ -40,8 +42,8 @@ export function AccountLayout({ children }: { children: ReactNode }) {
       : []),
   ];
   return (
-    <div className="grid min-w-0 gap-6 py-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
-      <aside className="surface hidden h-fit p-3 shadow-marketplace lg:sticky lg:top-24 lg:block">
+    <div className={cn("grid min-w-0 gap-6 py-6", showSidebar && "lg:grid-cols-[14rem_minmax(0,1fr)]")}>
+      {showSidebar && <aside className="surface hidden h-fit p-3 shadow-marketplace lg:sticky lg:top-24 lg:block">
         <nav aria-label={t("account.title")} className="space-y-1">
           {links.map(({ to, label, icon: Icon, badge }) => {
             const active = pathname === to || (to === "/orders" && pathname.startsWith("/orders/"));
@@ -81,7 +83,7 @@ export function AccountLayout({ children }: { children: ReactNode }) {
             {t("nav.signout")}
           </Button>
         </nav>
-      </aside>
+      </aside>}
       <main className="min-w-0">{children}</main>
     </div>
   );

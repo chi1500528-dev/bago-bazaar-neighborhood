@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import {
   Bell,
   ChevronRight,
-  Heart,
   MapPin,
   FileText,
   Globe,
@@ -177,7 +176,7 @@ function Account() {
 
   return (
     <AccountLayout>
-      <div className="mx-auto max-w-lg space-y-6 lg:mx-0 lg:max-w-none">
+      <div className="mx-auto w-full max-w-lg space-y-6">
         <div className="surface flex items-center gap-4 p-5">
           <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
             {loaded ? initials : ""}
@@ -195,10 +194,9 @@ function Account() {
           </div>
         </div>
 
-        <div className="lg:hidden">
+        <div>
           <Group title={t("account.g_activity")}>
             <Row to="/orders" icon={Receipt} label={t("orders.title")} />
-            <Row to="/wishlist" icon={Heart} label={t("wish.title")} />
             <Row to="/addresses" icon={MapPin} label={t("addr.title")} />
             <Row
               to="/messages"
@@ -277,6 +275,7 @@ function Account() {
           </label>
         </Group>
 
+        <div className="lg:hidden">
         <Group title={t("account.g_support")}>
           <Row to="/help" icon={Info} label={t("footer.help")} />
           <Row to="/contact" icon={MessageSquare} label={t("footer.contact")} />
@@ -284,6 +283,7 @@ function Account() {
           <Row to="/privacy" icon={Lock} label={t("footer.privacy")} />
           <Row to="/terms" icon={FileText} label={t("footer.terms")} />
         </Group>
+        </div>
 
         <div className="space-y-3">
           <Button variant="outline" className="w-full gap-2" onClick={signOut}>

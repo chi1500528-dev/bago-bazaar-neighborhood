@@ -15,7 +15,9 @@ export function useWishlistIds() {
     queryKey: ["wishlist-ids", session?.user.id],
     enabled: !!session,
     queryFn: async () => {
-      const { data, error } = await wl().select("product_id");
+      const userId = session?.user.id;
+      if (!userId) return new Set<string>();
+      const { data, error } = await wl().select("product_id").eq("user_id", userId);
       if (error) throw error;
       return new Set<string>((data ?? []).map((r: { product_id: string }) => r.product_id));
     },

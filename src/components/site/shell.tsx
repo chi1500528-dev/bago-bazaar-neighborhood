@@ -28,6 +28,7 @@ import { authReturnPath } from "@/lib/domain/auth-return";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { playChime, setSoundOn, soundOn, useUnreadCounts } from "@/lib/notify";
+import { useWishlistIds } from "@/lib/wishlist";
 
 function Dot({ n }: { n: number }) {
   if (!n) return null;
@@ -290,7 +291,9 @@ function MyShopLink() {
 }
 
 export function Header({ mobileHome = false }: { mobileHome?: boolean } = {}) {
-  const { t } = useApp();
+  const { t, session } = useApp();
+  const wishlist = useWishlistIds();
+  const savedCount = session ? (wishlist.data?.size ?? 0) : 0;
   const [searchOpen, setSearchOpen] = useState(false);
   return (
     <header
@@ -350,11 +353,16 @@ export function Header({ mobileHome = false }: { mobileHome?: boolean } = {}) {
           <LangSwitch />
           <Link
             to="/wishlist"
-            aria-label={t("wish.title")}
-            className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent"
+            aria-label={savedCount > 0 ? `${t("wish.title")}: ${t("wish.count", { n: savedCount })}` : t("wish.title")}
+            className="relative inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent"
           >
-            <Heart className="size-4" />
+            <Heart className={cn("size-4", savedCount > 0 && "fill-current text-primary")} />
             <span className="hidden lg:inline">{t("wish.title")}</span>
+            {savedCount > 0 && (
+              <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
+                {savedCount > 99 ? "99+" : savedCount}
+              </span>
+            )}
           </Link>
           <span className="hidden md:inline-flex">
             <AccountMenu />
