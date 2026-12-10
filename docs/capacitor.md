@@ -37,3 +37,13 @@ Edit `server.url` in `capacitor.config.ts` (e.g. your Netlify or custom domain),
 ## Icons & splash
 
 `npm i -D @capacitor/assets`, put a 1024px `assets/icon.png`, run `npx capacitor-assets generate`.
+
+## Google sign-in in the apps (not built yet)
+
+Google refuses sign-in inside an embedded WebView, so the app shows a notice and keeps
+email sign-in. To add it: install a native Google Sign-In plugin (Android Credential
+Manager / iOS Google Sign-In) that returns a Google **ID token with a nonce**, create
+Android (package `com.bagomarket.app` + signing SHA-1) and iOS OAuth clients in Google
+Cloud, add those client IDs to the Supabase Google provider, pass the token to the
+existing `signInWithIdToken` call, then rebuild and reinstall the APK/AAB. Website-only
+updates cannot enable this.

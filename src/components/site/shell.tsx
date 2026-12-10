@@ -519,15 +519,13 @@ export function Footer() {
   );
 }
 
-const MAIN_TABS = ["/", "/categories", "/orders", "/cart", "/account"];
-
 function BackButton() {
   const { t } = useApp();
   const router = useRouter();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  if (MAIN_TABS.includes(path.replace(/\/$/, "") || "/")) return null;
+  if ((path.replace(/\/$/, "") || "/") === "/") return null;
   return (
-    <div className="pt-4">
+    <div className="pt-4 print:hidden">
       <button
         type="button"
         onClick={() =>

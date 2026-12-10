@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff, Check, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,6 +7,7 @@ import { useApp } from "@/lib/app-state";
 import { passwordOk } from "@/lib/domain/rules";
 import { authReturnPath } from "@/lib/domain/auth-return";
 import { authFeedback } from "@/lib/domain/auth-feedback";
+import { inNativeApp, startGoogleSignIn, takeGoogleCallback } from "@/lib/google-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,6 +39,69 @@ function AuthPage() {
   const navigate = useNavigate();
   const { returnTo } = Route.useSearch();
   const [mode, setMode] = useState<Mode>("in");
+  const [google, setGoogle] = useState<"idle" | "starting" | "finishing">("idle");
+  const say = useRef(t);
+  say.current = t;
+  const googleHandled = useRef(false);
+  useEffect(() => {
+    // Coming back from Google: accept the answer once, then finish with the account service.
+    if (googleHandled.current) return;
+    googleHandled.current = true;
+    const answer = takeGoogleCallback();
+    if (answer.kind === "none") return;
+    void (async () => {
+      // Take the token out of the address bar and restore the page to return to.
+      await navigate({
+        to: "/auth",
+        search: answer.kind !== "error" && answer.returnTo ? { returnTo: answer.returnTo } : {},
+        replace: true,
+      });
+      if (answer.kind === "cancelled") {
+        toast.info(say.current("auth.google_cancelled"));
+        return;
+      }
+      if (answer.kind === "error") {
+        toast.error(say.current("auth.google_failed"));
+        return;
+      }
+      setGoogle("finishing");
+      const { error } = await supabase.auth
+        .signInWithIdToken({ provider: "google", token: answer.idToken, nonce: answer.nonce })
+        .catch(() => ({ error: {} }));
+      setGoogle("idle");
+      if (error) {
+        const message = authFeedback(error);
+        toast.error(
+          say.current(message === "auth.service_error" ? "auth.google_failed" : message),
+        );
+        return;
+      }
+      sessionStorage.removeItem("bm-owner-landed"); // owners land on My Shop right after signing in
+      localStorage.removeItem("bm.no-remember");
+    })();
+  }, [navigate]);
+  useEffect(() => {
+    // Returning with the browser Back button must not leave the button stuck.
+    const reset = (event: PageTransitionEvent) => {
+      if (event.persisted) setGoogle("idle");
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+  const continueWithGoogle = async () => {
+    if (google !== "idle") return;
+    if (inNativeApp()) {
+      toast.info(t("auth.google_app"));
+      return;
+    }
+    setGoogle("starting");
+    try {
+      await startGoogleSignIn(returnTo);
+    } catch {
+      setGoogle("idle");
+      toast.error(t("auth.google_failed"));
+    }
+  };
   useEffect(() => {
     // Verifying a recovery code starts a session before the password write.
     if (!session || mode === "forgot") return;
@@ -103,6 +167,51 @@ function AuthPage() {
         </div>
       )}
       <div className="surface p-5 sm:p-6">
+        {mode !== "forgot" && (
+          <>
+            <button
+              type="button"
+              onClick={continueWithGoogle}
+              disabled={google !== "idle"}
+              aria-busy={google !== "idle"}
+              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-[#747775] bg-white px-3 text-sm leading-5 font-medium text-[#1F1F1F] transition-colors hover:bg-[#F7F8F8] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-70 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]"
+            >
+              <svg
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                className="size-[18px] shrink-0"
+              >
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                />
+              </svg>
+              {google === "starting"
+                ? t("auth.google_loading")
+                : google === "finishing"
+                  ? t("auth.google_finishing")
+                  : t("auth.google")}
+            </button>
+            <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              {t("auth.or")}
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          </>
+        )}
         {mode === "in" && <SignIn onForgot={() => setMode("forgot")} />}
         {mode === "up" && <SignUp />}
         {mode === "forgot" && <Forgot onBack={() => setMode("in")} />}
