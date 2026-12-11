@@ -1,7 +1,21 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Send } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  ChevronLeft,
+  Mail,
+  MailOpen,
+  MessageCircle,
+  MessagesSquare,
+  MoreVertical,
+  Pin,
+  PinOff,
+  Search,
+  Send,
+} from "lucide-react";
+import { toast } from "sonner";
 import { useApp } from "@/lib/app-state";
 import {
   advanceChatRead,
@@ -25,6 +39,21 @@ import {
   type MessageIntent,
 } from "@/lib/chat-data";
 import { useChatPages } from "@/lib/use-chat-pages";
+import {
+  chatStatesKey,
+  getChatStates,
+  getConversationsByIds,
+  markChatUnread,
+  setChatState,
+} from "@/lib/chat-manage";
+import { UNREAD_MARKER, arrangeInbox, chatFlags, type InboxView } from "@/lib/domain/chat";
+import { QuickReplies } from "@/components/site/chat-quick-replies";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ErrorBox } from "@/components/site/bits";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -40,6 +69,23 @@ type ThreadProps = {
   product?: ProductRef | null;
   onRead?: (timestamp: string) => void;
 };
+
+const dayKey = (value: string) => new Date(value).toDateString();
+
+function Avatar({ name, className }: { name: string; className?: string }) {
+  const first = [...name.trim()][0] ?? "?";
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold uppercase text-primary",
+        className,
+      )}
+    >
+      {first}
+    </span>
+  );
+}
 
 function getIntent(key: string): MessageIntent | null {
   try {
@@ -102,6 +148,7 @@ function Thread({
   const readThrough = useRef<string | null>(null);
   const follow = useRef(true);
   const scrollBox = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const anchor = useRef<{ id: string; top: number } | null>(null);
   const [atBottom, setAtBottom] = useState(false);
   const [visible, setVisible] = useState(() => typeof document !== "undefined" && !document.hidden);
@@ -226,13 +273,21 @@ function Thread({
     }
   };
 
+  const locale = lang === "my" ? "my-MM" : "en-GB";
   const fmt = (value: string) =>
-    new Date(value).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
-      month: "short",
+    new Date(value).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  const dayLabel = (value: string) => {
+    const day = dayKey(value);
+    const now = Date.now();
+    if (day === new Date(now).toDateString()) return t("chat.today");
+    if (day === new Date(now - 86_400_000).toDateString()) return t("chat.yesterday");
+    return new Date(value).toLocaleDateString(locale, {
       day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
+      month: "short",
+      year: "numeric",
     });
+  };
+  const limit = Math.max(0, Math.min(1900, 2000 - attachmentPrefix.length));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -242,7 +297,7 @@ function Thread({
         role="region"
         aria-label={t("chat.title")}
         tabIndex={0}
-        className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-page-canvas p-4 [overflow-anchor:none]"
+        className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain bg-page-canvas px-3 py-4 sm:px-5 [overflow-anchor:none]"
       >
         {history.newest.isPending && !rows.length && (
           <p role="status" className="text-center text-sm text-muted-foreground">
@@ -271,48 +326,58 @@ function Thread({
             </Button>
           </div>
         )}
-        {[...rows].reverse().map((message) => {
+        {[...rows].reverse().map((message, index, ordered) => {
           const mine = message.sender_id === scope.account;
+          const previous = ordered[index - 1];
+          const newDay = !previous || dayKey(previous.created_at) !== dayKey(message.created_at);
           return (
-            <div
-              key={message.id}
-              data-chat-message={message.id}
-              className={cn("flex flex-col", mine ? "items-end" : "items-start")}
-            >
+            <Fragment key={message.id}>
+              {newDay && (
+                <div role="separator" className="flex justify-center py-2">
+                  <span className="rounded-full border border-hairline bg-card px-3 py-0.5 text-xs font-medium text-muted-foreground">
+                    {dayLabel(message.created_at)}
+                  </span>
+                </div>
+              )}
               <div
-                className={cn(
-                  "max-w-[85%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2 text-sm",
-                  mine
-                    ? "rounded-br-sm bg-primary text-primary-foreground"
-                    : "rounded-bl-sm border border-hairline bg-card text-foreground shadow-soft",
-                )}
+                data-chat-message={message.id}
+                className={cn("flex flex-col", mine ? "items-end" : "items-start")}
               >
-                {message.body}
-                {message.product_id && (
-                  <Link
-                    to="/p/$id"
-                    params={{ id: message.product_id }}
-                    className={cn(
-                      "mt-1 block text-xs underline",
-                      mine ? "text-primary-foreground/90" : "text-primary",
-                    )}
-                  >
-                    {t("chat.view_product")}
-                  </Link>
-                )}
+                <div
+                  className={cn(
+                    "max-w-[82%] whitespace-pre-line break-words rounded-[1.25rem] px-4 py-2.5 text-sm leading-relaxed md:max-w-[70%]",
+                    mine
+                      ? "rounded-br-md bg-primary text-primary-foreground"
+                      : "rounded-bl-md border border-hairline bg-card text-foreground shadow-soft",
+                  )}
+                >
+                  {message.body}
+                  {message.product_id && (
+                    <Link
+                      to="/p/$id"
+                      params={{ id: message.product_id }}
+                      className={cn(
+                        "mt-1 block text-xs underline",
+                        mine ? "text-primary-foreground/90" : "text-primary",
+                      )}
+                    >
+                      {t("chat.view_product")}
+                    </Link>
+                  )}
+                </div>
+                <time
+                  dateTime={message.created_at}
+                  className="mt-0.5 px-1.5 text-[11px] text-muted-foreground"
+                >
+                  {fmt(message.created_at)}
+                </time>
               </div>
-              <time
-                dateTime={message.created_at}
-                className="mt-0.5 px-1 text-xs text-muted-foreground"
-              >
-                {fmt(message.created_at)}
-              </time>
-            </div>
+            </Fragment>
           );
         })}
       </div>
       <form
-        className="shrink-0 border-t border-hairline bg-card p-3"
+        className="shrink-0 border-t border-hairline bg-card px-3 pb-3 pt-2.5"
         onSubmit={(event) => {
           event.preventDefault();
           void send();
@@ -354,18 +419,31 @@ function Thread({
             )}
           </p>
         )}
+        {scope.side === "shop" && (
+          <QuickReplies
+            shopId={scope.shopId}
+            token={token}
+            disabled={!!pending}
+            onPick={(body) => {
+              setText(body.slice(0, limit));
+              setDelivery("idle");
+              field.current?.focus();
+            }}
+          />
+        )}
         <div className="flex items-center gap-2">
           <input
+            ref={field}
             value={text}
             onChange={(event) => {
               setText(event.target.value);
               setDelivery("idle");
             }}
-            maxLength={Math.max(0, Math.min(1900, 2000 - attachmentPrefix.length))}
+            maxLength={limit}
             aria-label={t("chat.placeholder")}
             placeholder={t("chat.placeholder")}
             readOnly={!!pending}
-            className="h-11 min-w-0 flex-1 rounded-full border border-hairline bg-page-canvas px-4 text-sm focus:border-primary"
+            className="h-12 min-w-0 flex-1 rounded-full border border-hairline bg-page-canvas px-4 text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
           />
           {delivery === "unconfirmed" ? (
             <Button type="submit" size="sm">
@@ -375,7 +453,7 @@ function Thread({
             <Button
               type="submit"
               size="icon"
-              className="size-11 shrink-0 rounded-full"
+              className="size-12 shrink-0 rounded-full"
               disabled={!text.trim() || !!pending}
               aria-label={t("chat.send")}
             >
@@ -486,9 +564,13 @@ export function ChatInbox({ side, shopId }: { side: ChatSide; shopId?: string })
 }
 
 function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
-  const { t } = useApp();
+  const { t, lang } = useApp();
+  const qc = useQueryClient();
   const [selected, setSelected] = useState<Conversation | null>(null);
+  // Read markers this screen changed; they win over the polled row until it catches up.
   const [read, setRead] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
+  const [view, setView] = useState<InboxView>("all");
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef<string | null>(null);
   const listBox = useRef<HTMLUListElement>(null);
@@ -498,7 +580,28 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
     (request, signal) => getConversationPage(token, scope, request, signal),
     POLL * 2,
   );
-  const current = list.records.find((row) => row.id === selected?.id) ?? selected;
+  // Pin and archive need the chat-management tables; without them the inbox still works.
+  const states = useQuery({
+    queryKey: chatStatesKey(scope.account),
+    queryFn: () => getChatStates(token, scope.account),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const manage = states.isSuccess;
+  const flags = useMemo(() => chatFlags(states.data ?? []), [states.data]);
+  const flagged = useMemo(
+    () => [...new Set([...Object.keys(flags.pinned), ...Object.keys(flags.archived)])].sort(),
+    [flags],
+  );
+  const kept = useQuery({
+    queryKey: [...inboxKey(scope), "flagged", flagged.join(",")],
+    enabled: flagged.length > 0,
+    queryFn: () => getConversationsByIds(token, scope, flagged),
+    refetchInterval: POLL * 4,
+    retry: false,
+  });
+  const all = mergeChatRows(conversationCursor, kept.data ?? [], list.records);
+  const current = all.find((row) => row.id === selected?.id) ?? selected;
   const selectedId = current?.id ?? null;
   useLayoutEffect(() => {
     if (selectedId) heading.current?.focus({ preventScroll: true });
@@ -517,12 +620,7 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
       : row.shops?.name || t("chat.shop");
   const unread = (row: Conversation) => {
     const marker = read[row.id];
-    return isUnread(
-      marker && compareTime(marker, row[readField(scope.side)]) > 0
-        ? { ...row, [readField(scope.side)]: marker }
-        : row,
-      scope.side,
-    );
+    return isUnread(marker ? { ...row, [readField(scope.side)]: marker } : row, scope.side);
   };
   if (list.newest.isPending)
     return (
@@ -530,91 +628,294 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
         {t("common.loading")}
       </p>
     );
-  if (list.newest.isError && !list.records.length)
+  if (list.newest.isError && !all.length)
     return <ErrorBox onRetry={() => void list.newest.refetch()} />;
-  if (!list.records.length)
+  if (!all.length)
     return (
-      <p className="surface p-8 text-center text-sm text-muted-foreground shadow-marketplace">
-        {t("chat.no_conversations")}
-      </p>
+      <div className="surface grid place-items-center gap-3 p-10 text-center shadow-marketplace">
+        <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
+          <MessagesSquare aria-hidden className="size-6" />
+        </span>
+        <p className="text-sm text-muted-foreground">{t("chat.no_conversations")}</p>
+      </div>
     );
 
+  const rows = arrangeInbox(all, {
+    flags,
+    view,
+    query: search,
+    text: (row) => `${title(row)} ${row.last_message ?? ""}`,
+    unread,
+  });
+  const unreadCount = all.filter((row) => !(row.id in flags.archived) && unread(row)).length;
+  const locale = lang === "my" ? "my-MM" : "en-GB";
+  const when = (value: string) => {
+    const date = new Date(value);
+    return dayKey(value) === new Date().toDateString()
+      ? date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
+      : date.toLocaleDateString(locale, { day: "numeric", month: "short" });
+  };
+
+  const attempt = async (work: () => Promise<void>) => {
+    try {
+      await work();
+    } catch {
+      toast.error(t("chat.action_failed"));
+    }
+  };
+  const setFlag = (row: Conversation, patch: Parameters<typeof setChatState>[4]) =>
+    attempt(async () => {
+      const saved = states.data?.find((state) => state.conversation_id === row.id);
+      await setChatState(token, scope.account, saved, row.id, patch);
+      await qc.invalidateQueries({ queryKey: chatStatesKey(scope.account), exact: true });
+      if (patch.archived_at && selectedId === row.id) setSelected(null);
+    });
+  const refreshUnread = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: inboxKey(scope) }),
+      qc.invalidateQueries({ queryKey: ["notify-feed", scope.account], exact: true }),
+    ]);
+  const markUnread = (row: Conversation) =>
+    attempt(async () => {
+      await markChatUnread(scope, token, row.id);
+      if (selectedId === row.id) setSelected(null);
+      setRead((marks) => ({ ...marks, [row.id]: UNREAD_MARKER }));
+      await refreshUnread();
+    });
+  const markRead = (row: Conversation) =>
+    attempt(async () => {
+      await advanceChatRead(scope, token, row.id, row.last_message_at);
+      setRead((marks) => ({ ...marks, [row.id]: row.last_message_at }));
+      void recordNotificationRead(qc, scope.account, row.id, scope.side, row.last_message_at);
+    });
+
+  const menu = (row: Conversation, className?: string) => {
+    const pinned = row.id in flags.pinned;
+    const archived = row.id in flags.archived;
+    const isNew = unread(row);
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn("shrink-0 text-muted-foreground", className)}
+            aria-label={`${t("chat.actions")}: ${title(row)}`}
+          >
+            <MoreVertical />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52">
+          <DropdownMenuItem
+            className="min-h-11 gap-2"
+            onSelect={() => void (isNew ? markRead(row) : markUnread(row))}
+          >
+            {isNew ? <MailOpen className="size-4" /> : <Mail className="size-4" />}
+            {t(isNew ? "chat.mark_read" : "chat.mark_unread")}
+          </DropdownMenuItem>
+          {manage && !archived && (
+            <DropdownMenuItem
+              className="min-h-11 gap-2"
+              onSelect={() =>
+                void setFlag(row, { pinned_at: pinned ? null : new Date().toISOString() })
+              }
+            >
+              {pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+              {t(pinned ? "chat.unpin" : "chat.pin")}
+            </DropdownMenuItem>
+          )}
+          {manage && (
+            <DropdownMenuItem
+              className="min-h-11 gap-2"
+              onSelect={() =>
+                void setFlag(row, { archived_at: archived ? null : new Date().toISOString() })
+              }
+            >
+              {archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+              {t(archived ? "chat.unarchive" : "chat.archive")}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
+
+  const views: { id: InboxView; label: string; n?: number }[] = [
+    { id: "all", label: t("chat.filter_all") },
+    { id: "unread", label: t("chat.filter_unread"), n: unreadCount },
+    ...(manage ? [{ id: "archived" as const, label: t("chat.filter_archived") }] : []),
+  ];
+
   return (
-    <div className="surface grid h-[70dvh] min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden shadow-marketplace md:grid-cols-[280px_minmax(0,1fr)]">
-      <ul
-        ref={listBox}
+    <div className="surface grid h-[74dvh] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden shadow-marketplace md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]">
+      <div
         className={cn(
-          "min-h-0 overflow-y-auto overscroll-contain md:border-r",
-          selectedId && "hidden md:block",
+          "min-h-0 min-w-0 flex-col border-hairline md:flex md:border-r",
+          selectedId ? "hidden" : "flex",
         )}
       >
-        {list.newest.isError && (
-          <li>
-            <ErrorBox onRetry={() => void list.newest.refetch()} />
-          </li>
-        )}
-        {list.records.map((row) => (
-          <li key={row.id}>
-            <button
-              data-conversation={row.id}
-              onClick={() => setSelected(row)}
-              aria-current={selectedId === row.id || undefined}
-              className={cn(
-                "flex w-full flex-col items-start gap-0.5 border-b border-hairline px-4 py-3 text-left hover:bg-primary-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                selectedId === row.id && "bg-primary-soft",
-              )}
-            >
-              <span className="flex w-full items-center gap-2 text-sm font-semibold">
-                <span className="truncate">{title(row)}</span>
-                {unread(row) && (
-                  <span
-                    className="ml-auto size-2.5 shrink-0 rounded-full bg-gold"
-                    role="img"
-                    aria-label={t("chat.new")}
-                  />
+        <div className="shrink-0 space-y-2.5 border-b border-hairline p-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label={t("chat.search")}
+              placeholder={t("chat.search")}
+              className="h-11 w-full rounded-full border border-hairline bg-page-canvas pl-10 pr-4 text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
+            />
+          </div>
+          <div className="flex gap-1.5">
+            {views.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={view === item.id}
+                onClick={() => setView(item.id)}
+                className={cn(
+                  "inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
+                  view === item.id
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-hairline bg-card text-muted-foreground hover:text-foreground",
                 )}
-              </span>
-              <span className="line-clamp-1 text-xs text-muted-foreground">{row.last_message}</span>
-            </button>
-          </li>
-        ))}
-        {list.hasOlder && (
-          <li className="space-y-1 p-3 text-center">
-            {list.olderError && (
-              <p role="alert" className="text-sm text-destructive">
-                {t("common.error")}
-              </p>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={list.loadingOlder}
-              onClick={() => void list.loadOlder()}
-            >
+              >
+                <span className="truncate">{item.label}</span>
+                {!!item.n && (
+                  <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
+                    {item.n > 99 ? "99+" : item.n}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ul ref={listBox} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {list.newest.isError && (
+            <li>
+              <ErrorBox onRetry={() => void list.newest.refetch()} />
+            </li>
+          )}
+          {!rows.length && (
+            <li className="px-4 py-10 text-center text-sm text-muted-foreground">
               {t(
-                list.loadingOlder
-                  ? "common.loading"
-                  : list.olderError
-                    ? "common.retry"
-                    : "chat.more_conversations",
+                search.trim()
+                  ? "chat.no_results"
+                  : view === "archived"
+                    ? "chat.no_archived"
+                    : view === "unread"
+                      ? "chat.no_unread"
+                      : "chat.no_conversations",
               )}
-            </Button>
-          </li>
-        )}
-      </ul>
+            </li>
+          )}
+          {rows.map((row) => {
+            const isNew = unread(row);
+            return (
+              <li
+                key={row.id}
+                className={cn(
+                  "flex items-center border-b border-hairline transition-colors hover:bg-primary-soft/60",
+                  selectedId === row.id && "bg-primary-soft",
+                )}
+              >
+                <button
+                  data-conversation={row.id}
+                  onClick={() => setSelected(row)}
+                  aria-current={selectedId === row.id || undefined}
+                  className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                >
+                  <Avatar name={title(row)} className="size-11" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 text-sm">
+                      {row.id in flags.pinned && view !== "archived" && (
+                        <Pin
+                          role="img"
+                          aria-label={t("chat.pinned")}
+                          className="size-3.5 shrink-0 text-primary"
+                        />
+                      )}
+                      <span className={cn("truncate", isNew ? "font-bold" : "font-semibold")}>
+                        {title(row)}
+                      </span>
+                      <time
+                        dateTime={row.last_message_at}
+                        className={cn(
+                          "ml-auto shrink-0 text-xs font-normal",
+                          isNew ? "font-semibold text-primary" : "text-muted-foreground",
+                        )}
+                      >
+                        {when(row.last_message_at)}
+                      </time>
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "line-clamp-1 min-w-0 flex-1 text-xs",
+                          isNew ? "font-medium text-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        {row.last_message}
+                      </span>
+                      {isNew && (
+                        <span
+                          className="size-2.5 shrink-0 rounded-full bg-gold"
+                          role="img"
+                          aria-label={t("chat.new")}
+                        />
+                      )}
+                    </span>
+                  </span>
+                </button>
+                {menu(row)}
+              </li>
+            );
+          })}
+          {list.hasOlder && view !== "archived" && (
+            <li className="space-y-1 p-3 text-center">
+              {list.olderError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t("common.error")}
+                </p>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={list.loadingOlder}
+                onClick={() => void list.loadOlder()}
+              >
+                {t(
+                  list.loadingOlder
+                    ? "common.loading"
+                    : list.olderError
+                      ? "common.retry"
+                      : "chat.more_conversations",
+                )}
+              </Button>
+            </li>
+          )}
+        </ul>
+      </div>
       <div className={cn("min-h-0 min-w-0 flex-col", selectedId ? "flex" : "hidden md:flex")}>
         {current ? (
           <>
-            <div className="flex shrink-0 items-center gap-3 border-b border-hairline px-3 py-2">
-              <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
-                ← {t("chat.back")}
+            <div className="flex shrink-0 items-center gap-2 border-b border-hairline bg-card py-2 pl-1 pr-1 md:pl-4">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="md:hidden"
+                onClick={() => setSelected(null)}
+                aria-label={t("chat.back")}
+              >
+                <ChevronLeft />
               </Button>
-              <h2 ref={heading} tabIndex={-1} className="min-w-0 truncate font-semibold">
+              <Avatar name={title(current)} />
+              <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate font-semibold">
                 {scope.side === "customer" && current.shops?.slug ? (
                   <Link
                     to="/shops/$slug"
                     params={{ slug: current.shops.slug }}
-                    className="underline"
+                    className="hover:underline"
                   >
                     {title(current)}
                   </Link>
@@ -622,6 +923,7 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
                   title(current)
                 )}
               </h2>
+              {menu(current)}
             </div>
             <ChatThread
               conversationId={current.id}
@@ -631,7 +933,12 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
             />
           </>
         ) : (
-          <p className="m-auto text-sm text-muted-foreground">{t("chat.pick")}</p>
+          <div className="m-auto grid place-items-center gap-3 p-6 text-center">
+            <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
+              <MessagesSquare aria-hidden className="size-6" />
+            </span>
+            <p className="text-sm text-muted-foreground">{t("chat.pick")}</p>
+          </div>
         )}
       </div>
     </div>

@@ -354,6 +354,12 @@ select {
 .merchant-tabs {
   top: var(--shell-header-height);
 }
+/* The merchant workspace has no shopping bar, so fixed shop bars sit on the screen edge. */
+@media (width < 768px) {
+  .merchant-shell {
+    --bottom-nav-height: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  }
+}
 .pos-checkout-bar {
   bottom: var(--bottom-nav-height);
 }

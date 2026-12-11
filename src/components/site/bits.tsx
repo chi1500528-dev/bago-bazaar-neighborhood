@@ -21,13 +21,22 @@ import { useApp } from "@/lib/app-state";
 import { cn } from "@/lib/utils";
 import { brandingAssets } from "@/lib/branding-assets";
 
-export function Logo({ compact = false, onDark = false }: { compact?: boolean; onDark?: boolean }) {
+export function Logo({
+  compact = false,
+  onDark = false,
+  workspace = false,
+}: {
+  compact?: boolean;
+  onDark?: boolean;
+  /** Inside the merchant workspace the logo returns to the shop dashboard. */
+  workspace?: boolean;
+}) {
   const { t } = useApp();
   const horizontalLogoClass =
     "h-auto max-h-8 w-full max-w-[145px] object-contain object-left md:max-h-10 md:max-w-[203px]";
   return (
     <Link
-      to="/"
+      to={workspace ? "/merchant" : "/"}
       aria-label={t("brand.name")}
       className={cn("flex min-w-0 max-w-full items-center", onDark && "w-fit")}
     >

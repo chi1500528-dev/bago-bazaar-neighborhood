@@ -182,12 +182,12 @@ function SearchBox({
   );
 }
 
-function AccountMenu() {
+function AccountMenu({ workspace = false }: { workspace?: boolean }) {
   const { session, roles, t } = useApp();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const counts = useUnreadCounts();
-  const total = counts.messages + counts.shopMessages + counts.newOrders;
+  const total = workspace ? 0 : counts.messages + counts.shopMessages + counts.newOrders;
   if (!session)
     return (
       <Link
@@ -211,21 +211,29 @@ function AccountMenu() {
         <DropdownMenuItem asChild>
           <Link to="/account">{t("account.title")}</Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/orders">{t("orders.title")}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/messages">
-            {t("chat.title")}
-            <Dot n={counts.messages} />
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/merchant" search={{}}>
-            {t("nav.merchant")}
-            <Dot n={counts.shopMessages + counts.newOrders} />
-          </Link>
-        </DropdownMenuItem>
+        {workspace ? (
+          <DropdownMenuItem asChild>
+            <Link to="/">{t("merchant.shop_market")}</Link>
+          </DropdownMenuItem>
+        ) : (
+          <>
+            <DropdownMenuItem asChild>
+              <Link to="/orders">{t("orders.title")}</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/messages">
+                {t("chat.title")}
+                <Dot n={counts.messages} />
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/merchant" search={{}}>
+                {t("nav.merchant")}
+                <Dot n={counts.shopMessages + counts.newOrders} />
+              </Link>
+            </DropdownMenuItem>
+          </>
+        )}
         <SoundToggle />
         {roles.includes("admin") && (
           <DropdownMenuItem asChild>
@@ -290,7 +298,40 @@ function MyShopLink() {
   );
 }
 
-export function Header({ mobileHome = false }: { mobileHome?: boolean } = {}) {
+/** Shop owners working in their shop see shop tools only: no search, wishlist or cart. */
+function WorkspaceHeader() {
+  const { t } = useApp();
+  return (
+    <header
+      className="site-header sticky top-0 z-40 border-b border-border/70 bg-surface print:hidden"
+      style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
+    >
+      <div className="container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3">
+        <div className="min-w-0 flex-1 sm:flex-none sm:shrink-0">
+          <Logo workspace />
+        </div>
+        <span className="hidden items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary sm:inline-flex">
+          <Store aria-hidden className="size-3.5" />
+          {t("nav.my_shop")}
+        </span>
+        <nav className="ml-auto flex shrink-0 items-center gap-1">
+          <LangSwitch />
+          <AccountMenu workspace />
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export function Header({
+  mobileHome = false,
+  workspace = false,
+}: { mobileHome?: boolean; workspace?: boolean } = {}) {
+  if (workspace) return <WorkspaceHeader />;
+  return <MarketHeader mobileHome={mobileHome} />;
+}
+
+function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
   const { t, session } = useApp();
   const wishlist = useWishlistIds();
   const savedCount = session ? (wishlist.data?.size ?? 0) : 0;
@@ -353,13 +394,20 @@ export function Header({ mobileHome = false }: { mobileHome?: boolean } = {}) {
           <LangSwitch />
           <Link
             to="/wishlist"
-            aria-label={savedCount > 0 ? `${t("wish.title")}: ${t("wish.count", { n: savedCount })}` : t("wish.title")}
+            aria-label={
+              savedCount > 0
+                ? `${t("wish.title")}: ${t("wish.count", { n: savedCount })}`
+                : t("wish.title")
+            }
             className="relative inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent"
           >
             <Heart className={cn("size-4", savedCount > 0 && "fill-current text-primary")} />
             <span className="hidden lg:inline">{t("wish.title")}</span>
             {savedCount > 0 && (
-              <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground"
+              >
                 {savedCount > 99 ? "99+" : savedCount}
               </span>
             )}
@@ -540,22 +588,30 @@ function BackButton() {
 }
 
 export function PageShell({ children }: { children: ReactNode }) {
+  const { roles } = useApp();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const mobileHome = path === "/";
+  // The merchant workspace has its own navigation; shopping navigation stays on shopping pages.
+  const workspace = roles.includes("merchant") && /^\/merchant(\/|$)/.test(path);
   return (
     <div
       className={cn(
         "relative isolate flex min-h-screen min-w-0 flex-col bg-page-canvas print:bg-transparent",
         mobileHome && "mobile-home-shell",
+        workspace && "merchant-shell",
       )}
     >
-      <Header key={mobileHome ? "home" : "shared"} mobileHome={mobileHome} />
+      <Header
+        key={workspace ? "workspace" : mobileHome ? "home" : "shared"}
+        mobileHome={mobileHome}
+        workspace={workspace}
+      />
       <main className="page-main container-page min-w-0 flex-1 pb-8">
-        <BackButton />
+        {!workspace && <BackButton />}
         {children}
       </main>
       <Footer />
-      <BottomNav mobileHome={mobileHome} />
+      {!workspace && <BottomNav mobileHome={mobileHome} />}
     </div>
   );
 }

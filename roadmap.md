@@ -63,7 +63,8 @@ Preserve existing fee/payment behavior and in-progress orders until changes are 
 
 - [ ] Admin Appearance Management for hero, background and category artwork, with preview/rollback and existing private-media authorization.
 - [ ] Combined POS and online sales reports.
-- [ ] Advanced merchant chat management: search, pin, archive and quick replies.
+- [x] Chat redesign and management for customers and merchants: search, pin, archive, mark read/unread and merchant quick replies (tables `conversation_states`, `shop_quick_replies` applied Dec 11, 2026). Signed-in check with real accounts still pending; previewed with sample data only.
+- [x] Merchant workspace shows shop navigation only (own header, no search/wishlist/cart/bottom bar/Back); "Go shopping" link kept by owner decision.
 
 **Delivery driver apps, routing and live tracking are not approved Package B or C requirements.** Optional staffing/device/returns/offline candidates remain separate, not active tasks.
 
