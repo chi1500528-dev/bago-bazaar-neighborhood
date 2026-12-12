@@ -9,9 +9,14 @@ const returnPages = new Set([
   "/wishlist",
 ]);
 const origin = "https://bago-market.invalid";
+const shopOrProduct = /^\/(?:shops\/[^/]{1,200}|p\/[0-9a-f-]{36})$/i;
+export const SHOP_CHAT_SEARCH = "?chat=1";
 const orderOrReceipt = /^\/(?:orders|receipt)\/[0-9a-f-]{36}$/i;
 
-/** Only return to an application page that already has its own authenticated route guard. */
+/**
+ * Only return to an application page that already has its own authenticated route
+ * guard, or to a public shop/product page asking to reopen that shop's chat.
+ */
 export function authReturnPath(value: unknown): string | undefined {
   if (
     typeof value !== "string" ||
@@ -24,8 +29,16 @@ export function authReturnPath(value: unknown): string | undefined {
   }
   const url = new URL(value, origin);
   const pathname = url.pathname.replace(/\/$/, "");
-  if (url.origin !== origin || (!returnPages.has(pathname) && !orderOrReceipt.test(pathname))) {
-    return undefined;
+  if (url.origin !== origin) return undefined;
+  // A shop or product page is allowed only as "reopen this shop's chat".
+  if (shopOrProduct.test(pathname)) {
+    return url.search === SHOP_CHAT_SEARCH && !url.hash ? pathname + url.search : undefined;
   }
+  if (!returnPages.has(pathname) && !orderOrReceipt.test(pathname)) return undefined;
   return pathname + url.search + url.hash;
+}
+
+/** Return address for "Chat with shop" pressed while signed out. */
+export function shopChatReturn(path: string) {
+  return authReturnPath(path.split(/[?#]/)[0] + SHOP_CHAT_SEARCH);
 }

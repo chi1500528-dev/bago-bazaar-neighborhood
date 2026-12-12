@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { shopChatReturn } from "@/lib/domain/auth-return";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
@@ -473,6 +474,9 @@ type ShopChatProps = {
   product?: ProductRef;
   className?: string;
   iconOnly?: boolean;
+  /** Open the chat once after sign-in sent the customer back here. */
+  autoOpen?: boolean;
+  onAutoOpened?: () => void;
 };
 
 export function ChatWithShop(props: ShopChatProps) {
@@ -486,9 +490,25 @@ export function ChatWithShop(props: ShopChatProps) {
   );
 }
 
-function ShopChat({ shopId, shopName, product, className, iconOnly }: ShopChatProps) {
+function ShopChat({
+  shopId,
+  shopName,
+  product,
+  className,
+  iconOnly,
+  autoOpen,
+  onAutoOpened,
+}: ShopChatProps) {
   const { t, session } = useApp();
   const [open, setOpen] = useState(false);
+  const here = useRouterState({ select: (state) => state.location.pathname });
+  const returnTo = shopChatReturn(here);
+  const signedIn = !!session;
+  useEffect(() => {
+    if (!autoOpen || !signedIn) return;
+    setOpen(true);
+    onAutoOpened?.();
+  }, [autoOpen, signedIn, onAutoOpened]);
   const account = session?.user.id ?? "";
   const conversation = useQuery({
     queryKey: ["chat-conversation", account, shopId],
@@ -530,7 +550,9 @@ function ShopChat({ shopId, shopName, product, className, iconOnly }: ShopChatPr
           aria-label={t("chat.with_shop")}
           className={cn("gap-2", className)}
         >
-          <Link to="/auth">{trigger}</Link>
+          <Link to="/auth" search={returnTo ? { returnTo } : {}}>
+            {trigger}
+          </Link>
         </Button>
       )}
       <SheetContent side="right" className="flex min-h-0 w-full flex-col gap-0 p-0 sm:max-w-md">

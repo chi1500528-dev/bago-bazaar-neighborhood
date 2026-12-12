@@ -229,3 +229,23 @@ export function warm(work: Promise<unknown>[], ms = 2500) {
     () => undefined,
   );
 }
+
+/** Shop category ids that have at least one published product (for the storefront buttons). */
+export const shopPublishedCategoryIdsQuery = (shopId: string | undefined) =>
+  queryOptions({
+    queryKey: ["shop-published-category-ids", shopId],
+    enabled: !!shopId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("products")
+        .select("shop_category_id")
+        .eq("shop_id", shopId!)
+        .eq("is_active", true)
+        .not("shop_category_id", "is", null)
+        .limit(1000);
+      if (error) throw error;
+      return [...new Set(data.map((row) => row.shop_category_id))].filter(
+        (id): id is string => !!id,
+      );
+    },
+  });

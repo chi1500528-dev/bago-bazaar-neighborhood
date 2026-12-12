@@ -24,10 +24,12 @@ import {
   Camera,
   Printer,
   Barcode,
+  Link2,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { siteUrl } from "@/lib/site";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -93,6 +95,20 @@ type Tab = (typeof TABS)[number];
 type OrderView = "today" | "pending";
 type ReportChannel = "pos" | "mkt";
 type MerchantSearch = { tab?: Tab; low?: boolean; orderView?: OrderView; channel?: ReportChannel };
+
+/** Copies the shop's public address (never a My Shop address) for sharing. */
+async function copyShopLink(
+  slug: string,
+  t: (key: "merchant.link_copied" | "merchant.link_copy_failed", vars?: { url: string }) => string,
+) {
+  const url = siteUrl(`/shops/${encodeURIComponent(slug)}`);
+  try {
+    await navigator.clipboard.writeText(url);
+    toast.success(t("merchant.link_copied"));
+  } catch {
+    toast.error(t("merchant.link_copy_failed", { url }), { duration: 15000 });
+  }
+}
 
 export const Route = createFileRoute("/merchant")({
   head: () => ({
@@ -550,6 +566,16 @@ function Dash({
                 {t("merchant.view_customer")}
               </Link>
             )}
+            {s.status === "approved" && (
+              <button
+                type="button"
+                onClick={() => copyShopLink(s.slug, t)}
+                className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-muted"
+              >
+                <Link2 className="size-4" />
+                {t("merchant.copy_link")}
+              </button>
+            )}
             <Link
               to="/search"
               className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm hover:bg-muted"
@@ -600,6 +626,12 @@ function Dash({
                     <Eye aria-hidden className="size-4" />
                     {t("merchant.view_customer")}
                   </Link>
+                </DropdownMenuItem>
+              )}
+              {s.status === "approved" && (
+                <DropdownMenuItem className="min-h-11" onSelect={() => copyShopLink(s.slug, t)}>
+                  <Link2 aria-hidden className="size-4" />
+                  {t("merchant.copy_link")}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem asChild className="min-h-11">
@@ -891,7 +923,10 @@ function ShopForm({
           </div>
           <div className={`${field} sm:col-span-2`}>
             <Label>{t("shop.hours")}</Label>
-            <HoursPicker value={f.opening_hours} onChange={(v) => setF({ ...f, opening_hours: v })} />
+            <HoursPicker
+              value={f.opening_hours}
+              onChange={(v) => setF({ ...f, opening_hours: v })}
+            />
           </div>
         </div>
       </section>

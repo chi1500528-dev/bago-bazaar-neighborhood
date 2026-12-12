@@ -1,11 +1,11 @@
-import { shopCategoriesQuery, shopQuery, warm } from "@/lib/queries";
+import { shopCategoriesQuery, shopPublishedCategoryIdsQuery, shopQuery, warm } from "@/lib/queries";
 import { catalogQuery } from "@/lib/catalog";
 import { ProductBrowser } from "@/components/site/browser";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bike, Clock, MapPin, Phone, Store } from "lucide-react";
+import { Bike, ChevronDown, Clock, Info, MapPin, Phone, Store } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { EmptyState, ErrorBox, MediaImg, Section } from "@/components/site/bits";
 import { ChatWithShop } from "@/components/site/chat";
@@ -28,6 +28,9 @@ export const Route = createFileRoute("/shops/$slug")({
     ],
     links: [{ rel: "canonical", href: siteUrl(`/shops/${params.slug}`) }],
   }),
+  // `chat=1` is set only by the sign-in return for "Chat with shop".
+  validateSearch: (search: Record<string, unknown>): { chat?: number } =>
+    search["chat"] === 1 || search["chat"] === "1" ? { chat: 1 } : {},
   loader: ({ params, context: { queryClient: qc } }) =>
     warm([
       qc
@@ -39,15 +42,25 @@ export const Route = createFileRoute("/shops/$slug")({
 
 function ShopPage() {
   const { slug } = Route.useParams();
+  const { chat } = Route.useSearch();
   const { t } = useApp();
   const tw = useTownshipName();
   const shop = useQuery(shopQuery(slug));
   const cats = useQuery(shopCategoriesQuery(shop.data?.id));
+  const published = useQuery(shopPublishedCategoryIdsQuery(shop.data?.id));
   const navigate = useNavigate();
   useEffect(() => {
     if (shop.data && shop.data.slug !== slug)
-      navigate({ to: "/shops/$slug", params: { slug: shop.data.slug }, replace: true });
-  }, [shop.data, slug, navigate]);
+      navigate({
+        to: "/shops/$slug",
+        params: { slug: shop.data.slug },
+        search: chat ? { chat } : {},
+        replace: true,
+      });
+  }, [shop.data, slug, chat, navigate]);
+  const chatOpened = useCallback(() => {
+    void navigate({ to: "/shops/$slug", params: { slug }, search: {}, replace: true });
+  }, [navigate, slug]);
 
   if (shop.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
@@ -60,10 +73,17 @@ function ShopPage() {
       </div>
     );
 
+  const address = s.township_id || s.address ? addressLabel(s.address, tw(s.township_id)) : "";
+  const hasAbout = Boolean(s.description || address || s.phone || s.delivery_note);
+  // Only categories with a published product; the list stays empty until that is known.
+  const shownCategories = (cats.data ?? []).filter((c) => published.data?.includes(c.id));
+  const badge =
+    "inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-xs leading-relaxed text-primary";
+
   return (
-    <div className="py-5">
+    <div className="py-4 md:py-5">
       <div className="surface min-w-0 overflow-hidden shadow-marketplace">
-        <div className="relative aspect-[3/1] max-h-64 w-full overflow-hidden bg-muted md:aspect-[4/1]">
+        <div className="relative aspect-[16/5] max-h-52 w-full overflow-hidden bg-muted md:aspect-[5/1]">
           <MediaImg
             path={s.cover_url}
             alt={s.name}
@@ -78,92 +98,106 @@ function ShopPage() {
               </div>
             }
           />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-linear-to-t from-scrim/25 to-transparent"
-          />
         </div>
-        <div className="flex min-w-0 items-start gap-4 px-4 pb-5 pt-4 md:px-5">
-          <div className="relative -mt-10 size-20 shrink-0 overflow-hidden rounded-full border-4 border-card bg-card">
-            <MediaImg path={s.logo_url} alt="" className="size-full" />
-          </div>
-          <div className="min-w-0 flex-1 space-y-2">
-            <h1 className="break-words font-display text-2xl font-bold leading-relaxed text-heading md:text-3xl">
-              {s.name}
-            </h1>
-            <div className="flex flex-wrap gap-2 text-xs leading-relaxed">
-              {s.township_id && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
-                  <MapPin className="size-3.5 shrink-0" />
-                  {tw(s.township_id)}
-                </span>
+        <div className="grid min-w-0 gap-3 px-4 pb-4 pt-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-6 md:px-5">
+          <div className="flex min-w-0 items-start gap-3 md:gap-4">
+            <div className="relative -mt-8 size-16 shrink-0 overflow-hidden rounded-full border-4 border-card bg-card md:size-20">
+              <MediaImg path={s.logo_url} alt="" className="size-full" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <h1 className="break-words font-display text-xl font-bold leading-relaxed text-heading md:text-3xl">
+                {s.name}
+              </h1>
+              {(s.offers_delivery || s.offers_pickup) && (
+                <div className="flex flex-wrap gap-2">
+                  {s.offers_delivery && (
+                    <span className={badge}>
+                      <Bike aria-hidden className="size-3.5 shrink-0" />
+                      {t("shop.delivery")}
+                    </span>
+                  )}
+                  {s.offers_pickup && (
+                    <span className={badge}>
+                      <Store aria-hidden className="size-3.5 shrink-0" />
+                      {t("shop.pickup")}
+                    </span>
+                  )}
+                </div>
               )}
-              {s.offers_delivery && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-primary">
-                  <Bike className="size-3.5 shrink-0" />
-                  {t("shop.delivery")}
-                </span>
-              )}
-              {s.offers_pickup && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-primary">
-                  <Store className="size-3.5 shrink-0" />
-                  {t("shop.pickup")}
-                </span>
+              {s.opening_hours && (
+                <p className="flex min-w-0 items-start gap-1.5 text-sm leading-relaxed">
+                  <Clock aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
+                  <span className="sr-only">{t("shop.hours")}: </span>
+                  <span className="min-w-0 break-words">{s.opening_hours}</span>
+                </p>
               )}
             </div>
-            <ChatWithShop shopId={s.id} shopName={s.name} className="rounded-xl" />
           </div>
+          <ChatWithShop
+            shopId={s.id}
+            shopName={s.name}
+            autoOpen={chat === 1}
+            onAutoOpened={chatOpened}
+            className="min-h-11 w-full rounded-xl border-primary bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground md:w-auto md:min-w-48"
+          />
         </div>
-        {(s.township_id || s.address || s.opening_hours || s.phone || s.delivery_note) && (
-          <dl className="grid min-w-0 gap-3 border-t px-4 py-3 text-sm leading-relaxed sm:grid-cols-2 lg:grid-cols-3 md:px-5">
-            {(s.township_id || s.address) && (
-              <div className="flex min-w-0 gap-2">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
-                <div>
-                  <dt className="sr-only">{t("shop.address")}</dt>
-                  <dd className="break-words">{addressLabel(s.address, tw(s.township_id))}</dd>
-                </div>
-              </div>
-            )}
-            {s.opening_hours && (
-              <div className="flex min-w-0 gap-2">
-                <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
-                <dt className="sr-only">{t("shop.hours")}</dt>
-                <dd className="min-w-0 break-words">{s.opening_hours}</dd>
-              </div>
-            )}
-            {s.phone && (
-              <div className="flex min-w-0 gap-2">
-                <Phone className="mt-0.5 size-4 shrink-0 text-primary" />
-                <dt className="sr-only">{t("shop.phone")}</dt>
-                <dd>
-                  <a
-                    href={`tel:${s.phone}`}
-                    className="inline-flex min-h-11 items-center tabular-nums hover:underline"
-                  >
-                    {s.phone}
-                  </a>
-                </dd>
-              </div>
-            )}
-            {s.delivery_note && (
-              <div className="text-xs leading-relaxed text-muted-foreground">{s.delivery_note}</div>
-            )}
-          </dl>
-        )}
-        {s.description && (
-          <details className="border-t px-4 py-3 md:px-5">
-            <summary className="min-h-11 cursor-pointer text-sm font-semibold text-primary">
+        {hasAbout && (
+          <details className="group border-t px-4 md:px-5">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-heading [&::-webkit-details-marker]:hidden">
               {t("shop.about")}
+              <ChevronDown
+                aria-hidden
+                className="size-5 shrink-0 text-primary transition-transform group-open:rotate-180"
+              />
             </summary>
-            <p className="max-w-prose whitespace-pre-line break-words pb-3 text-sm text-muted-foreground">
-              {s.description}
-            </p>
+            <dl className="grid min-w-0 gap-3 pb-4 text-sm leading-relaxed md:grid-cols-3 md:gap-6">
+              {s.description && (
+                <div className="flex min-w-0 gap-2">
+                  <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <div className="min-w-0">
+                    <dt className="sr-only">{t("shop.about")}</dt>
+                    <dd className="whitespace-pre-line break-words text-muted-foreground">
+                      {s.description}
+                    </dd>
+                  </div>
+                </div>
+              )}
+              {(address || s.delivery_note) && (
+                <div className="flex min-w-0 gap-2">
+                  <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <div className="min-w-0">
+                    <dt className="sr-only">{t("shop.address")}</dt>
+                    {address && <dd className="break-words">{address}</dd>}
+                    {s.delivery_note && (
+                      <dd className="break-words text-xs text-muted-foreground">
+                        {s.delivery_note}
+                      </dd>
+                    )}
+                  </div>
+                </div>
+              )}
+              {s.phone && (
+                <div className="flex min-w-0 gap-2">
+                  <Phone aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <div className="min-w-0">
+                    <dt className="sr-only">{t("shop.phone")}</dt>
+                    <dd>
+                      <a
+                        href={`tel:${s.phone}`}
+                        className="-mt-3 inline-flex min-h-11 items-center font-semibold tabular-nums text-primary hover:underline"
+                      >
+                        {s.phone}
+                      </a>
+                    </dd>
+                  </div>
+                </div>
+              )}
+            </dl>
           </details>
         )}
       </div>
       <Section variant="marketplace" title={t("shop.products")}>
-        <ProductBrowser key={s.id} shopId={s.id} shopCategories={cats.data ?? []} />
+        <ProductBrowser key={s.id} shopId={s.id} shopCategories={shownCategories} />
       </Section>
     </div>
   );

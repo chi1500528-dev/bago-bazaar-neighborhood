@@ -1,6 +1,7 @@
 import { infiniteQueryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PRODUCT_FIELDS, type Product } from "@/lib/queries";
+import { priceBound, sellingPriceClause } from "@/lib/domain/catalog-price";
 
 export const CATALOG_PAGE_SIZE = 12;
 export type CatalogSort = "relevance" | "newest" | "price_asc" | "price_desc";
@@ -30,8 +31,9 @@ export type CatalogScope = {
   categoryIds?: string[];
 };
 
-// Base-price filters/order are intentionally retained. Effective-price and genuine
-// On Sale filtering need a reviewed database expression, not loaded-page sorting.
+// Min/Max filter on the selling price (sale price when set) inside the database,
+// before pagination. Price ORDER still uses the regular price: ordering by selling
+// price and a genuine On Sale filter need the deferred database column.
 export function catalogQuery(
   scope: CatalogScope = {},
   filters: CatalogFilters = emptyCatalogFilters,
@@ -56,8 +58,10 @@ export function catalogQuery(
         const term = scope.q.replace(/[%_,()]/g, " ");
         b = b.or(`name.ilike.%${term}%,description.ilike.%${term}%`);
       }
-      if (filters.min) b = b.gte("price", Number(filters.min));
-      if (filters.max) b = b.lte("price", Number(filters.max));
+      const min = priceBound(filters.min);
+      const max = priceBound(filters.max);
+      if (min !== undefined) b = b.or(sellingPriceClause("min", min));
+      if (max !== undefined) b = b.or(sellingPriceClause("max", max));
       if (filters.inStock) b = b.gt("stock", 0);
       if (filters.method === "delivery") b = b.eq("shops.offers_delivery", true);
       if (filters.method === "pickup") b = b.eq("shops.offers_pickup", true);

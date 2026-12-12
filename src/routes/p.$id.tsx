@@ -2,7 +2,7 @@ import { categoriesQuery, productQuery, warm } from "@/lib/queries";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ChevronRight, Minus, Plus, Store, ShoppingCart } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { discountPercent, effectivePrice, formatMMK } from "@/lib/domain/rules";
@@ -29,6 +29,9 @@ export const Route = createFileRoute("/p/$id")({
     ],
     links: [{ rel: "canonical", href: siteUrl(`/p/${params.id}`) }],
   }),
+  // `chat=1` is set only by the sign-in return for "Chat with shop".
+  validateSearch: (search: Record<string, unknown>): { chat?: number } =>
+    search["chat"] === 1 || search["chat"] === "1" ? { chat: 1 } : {},
   loader: ({ params, context }) =>
     warm([context.queryClient.prefetchQuery(productQuery(params.id))]),
   component: ProductPage,
@@ -36,6 +39,11 @@ export const Route = createFileRoute("/p/$id")({
 
 function ProductPage() {
   const { id } = Route.useParams();
+  const { chat } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const chatOpened = useCallback(() => {
+    void navigate({ to: "/p/$id", params: { id }, search: {}, replace: true });
+  }, [navigate, id]);
   const { t, lang, pick } = useApp();
   const { add, dialog } = useAddToCart();
   const [img, setImg] = useState(0);
@@ -198,6 +206,8 @@ function ProductPage() {
           shopId={p.shops.id}
           shopName={p.shops.name}
           product={{ id: p.id, name: p.name }}
+          autoOpen={chat === 1}
+          onAutoOpened={chatOpened}
           className="hidden min-h-12 w-full rounded-xl md:inline-flex"
         />
         {p.description && (

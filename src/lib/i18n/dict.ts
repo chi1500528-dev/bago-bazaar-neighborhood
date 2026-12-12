@@ -846,6 +846,17 @@ const my = {
   "rcpt.saved": "ဘောင်ချာ ဆက်တင် သိမ်းပြီး",
   "rcpt.incomplete": "ဘောင်ချာတွင် ကုန်ပစ္စည်းစာရင်း မပြည့်စုံသေးပါ။ ပုံနှိပ်ရန် ပြန်လည်ရယူပါ။",
   "rcpt.sample": "နမူနာ ပစ္စည်း",
+  "categories.no_products_yet": "ပစ္စည်း မရှိသေးပါ",
+  "merchant.copy_link": "ဆိုင်လင့်ခ် ကူးယူရန်",
+  "merchant.link_copied": "ဆိုင်လင့်ခ် ကူးယူပြီးပါပြီ",
+  "merchant.link_copy_failed": "ကူးယူ၍ မရပါ။ လင့်ခ်ကို ကိုယ်တိုင် ကူးယူပါ — {url}",
+  "contact.support_title": "ပဲခူးဈေး အကူအညီ",
+  "contact.support_body":
+    "အကောင့်၊ အက်ပ် သို့မဟုတ် ဈေးကွက်ဆိုင်ရာ ပြဿနာများအတွက် ပဲခူးဈေးအဖွဲ့ထံ အီးမေးလ်ပို့ပါ။ အော်ဒါနှင့် ပတ်သက်ပါက အော်ဒါနံပါတ်ကို ထည့်ရေးပါ။",
+  "contact.shop_title": "ပစ္စည်း၊ ပို့ဆောင်မှု၊ လာယူမှု",
+  "contact.shop_body":
+    "ပစ္စည်း၊ ပို့ဆောင်မှု သို့မဟုတ် ဆိုင်တွင်လာယူခြင်းဆိုင်ရာ မေးခွန်းများကို ဆိုင်စာမျက်နှာရှိ ‘ဆိုင်နှင့် စကားပြောရန်’ ဖြင့် ဆိုင်ကို တိုက်ရိုက်မေးပါ။",
+  "legal.draft_notice": "မူကြမ်း — ပိုင်ရှင် စစ်ဆေးအတည်ပြုရန် စောင့်ဆိုင်းနေသည်။ အပြီးသတ် မူဝါဒ မဟုတ်သေးပါ။",
 };
 
 export type TKey = keyof typeof my;
@@ -1690,6 +1701,17 @@ const en: Record<TKey, string> = {
   "rcpt.incomplete":
     "The receipt is missing item details. Retry to load the complete receipt before printing.",
   "rcpt.sample": "Sample item",
+  "categories.no_products_yet": "No products yet",
+  "merchant.copy_link": "Copy shop link",
+  "merchant.link_copied": "Shop link copied",
+  "merchant.link_copy_failed": "Could not copy. Copy the link yourself — {url}",
+  "contact.support_title": "Bago Market Support",
+  "contact.support_body":
+    "For account, app or marketplace problems, email the Bago Market team. For an order, include the order number.",
+  "contact.shop_title": "Products, delivery and pickup",
+  "contact.shop_body":
+    "For questions about a product, delivery or pickup, ask the shop directly with ‘Chat with shop’ on the shop page.",
+  "legal.draft_notice": "Draft — awaiting owner review. Not yet the final policy.",
 };
 
 export const dictionaries: Record<Lang, Record<TKey, string>> = { my, en };

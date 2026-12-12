@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { SlidersHorizontal, X, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useApp } from "@/lib/app-state";
 import { categoriesQuery } from "@/lib/queries";
 import {
@@ -66,7 +67,25 @@ export function ProductBrowser({
   };
   const query = useInfiniteQuery(catalogQuery(scope, filters, sort));
   const items = uniqueCatalogProducts(query.data?.pages ?? []);
-  const active = Object.entries(filters).filter(([, value]) => Boolean(value));
+  // A shop page picks its category with the button row, so it is not listed as a filter.
+  const shopView = Boolean(shopId);
+  const active = Object.entries(filters).filter(
+    ([key, value]) => Boolean(value) && !(shopView && key === "category"),
+  );
+  const sortSelect = (
+    <select
+      aria-label={t("filter.sort")}
+      className={cn(control, !shopView && "max-w-56")}
+      value={sort}
+      onChange={(e) => setSort(e.target.value as CatalogSort)}
+    >
+      <option value="relevance">{t("filter.relevance")}</option>
+      <option value="newest">{t("filter.newest")}</option>
+      <option value="price_asc">{t("filter.price_asc")}</option>
+      <option value="price_desc">{t("filter.price_desc")}</option>
+    </select>
+  );
+  const filterCount = active.length > 0 && <span className="tabular-nums">({active.length})</span>;
   const chipLabel = (key: string, value: string | boolean) =>
     key === "category"
       ? options.find((c) => c.id === value)?.name
@@ -76,93 +95,136 @@ export function ProductBrowser({
           ? t(value === "delivery" ? "shop.delivery" : "shop.pickup")
           : `${t(key === "min" ? "filter.min" : "filter.max")}: ${value}`;
   return (
-    <div className="catalog-browser grid min-w-0 gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div
+      className={cn(
+        "catalog-browser min-w-0",
+        !shopView && "grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]",
+      )}
+    >
       {dialog}
-      <aside className="hidden min-w-0 border-r pr-5 lg:block">
-        <h3 className="mb-5 flex items-center gap-2 text-base font-semibold text-primary">
-          <SlidersHorizontal className="size-5" />
-          {t("filter.title")}
-        </h3>
-        <CatalogFilterFields
-          filters={filters}
-          onChange={setFilters}
-          categories={filterCategories}
-          shopCategories={Boolean(shopId)}
-        />
-        {active.length > 0 && (
-          <Button
-            variant="ghost"
-            className="mt-4 w-full"
-            onClick={() => setFilters({ ...emptyCatalogFilters })}
-          >
-            {t("filter.clear")}
-          </Button>
-        )}
-      </aside>
-      <div className="min-w-0">
-        {shopId && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSubmittedSearch(shopSearch.trim());
-            }}
-            className="relative mb-3"
-          >
-            <Search aria-hidden className="absolute left-3 top-3.5 size-5 text-muted-foreground" />
-            <input
-              className={`${control} pl-10 pr-12`}
-              type="search"
-              aria-label={t("catalog.shop_search")}
-              placeholder={t("catalog.shop_search")}
-              value={shopSearch}
-              onChange={(e) => {
-                setShopSearch(e.target.value);
-                if (!e.target.value) setSubmittedSearch("");
-              }}
-            />
-            <Button
-              type="submit"
-              variant="ghost"
-              size="icon"
-              aria-label={t("hero.search_go")}
-              className="absolute right-1 top-1"
-            >
-              <Search className="size-4" />
-            </Button>
-          </form>
-        )}
-        <div className="mb-3 flex min-w-0 items-center gap-2">
-          <CatalogFilterSheet
+      {!shopView && (
+        <aside className="hidden min-w-0 border-r pr-5 lg:block">
+          <h3 className="mb-5 flex items-center gap-2 text-base font-semibold text-primary">
+            <SlidersHorizontal className="size-5" />
+            {t("filter.title")}
+          </h3>
+          <CatalogFilterFields
             filters={filters}
-            onApply={setFilters}
+            onChange={setFilters}
             categories={filterCategories}
             shopCategories={Boolean(shopId)}
-            trigger={
-              <Button
-                variant="outline"
-                className={searchHeaderFilters ? "shrink-0 md:hidden" : "shrink-0 lg:hidden"}
-              >
-                <SlidersHorizontal className="size-4" />
-                {t("filter.title")}
-                {active.length > 0 && <span className="tabular-nums">({active.length})</span>}
-              </Button>
-            }
           />
-          <label className="ml-auto flex min-w-0 items-center gap-2 text-sm">
-            <span className="hidden sm:inline">{t("filter.sort")}</span>
-            <select
-              aria-label={t("filter.sort")}
-              className={`${control} max-w-56`}
-              value={sort}
-              onChange={(e) => setSort(e.target.value as CatalogSort)}
+          {active.length > 0 && (
+            <Button
+              variant="ghost"
+              className="mt-4 w-full"
+              onClick={() => setFilters({ ...emptyCatalogFilters })}
             >
-              <option value="relevance">{t("filter.relevance")}</option>
-              <option value="newest">{t("filter.newest")}</option>
-              <option value="price_asc">{t("filter.price_asc")}</option>
-              <option value="price_desc">{t("filter.price_desc")}</option>
-            </select>
-          </label>
-        </div>
+              {t("filter.clear")}
+            </Button>
+          )}
+        </aside>
+      )}
+      <div className="min-w-0">
+        {shopView ? (
+          <>
+            <div className="mb-3 grid min-w-0 grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,13rem)]">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setSubmittedSearch(shopSearch.trim());
+                }}
+                className="relative col-span-2 min-w-0 md:col-span-1"
+              >
+                <Search
+                  aria-hidden
+                  className="absolute left-3 top-3 size-5 text-muted-foreground"
+                />
+                <input
+                  className={`${control} pl-10 pr-12`}
+                  type="search"
+                  aria-label={t("catalog.shop_search")}
+                  placeholder={t("catalog.shop_search")}
+                  value={shopSearch}
+                  onChange={(e) => {
+                    setShopSearch(e.target.value);
+                    if (!e.target.value) setSubmittedSearch("");
+                  }}
+                />
+                <Button
+                  type="submit"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("hero.search_go")}
+                  className="absolute right-1 top-1"
+                >
+                  <Search className="size-4" />
+                </Button>
+              </form>
+              <CatalogFilterSheet
+                filters={filters}
+                onApply={(next) => setFilters({ ...next, category: filters.category })}
+                trigger={
+                  <Button variant="outline" className="min-h-11 min-w-0">
+                    <SlidersHorizontal className="size-4" />
+                    {t("filter.title")}
+                    {filterCount}
+                  </Button>
+                }
+              />
+              {sortSelect}
+            </div>
+            {options.length > 0 && (
+              <div
+                role="group"
+                aria-label={t("catalog.shop_categories")}
+                className="storefront-scroll mb-4 flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain pb-1"
+              >
+                {[{ id: "", name: t("shop.all") }, ...options].map((c) => {
+                  const on = filters.category === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setFilters({ ...filters, category: c.id })}
+                      className={cn(
+                        "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-semibold leading-relaxed transition-colors focus-visible:outline-2 focus-visible:outline-ring md:px-6",
+                        on
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-hairline bg-surface text-heading hover:border-primary",
+                      )}
+                    >
+                      {c.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="mb-3 flex min-w-0 items-center gap-2">
+            <CatalogFilterSheet
+              filters={filters}
+              onApply={setFilters}
+              categories={filterCategories}
+              trigger={
+                <Button
+                  variant="outline"
+                  className={searchHeaderFilters ? "shrink-0 md:hidden" : "shrink-0 lg:hidden"}
+                >
+                  <SlidersHorizontal className="size-4" />
+                  {t("filter.title")}
+                  {filterCount}
+                </Button>
+              }
+            />
+            <label className="ml-auto flex min-w-0 items-center gap-2 text-sm">
+              <span className="hidden sm:inline">{t("filter.sort")}</span>
+              {sortSelect}
+            </label>
+          </div>
+        )}
         {active.length > 0 && (
           <div className="mb-4 flex flex-wrap gap-2">
             {active.map(([key, value]) => (
@@ -200,9 +262,14 @@ export function ProductBrowser({
           />
         ) : (
           <>
-            <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <div
+              className={cn(
+                "grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3",
+                shopView ? "lg:grid-cols-4" : "xl:grid-cols-4",
+              )}
+            >
               {items.map((p) => (
-                <ProductCard key={p.id} p={p} onAdd={add} />
+                <ProductCard key={p.id} p={p} onAdd={add} hideShop={shopView} />
               ))}
             </div>
             {query.hasNextPage && (

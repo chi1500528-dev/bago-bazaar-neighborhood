@@ -78,7 +78,9 @@ export function readGoogleCallback(
   }
   if (error) {
     if (error !== "access_denied") return { kind: "error" };
-    return pending.returnTo ? { kind: "cancelled", returnTo: pending.returnTo } : { kind: "cancelled" };
+    return pending.returnTo
+      ? { kind: "cancelled", returnTo: pending.returnTo }
+      : { kind: "cancelled" };
   }
   if (!idToken) return { kind: "error" };
   return pending.returnTo

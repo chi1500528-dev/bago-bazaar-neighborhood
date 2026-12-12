@@ -72,7 +72,16 @@ export function useAddToCart() {
   return { add, dialog };
 }
 
-export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => void }) {
+export function ProductCard({
+  p,
+  onAdd,
+  hideShop = false,
+}: {
+  p: Product;
+  onAdd: (p: Product) => void;
+  /** Inside one shop's own grid the shop name is repeated on every card. */
+  hideShop?: boolean;
+}) {
   const { t, lang } = useApp();
   const off = discountPercent(p);
   const out = p.stock <= 0;
@@ -108,14 +117,16 @@ export function ProductCard({ p, onAdd }: { p: Product; onAdd: (p: Product) => v
         >
           {p.name}
         </Link>
-        <Link
-          to="/shops/$slug"
-          params={{ slug: p.shops.slug }}
-          className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground hover:underline"
-        >
-          <Store aria-hidden className="size-3 shrink-0" />
-          <span className="truncate">{p.shops.name}</span>
-        </Link>
+        {!hideShop && (
+          <Link
+            to="/shops/$slug"
+            params={{ slug: p.shops.slug }}
+            className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground hover:underline"
+          >
+            <Store aria-hidden className="size-3 shrink-0" />
+            <span className="truncate">{p.shops.name}</span>
+          </Link>
+        )}
         <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
           <span className="marketplace-product-price text-lg font-bold tabular-nums text-price md:text-xl">
             {formatMMK(effectivePrice(p), lang)}

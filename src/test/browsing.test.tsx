@@ -52,7 +52,12 @@ vi.mock("@/integrations/supabase/client", () => ({
           return builder;
         },
         or: (value: string) => {
-          catalog.search(value);
+          // Price bounds are sent as a selling-price clause (sale price, else regular price).
+          const bound =
+            /^sale_price\.(gte|lte)\.(\d+),and\(sale_price\.is\.null,price\.\1\.\2\)$/.exec(value);
+          if (bound)
+            (bound[1] === "gte" ? catalog.lower : catalog.upper)("price", Number(bound[2]));
+          else catalog.search(value);
           return builder;
         },
         gte: (field: string, value: unknown) => {
@@ -83,6 +88,9 @@ vi.mock("@/components/site/cards", () => ({
   useAddToCart: () => ({ add: vi.fn(), dialog: null }),
   ProductCard: ({ p }: { p: { name: string } }) => <span>{p.name}</span>,
 }));
+vi.mock("@/components/site/scroll-rail", () => ({
+  ScrollRail: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
 vi.mock("@/components/site/bits", () => ({
   EmptyState: ({ text, action }: { text: string; action?: ReactNode }) => (
     <div>
@@ -91,6 +99,8 @@ vi.mock("@/components/site/bits", () => ({
     </div>
   ),
   ErrorBox: () => null,
+  CategoryIcon: () => null,
+  MediaImg: () => null,
   LoadingGrid: () => null,
   Section: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));
@@ -239,11 +249,21 @@ it("browses shop products beyond 60 with scoped server pagination and no repeate
   expect(catalog.range).toHaveBeenCalledWith(60, 71);
   expect(catalog.range).toHaveBeenCalledWith(72, 83);
   expect(catalog.filters).toHaveBeenCalledWith("shop_id", "real-shop");
-  fireEvent.change(screen.getByRole("combobox", { name: translate("en", "filter.category") }), {
-    target: { value: "real-category" },
-  });
+  // The shop page picks a category with its button row; there is no side filter card.
+  expect(screen.queryByRole("combobox", { name: translate("en", "filter.category") })).toBeNull();
+  expect(screen.getAllByRole("button", { name: translate("en", "filter.title") })).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Real category" }));
   await waitFor(() =>
     expect(catalog.filters).toHaveBeenCalledWith("shop_category_id", "real-category"),
+  );
+  expect(screen.getByRole("button", { name: "Real category" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  fireEvent.click(screen.getByRole("button", { name: translate("en", "shop.all") }));
+  expect(screen.getByRole("button", { name: "Real category" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
   );
   fireEvent.change(screen.getByRole("combobox", { name: translate("en", "filter.sort") }), {
     target: { value: "price_asc" },

@@ -1,7 +1,9 @@
 import { categoryShopsQuery, warm } from "@/lib/queries";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { catalogQuery } from "@/lib/catalog";
+import { ScrollRail } from "@/components/site/scroll-rail";
 import { useApp } from "@/lib/app-state";
 import { categoriesQuery } from "@/lib/queries";
 import { EmptyState, ErrorBox, Section } from "@/components/site/bits";
@@ -49,6 +51,12 @@ function CategoryPage() {
   const ids = cat ? [cat.id, ...all.filter((c) => c.parent_id === cat.id).map((c) => c.id)] : [];
 
   const shops = useQuery(categoryShopsQuery(parent?.id));
+  // Same first page ProductBrowser reads; tells "no products at all" from "filtered to none".
+  const probe = useInfiniteQuery({
+    ...catalogQuery({ categoryIds: ids }),
+    enabled: ids.length > 0,
+  });
+  const noProducts = probe.isSuccess && (probe.data.pages[0]?.length ?? 0) === 0;
   const browseCategories = (
     <Button variant="outline" asChild>
       <Link to="/categories">{t("nav.categories")}</Link>
@@ -81,49 +89,54 @@ function CategoryPage() {
           </>
         )}
       </nav>
-      <header className="flex min-w-0 items-center justify-between gap-4 overflow-hidden rounded-2xl border border-hairline bg-primary-soft px-4 py-4 shadow-marketplace md:px-6">
-        <h1 className="min-w-0 break-words text-2xl font-bold text-heading md:text-3xl">
-          {pick(cat.name_my, cat.name_en)}
-        </h1>
-        <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl md:h-28 md:w-44">
+      <header className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface shadow-marketplace">
+        <span className="grid h-36 w-full place-items-center overflow-hidden bg-primary-soft text-primary sm:h-44 md:h-56">
           <CategoryArtwork
             slug={parent?.slug ?? cat.slug}
             icon={cat.icon}
-            customPath={cat.image_url}
+            customPath={cat.image_url ?? parent?.image_url ?? null}
+            variant="square"
           />
         </span>
+        <h1 className="min-w-0 break-words border-t border-hairline px-4 py-2.5 text-xl font-bold leading-relaxed text-heading md:px-5 md:text-2xl">
+          {pick(cat.name_my, cat.name_en)}
+        </h1>
       </header>
-      {subs.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {parent && (
-            <Link
-              to="/c/$slug"
-              params={{ slug: parent.slug }}
-              className={cn(
-                "inline-flex min-h-11 max-w-full items-center rounded-full border px-4 py-2 text-sm leading-relaxed",
-                cat.id === parent.id
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-hairline bg-surface hover:border-primary",
-              )}
-            >
-              {t("filter.all")}
-            </Link>
-          )}
-          {subs.map((s) => (
-            <Link
-              key={s.id}
-              to="/c/$slug"
-              params={{ slug: s.slug }}
-              className={cn(
-                "inline-flex min-h-11 max-w-full items-center rounded-full border px-4 py-2 text-sm leading-relaxed",
-                s.id === cat.id
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-hairline bg-surface hover:border-primary",
-              )}
-            >
-              {pick(s.name_my, s.name_en)}
-            </Link>
-          ))}
+      {subs.length > 0 && parent && (
+        <div className="mt-3">
+          <ScrollRail>
+            {[parent, ...subs].map((s) => {
+              const on = s.id === cat.id;
+              return (
+                <Link
+                  key={s.id}
+                  to="/c/$slug"
+                  params={{ slug: s.slug }}
+                  aria-current={on ? "page" : undefined}
+                  className={cn(
+                    "flex w-[calc((100%-1.5rem)/3.3)] shrink-0 snap-start flex-col overflow-hidden rounded-xl border bg-surface transition-colors sm:w-32 md:w-40",
+                    on
+                      ? "border-primary ring-2 ring-primary"
+                      : "border-hairline hover:border-primary/40",
+                  )}
+                >
+                  <span className="grid aspect-[4/3] w-full place-items-center overflow-hidden bg-primary-soft text-primary">
+                    <CategoryArtwork
+                      slug={s.slug}
+                      icon={s.icon}
+                      customPath={s.image_url}
+                      variant="square"
+                    />
+                  </span>
+                  <span className="flex min-h-11 items-center justify-center px-2 py-1.5 text-center text-xs font-semibold leading-relaxed text-heading md:text-sm">
+                    <span className="min-w-0 break-words">
+                      {s.id === parent.id ? t("filter.all") : pick(s.name_my, s.name_en)}
+                    </span>
+                  </span>
+                </Link>
+              );
+            })}
+          </ScrollRail>
         </div>
       )}
       {(shops.isError || (shops.data?.length ?? 0) > 0) && (
@@ -137,7 +150,14 @@ function CategoryPage() {
         </Section>
       )}
       <Section variant="marketplace" title={t("search.products")}>
-        <ProductBrowser key={cat.id} categoryIds={ids} emptyAction={browseCategories} />
+        {noProducts ? (
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-hairline bg-surface px-4 py-6 text-center text-sm text-muted-foreground">
+            <p>{t("categories.empty_products")}</p>
+            {browseCategories}
+          </div>
+        ) : (
+          <ProductBrowser key={cat.id} categoryIds={ids} emptyAction={browseCategories} />
+        )}
       </Section>
     </div>
   );

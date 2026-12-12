@@ -1,6 +1,7 @@
 import { siteUrl } from "@/lib/site";
 import { createFileRoute } from "@tanstack/react-router";
-import { InfoPage } from "@/components/site/info-page";
+import { LegalPage } from "@/components/site/info-page";
+import { terms } from "@/lib/i18n/legal";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -15,10 +16,5 @@ export const Route = createFileRoute("/terms")({
     ],
     links: [{ rel: "canonical", href: siteUrl("/terms") }],
   }),
-  component: () => (
-    <InfoPage
-      my={{ title: "စည်းမျဉ်းများ", body: ["အပြည့်အစုံ စည်းမျဉ်းများကို မကြာမီ ထုတ်ပြန်ပါမည်။"] }}
-      en={{ title: "Terms", body: ["Full terms of use will be published soon."] }}
-    />
-  ),
+  component: () => <LegalPage copy={terms} draft />,
 });
