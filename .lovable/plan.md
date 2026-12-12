@@ -38,7 +38,7 @@ Plan only. Nothing has been edited, built, applied or deployed.
 - A preview shows the product name, a Code 128 barcode in black on white with clear margins on both sides, and the exact code in readable text underneath. Long names wrap to at most two lines and are cut with "…"; they never shrink or overlap the bars.
 - Copies: 1 to 200, with a clear error for anything else. 20 copies = 20 identical labels.
 - A label-only print layout using the browser's Print / Save as PDF. Receipt printing is untouched.
-- Label size choices: 40 × 30 mm, 50 × 30 mm and an A4 sheet grid. These are starting options only; see "Needs your answer".
+- Label size presets: 40 × 30 mm, 50 × 30 mm and an A4 sheet grid. These are preview presets only and are labelled as such in the dialog. No printer or label stock is claimed compatible until you confirm the pilot shop's printer model and label width × height in mm, and one physical label has been printed and scanned.
 
 ### 4. Scan with camera in POS Sell
 - A "Scan with camera" button next to the search box. Manual search, typed barcodes and USB scanning stay as they are.
@@ -58,8 +58,13 @@ Plan only. Nothing has been edited, built, applied or deployed.
 - Docs: `roadmap.md`, `AGENTS.md` rule for the shared scanner and barcode domain file.
 - Not touched: customer pages, checkout, reports, stock ledger, receipts, database, authentication, VPS configuration.
 
-### Android app (needs separate approval)
-The installed Android app is a shell around the website. For the camera to work inside it, the app must declare camera permission, which means one extra step in the GitHub Actions build workflow and a rebuilt APK. This is not included unless you approve it; until then, camera scanning works in Chrome on the phone but not in the installed app, where USB/typed entry still works.
+### Android: what I checked
+
+- **Android Chrome (website):** needs no native change. Chrome asks for the camera itself when the button is tapped, and the site is served over HTTPS as the camera requires.
+- **Installed Android app:** it does not handle camera permission today. The app is a shell that loads `https://bagomarket.shop`. Its built-in web view already knows how to ask Android for the camera when a page requests it, but Android only allows that for permissions the app declares, and the app currently declares Internet only. Nothing in the app uses the camera yet (photo upload uses the system file picker, which needs no permission).
+- **Result:** camera scanning in the installed app needs a native change and a rebuilt, reinstalled APK. Without it, tapping "Scan with camera" in the app shows the "permission denied" message, and typing and USB scanners keep working.
+- **What the native change is:** one extra step in the GitHub Actions build that adds the camera permission (marked "camera not required", so phones without one can still install) to the generated Android manifest. No new plugin, no change to app ID, icons, splash or signing. Because it is a new permission, Google Play will show it on the store listing, and users see a one-time "Allow camera?" prompt.
+- **Not included in this build.** I will ask you separately before touching the workflow or rebuilding. The website feature does not depend on it.
 
 ## Testing
 
@@ -70,11 +75,24 @@ What I will check:
 - Duplicate rejection and shop-scoped lookup are verified against the existing database rules by reading them, and with test doubles; no live merchant records are written.
 
 What I cannot check and will report as not tested:
-- A real camera, a real printed label, a USB scanner, your label printer, Android Chrome on a real phone, and the installed Android app.
-- A signed-in merchant run with real data, unless you give a test shop account and allow test products in it.
+- A real camera, a real printed label, a USB scanner, the label printer, Android Chrome on a real phone, and the installed Android app. Android Chrome and the installed app are reported as two separate lines, never as one.
 
-## Needs your answer
+### Signed-in testing: blocked for now
 
-1. The pilot shop's label printer model and label size. Until then the three sizes above are offered but not claimed compatible.
-2. Whether to include the Android app camera permission step (workflow change + APK rebuild).
-3. Whether a test merchant account with throwaway products may be used for a signed-in check.
+You asked for a dedicated test merchant with throwaway products in an isolated environment. I cannot confirm isolation, so no test writes will be made:
+- The preview and the live VPS use the same single production database. There is no separate test database in this project.
+- A test shop created there would sit beside the live pilot shop in live data, which is not isolated.
+
+Until this is unblocked, checks stay on unit tests, component tests with a simulated camera, and browser checks with sample data that never reach the database. To unblock, one of:
+1. You provide a separate test database (a second Supabase project with the same structure) for testing, or
+2. You explicitly accept a clearly named test shop and test merchant inside the live database, removed afterwards. This is not isolated, so it needs your decision.
+
+## Still open (not blocking the build)
+
+1. Pilot shop label printer model and label width × height in mm, then one printed and scanned label.
+2. Approval for the Android camera permission step and APK rebuild, asked separately after the website feature is reviewed.
+3. Which option unblocks signed-in testing.
+
+## Not approved yet
+
+This plan is for review. No build, no production data change, no workflow change, no APK rebuild and no deployment happens until you approve.

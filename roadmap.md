@@ -45,6 +45,8 @@ Until separately addressed, `406f924` retains known server quote/replay gaps, no
 - [ ] Independent admin product moderation, separate from merchant-editable visibility. Review-only draft prepared in `supabase/pending/admin-product-moderation.sql`; application activation and SQL rollout await explicit approval. See [review notes](docs/admin-product-moderation.md).
 - [ ] Persistent shop decision history and stored admin order action reasons.
 
+- [ ] Merchant barcode scanning, generation and label printing (camera scan in product form and POS Sell, shop-internal Code 128 codes, label print presets). **Plan under owner review; not approved to build.** No database change needed. Open: label printer model and size, Android camera permission step + APK rebuild (separate approval), isolated environment for signed-in testing.
+
 ## Package B — approved scope, deferred implementation
 
 - [ ] Bago City merchant eligibility.
