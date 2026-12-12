@@ -21,6 +21,9 @@ import {
   ArrowRight,
   Truck,
   ChevronRight,
+  Camera,
+  Printer,
+  Barcode,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -53,6 +56,9 @@ import {
 } from "@/lib/domain/products";
 import type { TKey } from "@/lib/i18n/dict";
 import { OrderDetail } from "@/components/site/order-detail";
+import { BarcodeScanner, type ScanOutcome } from "@/components/site/barcode-scanner";
+import { BarcodeLabelDialog } from "@/components/site/barcode-label";
+import { canPrintLabel, generateInternalBarcode, scanNeedsConfirm } from "@/lib/domain/barcode";
 import { PosSell, StockHistory, confirmLeavePos } from "@/components/site/pos";
 import {
   INVENTORY_FILTERS,
@@ -1278,6 +1284,26 @@ function ProductForm({
     qc.invalidateQueries();
     onDone();
   };
+  const [scanning, setScanning] = useState(false);
+  const [labelOpen, setLabelOpen] = useState(false);
+  // A camera read only ever fills the Barcode field: nothing is saved and no other field changes.
+  const onScanned = (code: string): ScanOutcome | void => {
+    if (
+      scanNeedsConfirm(f.barcode, code) &&
+      !window.confirm(t("scan.replace_confirm", { old: f.barcode.trim(), new: code }))
+    )
+      return { ok: false, message: t("scan.kept") };
+    setF((current) => ({ ...current, barcode: code }));
+    setScanning(false);
+  };
+  const generateBarcode = () => {
+    if (f.barcode.trim()) return;
+    const digits = crypto.getRandomValues(new Uint32Array(9));
+    let i = 0;
+    setF({ ...f, barcode: generateInternalBarcode(() => (digits[i++] ?? 0) % 10) });
+    toast.message(t("bc.generated"));
+  };
+  const printable = canPrintLabel(product?.barcode, f.barcode);
   const num = (k: "price" | "sale_price" | "stock") => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF({ ...f, [k]: e.target.value.replace(/\D/g, "") });
   return (
@@ -1434,6 +1460,34 @@ function ProductForm({
           />
         </div>
       </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => setScanning(true)}>
+          <Camera className="size-4" />
+          {t("scan.button")}
+        </Button>
+        {!f.barcode.trim() ? (
+          <Button type="button" variant="outline" size="sm" onClick={generateBarcode}>
+            <Barcode className="size-4" />
+            {t("bc.generate")}
+          </Button>
+        ) : printable ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => setLabelOpen(true)}>
+            <Printer className="size-4" />
+            {t("bc.print")}
+          </Button>
+        ) : (
+          <p className="self-center text-xs text-muted-foreground">{t("bc.save_first")}</p>
+        )}
+      </div>
+      <BarcodeScanner open={scanning} onClose={() => setScanning(false)} onRead={onScanned} />
+      {product && printable && (
+        <BarcodeLabelDialog
+          open={labelOpen}
+          onClose={() => setLabelOpen(false)}
+          name={product.name}
+          code={f.barcode.trim()}
+        />
+      )}
       <ImageField
         multiple
         label={t("merchant.images")}

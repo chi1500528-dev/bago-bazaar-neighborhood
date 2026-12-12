@@ -331,6 +331,77 @@ select {
   }
 }
 
+/* Barcode labels: always black on white, whatever the theme, so scanners can read them. */
+.barcode-label {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.6mm;
+  overflow: hidden;
+  padding: 1.5mm;
+  background: #fff;
+  color: #000;
+}
+.barcode-label-name {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 8pt;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.barcode-bars {
+  display: block;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 8mm;
+}
+.barcode-label-code {
+  flex: none;
+  font-family: ui-monospace, monospace;
+  font-size: 8pt;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+}
+.label-sheet {
+  display: none;
+}
+@media print {
+  body:has(> .label-sheet) {
+    margin: 0;
+    padding: 0;
+    background: white;
+  }
+  body:has(> .label-sheet) > :not(.label-sheet) {
+    display: none !important;
+  }
+  .label-sheet,
+  .label-sheet * {
+    visibility: visible;
+  }
+  .label-sheet {
+    display: block;
+  }
+  .label-sheet[data-sheet="true"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2mm;
+  }
+  .label-sheet .barcode-label {
+    break-inside: avoid;
+  }
+  .label-sheet[data-sheet="false"] .barcode-label + .barcode-label {
+    break-before: page;
+  }
+}
+
 /* Shared physical bar dimensions: POS never covers the phone navigation. */
 :root {
   --floating-nav-gap: 0.625rem;

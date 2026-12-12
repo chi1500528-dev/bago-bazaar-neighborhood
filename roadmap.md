@@ -45,7 +45,8 @@ Until separately addressed, `406f924` retains known server quote/replay gaps, no
 - [ ] Independent admin product moderation, separate from merchant-editable visibility. Review-only draft prepared in `supabase/pending/admin-product-moderation.sql`; application activation and SQL rollout await explicit approval. See [review notes](docs/admin-product-moderation.md).
 - [ ] Persistent shop decision history and stored admin order action reasons.
 
-- [ ] Merchant barcode scanning, generation and label printing (camera scan in product form and POS Sell, shop-internal Code 128 codes, label print presets). **Plan under owner review; not approved to build.** No database change needed. Open: label printer model and size, Android camera permission step + APK rebuild (separate approval), isolated environment for signed-in testing.
+- [x] Merchant barcode scanning, generation and label printing (website): camera scan in the product form and POS Sell, shop-internal 10-digit Code 128 codes, label preview/print with 1–200 copies. No database change. Checked with unit/component tests and a browser run on sample data with a simulated camera; no live records written.
+- [ ] Barcode follow-ups, all waiting on the owner: (1) pilot shop label printer model and label width × height in mm, then one printed and scanned label — the 40×30, 50×30 and A4 sizes are preview presets only; (2) separate approval for the Android camera permission step in the build workflow plus an APK rebuild — until then the installed app cannot open the camera; (3) an isolated test database, or explicit acceptance of a test shop in the live database, for signed-in testing; (4) real-device checks: Android Chrome, installed app, USB scanner, real camera read of a printed label.
 
 ## Package B — approved scope, deferred implementation
 

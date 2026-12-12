@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Minus, Plus, Printer, Trash2, Ban, Maximize2, Minimize2 } from "lucide-react";
+import { Camera, Minus, Plus, Printer, Trash2, Ban, Maximize2, Minimize2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
@@ -28,6 +28,7 @@ import {
 } from "@/lib/domain/pos-session";
 import type { TKey } from "@/lib/i18n/dict";
 import { MediaImg, EmptyState } from "@/components/site/bits";
+import { BarcodeScanner, type ScanOutcome } from "@/components/site/barcode-scanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -207,17 +208,20 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
     stock: number;
     images: string[];
   };
-  const add = (p: P, clearSearch = true) => {
-    if (lockRef.current) return;
+  /** Adds one unit; returns the reason when nothing was added. */
+  const add = (p: P, clearSearch = true): string | null => {
+    if (lockRef.current) return t("pos.leave_blocked");
     if (effectivePrice(p) <= 0) {
-      toast.error(`${t("pos.zero_price")}: ${p.name}`);
-      return;
+      const message = `${t("pos.zero_price")}: ${p.name}`;
+      toast.error(message);
+      return message;
     }
     const prev = linesRef.current;
     const cur = prev.find((l) => l.productId === p.id)?.quantity ?? 0;
     if (cur + 1 > p.stock) {
-      toast.error(`${t("pos.no_stock")}: ${p.name}`);
-      return;
+      const message = `${t("pos.no_stock")}: ${p.name}`;
+      toast.error(message);
+      return message;
     }
     const next = cur
       ? prev.map((l) => (l.productId === p.id ? { ...l, quantity: l.quantity + 1 } : l))
@@ -236,21 +240,32 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
       updateQuery("");
       focusSearch();
     }
+    return null;
   };
   // Scans are queued so rapid scanner input is processed one at a time against the latest sale lines.
-  const onEnter = () => {
-    const code = qRef.current.trim();
-    if (!code || lockRef.current) return;
-    const sequence = ++scanSequence.current;
-    updateQuery("");
+  // Typed/USB codes and camera reads share this one lookup, so every safety rule applies to both.
+  const scan = (code: string, fromCamera: boolean): Promise<ScanOutcome> => {
+    const blocked: ScanOutcome = { ok: false, message: t("pos.leave_blocked") };
+    if (!code || lockRef.current) return Promise.resolve(blocked);
+    const sequence = fromCamera ? null : ++scanSequence.current;
+    if (!fromCamera) updateQuery("");
     const scanShop = shopId;
-    const fail = (msg: string) => {
-      if (!mounted.current || lockRef.current) return;
-      toast.error(msg);
-      if (sequence === scanSequence.current) updateQuery(inputAfterFailedScan(qRef.current, code));
+    const fail = (message: string): ScanOutcome => {
+      if (!mounted.current || lockRef.current) return blocked;
+      // The camera dialog shows its own result, so only typed/USB scans raise a toast.
+      if (!fromCamera) toast.error(message);
+      if (sequence !== null && sequence === scanSequence.current)
+        updateQuery(inputAfterFailedScan(qRef.current, code));
+      return { ok: false, message };
     };
-    scanQueue.current = scanQueue.current
-      .then(async () => {
+    const added = (p: P): ScanOutcome => {
+      const problem = add(p, false);
+      return problem
+        ? { ok: false, message: problem }
+        : { ok: true, message: t("scan.added", { name: p.name }) };
+    };
+    const run = scanQueue.current
+      .then(async (): Promise<ScanOutcome> => {
         // Authoritative exact barcode lookup across the whole shop catalog (barcodes stay strings).
         const { data, error } = await supabase
           .from("products")
@@ -267,11 +282,11 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
         };
         if (!canApplyScan({ ...live, lock: lockRef.current ?? live.lock })) {
           if (mounted.current) toast.error(t("pos.leave_blocked"));
-          return;
+          return blocked;
         }
         if (error) return fail(t("pos.lookup_failed"));
         if (data.length > 1) return fail(t("pos.ambiguous"));
-        if (data.length === 1) return add(data[0]!, false);
+        if (data.length === 1) return added(data[0]!);
         // Exact SKU (case-insensitive) across the whole shop catalog, independent of search results.
         const bySku = await supabase
           .from("products")
@@ -283,15 +298,22 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
         const again = { ...live, lock: lockRef.current ?? posGuard.state, mounted: mounted.current };
         if (!canApplyScan(again)) {
           if (mounted.current) toast.error(t("pos.leave_blocked"));
-          return;
+          return blocked;
         }
         if (bySku.error) return fail(t("pos.lookup_failed"));
         if (bySku.data.length > 1) return fail(t("pos.ambiguous"));
-        if (bySku.data.length === 1) return add(bySku.data[0]!, false);
-        fail(t("pos.not_found"));
+        if (bySku.data.length === 1) return added(bySku.data[0]!);
+        return fail(t("pos.not_found"));
       })
       .catch(() => fail(t("pos.lookup_failed")));
+    scanQueue.current = run.then(() => undefined);
+    return run;
   };
+  const onEnter = () => {
+    const code = qRef.current.trim();
+    if (code && !lockRef.current) void scan(code, false);
+  };
+  const [camera, setCamera] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "F2") {
@@ -732,19 +754,37 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
         className={`grid grid-cols-1 gap-4 ${lines.length ? "pb-40" : "pb-24"} md:grid-cols-[minmax(0,1fr)_minmax(14rem,40%)] md:pb-0 lg:grid-cols-[minmax(0,1fr)_22rem]`}
       >
         <div className="min-w-0 space-y-3">
-          <Input
-            ref={searchRef}
-            disabled={locked}
-            className="h-12 rounded-xl text-base"
-            placeholder={t("pos.search")}
-            value={q}
-            onChange={(e) => updateQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                onEnter();
-              }
-            }}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <Input
+              ref={searchRef}
+              disabled={locked}
+              className="h-12 rounded-xl text-base"
+              placeholder={t("pos.search")}
+              value={q}
+              onChange={(e) => updateQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  onEnter();
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={locked}
+              className="h-12 shrink-0 rounded-xl"
+              aria-label={t("scan.button")}
+              onClick={() => setCamera(true)}
+            >
+              <Camera className="size-5" />
+              <span className="hidden sm:inline">{t("scan.button")}</span>
+            </Button>
+          </div>
+          <BarcodeScanner
+            open={camera}
+            onClose={() => setCamera(false)}
+            onRead={(code) => scan(code, true)}
           />
           {needle && !settled && (
             <p className="text-xs text-muted-foreground" role="status">
