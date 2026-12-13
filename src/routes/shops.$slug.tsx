@@ -161,9 +161,9 @@ function ShopPage() {
     "inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-xs leading-relaxed text-primary";
 
   return (
-    <div className="py-4 md:py-5">
+    <div className="py-3 md:py-5">
       <div className="surface min-w-0 overflow-hidden shadow-marketplace">
-        <div className="relative aspect-[16/5] max-h-52 w-full overflow-hidden bg-muted md:aspect-[5/1]">
+        <div className="relative hidden aspect-[5/1] max-h-52 w-full overflow-hidden bg-muted md:block">
           <MediaImg
             path={s.cover_url}
             alt={s.name}
@@ -179,17 +179,26 @@ function ShopPage() {
             }
           />
         </div>
-        <div className="grid min-w-0 gap-3 px-4 pb-4 pt-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-6 md:px-5">
-          <div className="flex min-w-0 items-start gap-3 md:gap-4">
-            <div className="relative -mt-8 size-16 shrink-0 overflow-hidden rounded-full border-4 border-card bg-card md:size-20">
-              <MediaImg path={s.logo_url} alt="" className="size-full" />
+        <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 p-3 md:grid-cols-[minmax(0,1fr)_auto] md:gap-6 md:px-5 md:pb-4">
+          <div className="contents md:flex md:min-w-0 md:items-start md:gap-4">
+            <div className="relative size-11 shrink-0 overflow-hidden rounded-full border border-hairline bg-card md:-mt-8 md:size-20 md:border-4 md:border-card">
+              <MediaImg
+                path={s.logo_url}
+                alt=""
+                className="size-full max-md:object-contain max-md:opacity-100"
+                fallback={
+                  <div className="grid size-full place-items-center bg-primary-soft text-primary">
+                    <Store aria-hidden className="size-5" />
+                  </div>
+                }
+              />
             </div>
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <h1 className="break-words font-display text-xl font-bold leading-relaxed text-heading md:text-3xl">
+            <div className="contents md:block md:min-w-0 md:flex-1 md:space-y-1.5">
+              <h1 className="wrap-anywhere font-display text-lg font-bold leading-relaxed text-heading md:text-3xl">
                 {s.name}
               </h1>
               {(s.offers_delivery || s.offers_pickup) && (
-                <div className="flex flex-wrap gap-2">
+                <div className="col-span-full flex flex-wrap gap-1.5 md:gap-2">
                   {s.offers_delivery && (
                     <span className={badge}>
                       <Bike aria-hidden className="size-3.5 shrink-0" />
@@ -205,7 +214,7 @@ function ShopPage() {
                 </div>
               )}
               {s.opening_hours && (
-                <p className="flex min-w-0 items-start gap-1.5 text-sm leading-relaxed">
+                <p className="col-span-full flex min-w-0 items-start gap-1.5 text-sm leading-relaxed">
                   <Clock aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
                   <span className="sr-only">{t("shop.hours")}: </span>
                   <span className="min-w-0 break-words">{s.opening_hours}</span>
@@ -216,21 +225,35 @@ function ShopPage() {
           <ChatWithShop
             shopId={s.id}
             shopName={s.name}
+            compactOnPhone
             autoOpen={chat === 1}
             onAutoOpened={chatOpened}
-            className="min-h-11 w-full rounded-xl border-primary bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground md:w-auto md:min-w-48"
+            className="min-h-11 rounded-xl border-primary bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground max-md:col-start-3 max-md:row-start-1 max-md:gap-1.5 max-md:px-3 md:min-w-48"
           />
         </div>
-        {hasAbout && (
-          <details className="group border-t px-4 md:px-5">
+        {(hasAbout || s.cover_url) && (
+          <details
+            key={s.id}
+            className={`group border-t px-3 md:px-5 ${hasAbout ? "" : "md:hidden"}`}
+          >
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-heading [&::-webkit-details-marker]:hidden">
-              {t("shop.about")}
+              <span className="md:hidden">{t("shop.information")}</span>
+              <span className="hidden md:inline">{t("shop.about")}</span>
               <ChevronDown
                 aria-hidden
                 className="size-5 shrink-0 text-primary transition-transform group-open:rotate-180"
               />
             </summary>
-            <dl className="grid min-w-0 gap-3 pb-4 text-sm leading-relaxed md:grid-cols-3 md:gap-6">
+            {s.cover_url && (
+              <div className="pb-3 md:hidden">
+                <MediaImg
+                  path={s.cover_url}
+                  alt={s.name}
+                  className="h-auto w-full rounded-xl object-contain opacity-100"
+                />
+              </div>
+            )}
+            <dl className="grid min-w-0 gap-3 pb-4 text-sm leading-relaxed empty:hidden md:grid-cols-3 md:gap-6">
               {s.description && (
                 <div className="flex min-w-0 gap-2">
                   <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />

@@ -474,6 +474,7 @@ type ShopChatProps = {
   product?: ProductRef;
   className?: string;
   iconOnly?: boolean;
+  compactOnPhone?: boolean;
   /** Open the chat once after sign-in sent the customer back here. */
   autoOpen?: boolean;
   onAutoOpened?: () => void;
@@ -496,6 +497,7 @@ function ShopChat({
   product,
   className,
   iconOnly,
+  compactOnPhone,
   autoOpen,
   onAutoOpened,
 }: ShopChatProps) {
@@ -526,7 +528,15 @@ function ShopChat({
   const trigger = (
     <>
       <MessageCircle className={iconOnly ? "size-5" : "size-4"} />
-      {!iconOnly && t("chat.with_shop")}
+      {!iconOnly &&
+        (compactOnPhone ? (
+          <>
+            <span className="md:hidden">{t("chat.short")}</span>
+            <span className="hidden md:inline">{t("chat.with_shop")}</span>
+          </>
+        ) : (
+          t("chat.with_shop")
+        ))}
     </>
   );
   return (
