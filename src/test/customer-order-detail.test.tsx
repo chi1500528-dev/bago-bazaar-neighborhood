@@ -192,3 +192,24 @@ it("offers retry instead of a remembered status when the refresh fails", async (
   expect(await screen.findByText(translate("en", "status.cancelled"))).toBeVisible();
   expect(screen.queryByText(translate("en", "status.pending"))).toBeNull();
 });
+
+it.each([
+  ["confirmed", "pickup", "Mark ready for pickup", "ready"],
+  ["confirmed", "delivery", "Send out for delivery", "out_for_delivery"],
+  ["preparing", "pickup", "Mark ready for pickup", "ready"],
+  ["preparing", "delivery", "Send out for delivery", "out_for_delivery"],
+])("offers the hand-over step for a %s %s order", async (status, method, label, next) => {
+  api.load.mockResolvedValue({ data: { ...order, status, delivery_method: method } });
+  api.rpc.mockResolvedValue({ error: null });
+  show(true);
+  const action = await screen.findByRole("button", { name: label });
+  expect(screen.queryByRole("button", { name: "Start preparing" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Cancel order" })).toBeVisible();
+  fireEvent.click(action);
+  await waitFor(() =>
+    expect(api.rpc).toHaveBeenCalledExactlyOnceWith("update_order_status", {
+      p_order_id: order.id,
+      p_status: next,
+    }),
+  );
+});

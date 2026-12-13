@@ -59,8 +59,9 @@ export function merchantNextStatuses(status: OrderStatus, method: DeliveryMethod
   switch (status) {
     case "pending":
       return ["confirmed", "cancelled"];
+    // A confirmed order goes straight to its hand-over step; Preparing is no longer required,
+    // but orders already saved as Preparing stay actionable. Mirrors update_order_status.
     case "confirmed":
-      return ["preparing", "cancelled"];
     case "preparing":
       return [method === "pickup" ? "ready" : "out_for_delivery", "cancelled"];
     case "ready":

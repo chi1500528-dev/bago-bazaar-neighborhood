@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { SlidersHorizontal, X, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/lib/app-state";
-import { categoriesQuery } from "@/lib/queries";
+import { categoriesQuery, type Product } from "@/lib/queries";
 import {
   catalogQuery,
   emptyCatalogFilters,
@@ -33,6 +33,7 @@ export function ProductBrowser({
   appliedShopSearch,
   onShopSearchChange,
   emptyAction,
+  onProductOpen,
 }: CatalogScope & {
   shopCategories?: { id: string; name: string }[];
   appliedFilters?: CatalogFilters;
@@ -45,6 +46,8 @@ export function ProductBrowser({
   appliedShopSearch?: string;
   onShopSearchChange?: (q: string) => void;
   emptyAction?: ReactNode;
+  /** Shop pages open a tapped product in Quick View instead of leaving the page. */
+  onProductOpen?: (p: Product) => void;
 }) {
   const { t, pick } = useApp();
   const { add, dialog } = useAddToCart();
@@ -280,7 +283,13 @@ export function ProductBrowser({
               )}
             >
               {items.map((p) => (
-                <ProductCard key={p.id} p={p} onAdd={add} hideShop={shopView} />
+                <ProductCard
+                  key={p.id}
+                  p={p}
+                  onAdd={add}
+                  hideShop={shopView}
+                  {...(onProductOpen ? { onOpen: onProductOpen } : {})}
+                />
               ))}
             </div>
             {query.hasNextPage && (

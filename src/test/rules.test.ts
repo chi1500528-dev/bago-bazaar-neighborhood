@@ -40,6 +40,18 @@ describe("totals", () => {
 describe("order status steps", () => {
   it("follows the allowed merchant flow", () => {
     expect(merchantNextStatuses("pending", "delivery")).toEqual(["confirmed", "cancelled"]);
+    expect(merchantNextStatuses("confirmed", "pickup")).toEqual(["ready", "cancelled"]);
+    expect(merchantNextStatuses("confirmed", "delivery")).toEqual([
+      "out_for_delivery",
+      "cancelled",
+    ]);
+    expect(merchantNextStatuses("preparing", "pickup")).toEqual(["ready", "cancelled"]);
+    expect(merchantNextStatuses("preparing", "delivery")).toEqual([
+      "out_for_delivery",
+      "cancelled",
+    ]);
+    expect(merchantNextStatuses("ready", "pickup")).toEqual(["completed"]);
+    expect(merchantNextStatuses("out_for_delivery", "delivery")).toEqual(["completed"]);
     expect(merchantNextStatuses("preparing", "pickup")).toContain("ready");
     expect(merchantNextStatuses("preparing", "delivery")).toContain("out_for_delivery");
     expect(merchantNextStatuses("completed", "delivery")).toEqual([]);

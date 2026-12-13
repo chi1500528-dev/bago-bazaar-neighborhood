@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { ShoppingCart, Store } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -76,20 +76,40 @@ export function ProductCard({
   p,
   onAdd,
   hideShop = false,
+  onOpen,
 }: {
   p: Product;
   onAdd: (p: Product) => void;
+  /** Opt-in: a plain tap opens the page's Quick View; the link itself still points at the product page. */
+  onOpen?: (p: Product) => void;
   /** Inside one shop's own grid the shop name is repeated on every card. */
   hideShop?: boolean;
 }) {
   const { t, lang } = useApp();
   const off = discountPercent(p);
   const out = p.stock <= 0;
+  const open = onOpen
+    ? (e: MouseEvent) => {
+        // New-tab and modified clicks keep the normal link behaviour.
+        if (
+          e.defaultPrevented ||
+          e.button !== 0 ||
+          e.metaKey ||
+          e.ctrlKey ||
+          e.shiftKey ||
+          e.altKey
+        )
+          return;
+        e.preventDefault();
+        onOpen(p);
+      }
+    : undefined;
   return (
     <div className="marketplace-product group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline bg-surface shadow-marketplace transition-colors hover:border-primary/30">
       <Link
         to="/p/$id"
         params={{ id: p.id }}
+        {...(open ? { onClick: open } : {})}
         className="marketplace-product-image relative block aspect-square shrink-0 overflow-hidden bg-surface"
       >
         <MediaImg path={p.images[0]} alt={p.name} className="size-full bg-surface object-contain" />
@@ -113,6 +133,7 @@ export function ProductCard({
         <Link
           to="/p/$id"
           params={{ id: p.id }}
+          {...(open ? { onClick: open } : {})}
           className="product-card-title line-clamp-2 break-words text-sm font-bold text-foreground md:text-base hover:text-primary"
         >
           {p.name}

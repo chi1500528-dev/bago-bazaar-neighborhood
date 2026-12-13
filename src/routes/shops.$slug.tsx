@@ -9,9 +9,11 @@ import {
   type CatalogSort,
 } from "@/lib/catalog";
 import { ProductBrowser } from "@/components/site/browser";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { ProductQuickView } from "@/components/site/product-quick-view";
+import type { Product } from "@/lib/queries";
 import { siteUrl } from "@/lib/site";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Bike, ChevronDown, Clock, Info, MapPin, Phone, Store } from "lucide-react";
 import { useApp } from "@/lib/app-state";
@@ -40,7 +42,12 @@ export const Route = createFileRoute("/shops/$slug")({
   // The shop's search, filters and sort live in the address so Back from a product restores the list.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { chat?: number; q?: string; filters?: CatalogFilters; sort?: CatalogSort } => {
+  ): { chat?: number; q?: string; filters?: CatalogFilters; sort?: CatalogSort; view?: string } => {
+    // `view` is the product open in Quick View; it is its own Back step so phone Back closes it.
+    const view =
+      typeof search["view"] === "string" && /^[0-9a-f-]{36}$/i.test(search["view"])
+        ? search["view"]
+        : "";
     const q = typeof search["q"] === "string" ? search["q"].trim().slice(0, 100) : "";
     const filters = catalogFiltersFromSearch(search["filters"]);
     const sort = catalogSortFromSearch(search["sort"]);
@@ -49,6 +56,7 @@ export const Route = createFileRoute("/shops/$slug")({
       ...(q ? { q } : {}),
       ...(filters ? { filters } : {}),
       ...(sort ? { sort } : {}),
+      ...(view ? { view } : {}),
     };
   },
   loader: ({ params, context: { queryClient: qc } }) =>
@@ -62,7 +70,13 @@ export const Route = createFileRoute("/shops/$slug")({
 
 function ShopPage() {
   const { slug } = Route.useParams();
-  const { chat, q, filters, sort } = Route.useSearch();
+  const { chat, q, filters, sort, view } = Route.useSearch();
+  const router = useRouter();
+  // True only for the step this page added when a card was tapped, so closing can step back.
+  const viewPushed = useRouterState({
+    select: (s) => (s.location.state as { quickView?: boolean }).quickView === true,
+  });
+  const [tapped, setTapped] = useState<Product | null>(null);
   const { t } = useApp();
   const tw = useTownshipName();
   const shop = useQuery(shopQuery(slug));
@@ -105,6 +119,28 @@ function ShopPage() {
       replace: true,
       resetScroll: false,
     });
+
+  const openQuickView = (p: Product) => {
+    setTapped(p);
+    void navigate({
+      to: "/shops/$slug",
+      params: { slug },
+      search: (previous) => ({ ...previous, view: p.id }),
+      state: { quickView: true } as never,
+      resetScroll: false,
+    });
+  };
+  const closeQuickView = () => {
+    if (viewPushed) router.history.back();
+    else
+      void navigate({
+        to: "/shops/$slug",
+        params: { slug },
+        search: ({ view: _closed, ...rest }) => rest,
+        replace: true,
+        resetScroll: false,
+      });
+  };
 
   if (shop.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
@@ -259,8 +295,10 @@ function ShopPage() {
           onSortChange={(next) => browse({ sort: next })}
           appliedShopSearch={q ?? ""}
           onShopSearchChange={(next) => browse({ q: next })}
+          onProductOpen={openQuickView}
         />
       </Section>
+      <ProductQuickView id={view} shopId={s.id} preview={tapped} onClose={closeQuickView} />
     </div>
   );
 }
