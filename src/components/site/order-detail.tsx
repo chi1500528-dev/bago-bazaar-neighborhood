@@ -32,6 +32,7 @@ export function OrderDetail({
   onMutationStateChange,
   embedded = false,
   backToList = false,
+  backFallback,
 }: {
   id: string;
   as: "customer" | "merchant" | "admin";
@@ -41,6 +42,8 @@ export function OrderDetail({
   embedded?: boolean;
   /** Opened from the order list: Back returns to that list as it was. */
   backToList?: boolean;
+  /** Where Back goes when there is no list to return to in this tab's history. */
+  backFallback?: () => void;
 }) {
   const { t, lang, session } = useApp();
   const qc = useQueryClient();
@@ -61,6 +64,8 @@ export function OrderDetail({
   const q = useQuery({
     queryKey,
     enabled: !managed || !!userId,
+    // A customer's remembered copy can be minutes old; always re-read it on open.
+    ...(isCustomer ? { refetchOnMount: "always" as const } : {}),
     queryFn: async () => {
       let order = supabase
         .from("orders")
@@ -84,8 +89,22 @@ export function OrderDetail({
     return () => clearInterval(t);
   }, [id, isAdmin, qc]);
 
-  if (q.isLoading)
-    return <p className="py-10 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
+  // A customer never sees a remembered status: nothing below renders until this screen has
+  // read the order itself. Once it has, a later failed refresh keeps the confirmed order.
+  const confirmedNow = q.isFetchedAfterMount && q.isSuccess;
+  const [confirmed, setConfirmed] = useState(false);
+  useEffect(() => {
+    if (confirmedNow) setConfirmed(true);
+  }, [confirmedNow]);
+  const unconfirmed = isCustomer && !!userId && !confirmed && !confirmedNow;
+
+  if (q.isLoading || (unconfirmed && (q.isFetching || !q.isError)))
+    return (
+      <p role="status" className="py-10 text-center text-sm text-muted-foreground">
+        {t("common.loading")}
+      </p>
+    );
+  if (unconfirmed) return <ErrorBox onRetry={() => q.refetch()} />;
   const o = q.data;
   if (managed && q.isError && !o) return <ErrorBox onRetry={() => q.refetch()} />;
   if (!o)
@@ -183,7 +202,13 @@ export function OrderDetail({
     <div className="space-y-5">
       {managed && q.isError && <ErrorBox onRetry={() => q.refetch()} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {isCustomer && !embedded && <BackArrow to="/orders" history={backToList} />}
+        {isCustomer && !embedded && (
+          <BackArrow
+            to="/orders"
+            history={backToList}
+            {...(backFallback ? { fallback: backFallback } : {})}
+          />
+        )}
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold">{t("orders.number", { n: o.order_no })}</h1>
           <p className="text-sm text-muted-foreground">

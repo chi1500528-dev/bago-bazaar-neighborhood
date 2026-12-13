@@ -60,12 +60,14 @@ function Orders() {
   const tab: CustomerOrderTab = search.tab ?? "active";
   const only = search.status ?? null;
   const page = (search.page ?? 1) - 1;
-  const [picked, setPicked] = useState<string | null>(null);
+  // The open order belongs to the list it was picked from, so changing the tab, filter or
+  // page can never leave another list's order beside the new one.
+  const listKey = `${tab}|${only ?? ""}|${page}`;
+  const [pick, setPick] = useState<{ list: string; id: string } | null>(null);
+  const picked = pick?.list === listKey ? pick.id : null;
+  const setPicked = (id: string) => setPick({ list: listKey, id });
   // Tabs, the History filter and the page live in the address so Back restores them.
-  const show = (next: OrdersSearch) => {
-    setPicked(null);
-    void navigate({ to: ".", search: next, replace: true });
-  };
+  const show = (next: OrdersSearch) => void navigate({ to: ".", search: next, replace: true });
   const q = useQuery({
     queryKey: ["my-orders", session?.user.id, tab, only, page, ORDER_PAGE_SIZE],
     enabled: !!session,
@@ -87,8 +89,8 @@ function Orders() {
   }, [overshoot, totalPages]);
   const first = rows[0]?.id;
   useEffect(() => {
-    if (wide && !picked && first) setPicked(first);
-  }, [wide, picked, first]);
+    if (wide && !picked && first) setPick({ list: listKey, id: first });
+  }, [wide, picked, first, listKey]);
   const list = (
     <ul className="grid min-w-0 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
       {rows.map((o) => (
@@ -96,7 +98,7 @@ function Orders() {
           <Link
             to="/orders/$id"
             params={{ id: o.id }}
-            search={{ back: "list" }}
+            search={{ back: "list", ...search }}
             aria-current={wide && picked === o.id ? "true" : undefined}
             onClick={(e) => {
               if (!wide || e.metaKey || e.ctrlKey || e.shiftKey) return;

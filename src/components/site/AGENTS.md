@@ -11,3 +11,4 @@
 - Shop layout options on ProductBrowser/ProductCard are opt-in; public category reads must fail visibly rather than bypass RLS.
 - An unpaid Counter POS draft is browser-only, keyed by account + shop, and never blocks leaving; the pending-sale recovery record always wins over a draft on restore — a draft must never create a sale or move stock.
 - Counter POS history and full screen live in the outer `PosSell`, outside the keyed sale session, so opening them cannot remount or clear the sale; full screen stays at the dialog layer so pop-ups open above it.
+- A customer's `OrderDetail` renders nothing from the query cache: it re-reads the order on every open and shows loading (or retry on failure) until that read succeeds — a remembered status must never flash. The customer list keys its open order to the tab/filter/page it was picked from.

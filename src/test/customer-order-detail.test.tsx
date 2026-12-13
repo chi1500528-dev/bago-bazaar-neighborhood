@@ -57,8 +57,11 @@ const order = {
   total: 12000,
 };
 
-function show(merchant = false) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function show(merchant = false, remembered?: typeof order) {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+  });
+  if (remembered) qc.setQueryData(["order", order.id, "customer"], remembered);
   render(
     <QueryClientProvider client={qc}>
       <OrderDetail
@@ -153,4 +156,39 @@ it("requires confirmation for a cancellable order and reads its saved status aft
     p_status: "cancelled",
   });
   await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull());
+});
+
+it("never shows a remembered status: a cancelled order opens on loading, then Cancelled", async () => {
+  let arrive: (v: unknown) => void = () => {};
+  api.load.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+  show(false, order);
+  expect(screen.getByRole("status")).toHaveTextContent(translate("en", "common.loading"));
+  expect(screen.queryByText(translate("en", "status.pending"))).toBeNull();
+  expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
+  arrive({
+    data: {
+      ...order,
+      status: "cancelled",
+      order_status_history: [
+        { id: "h1", status: "pending", created_at: "2026-12-01T00:00:00Z" },
+        { id: "h2", status: "cancelled", created_at: "2026-12-01T01:00:00Z" },
+      ],
+    },
+  });
+  expect(await screen.findAllByText(translate("en", "status.cancelled"))).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("offers retry instead of a remembered status when the refresh fails", async () => {
+  api.load
+    .mockResolvedValueOnce({ error: new Error("offline") })
+    .mockResolvedValue({ data: { ...order, status: "cancelled" } });
+  show(false, order);
+  const retry = await screen.findByRole("button", { name: translate("en", "common.retry") });
+  expect(screen.queryByText(translate("en", "status.pending"))).toBeNull();
+  expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
+  fireEvent.click(retry);
+  expect(await screen.findByText(translate("en", "status.cancelled"))).toBeVisible();
+  expect(screen.queryByText(translate("en", "status.pending"))).toBeNull();
 });

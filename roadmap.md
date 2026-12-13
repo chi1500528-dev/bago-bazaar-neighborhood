@@ -96,6 +96,9 @@ Preserve existing fee/payment behavior and in-progress orders until changes are 
 ## Online Orders and My orders layout (Dec 14 2026, preview only)
 - [x] My Shop "Online Orders": New / In progress / History tabs, Today date toggle, History status filter, list + detail on desktop, cards + pop-up on phones, next action as primary button with Cancel kept separate. Dashboard Today / Waiting links map to the new controls.
 - [x] Customer "My orders": Active / History tabs kept in the URL, exact status badges, desktop list + detail, pager hidden on one page.
+- [x] Customer Order Details never shows a remembered status: loading until the current order is read, retry if that fails; Back restores tab, History filter and page.
+- [ ] Shop: skip the Preparing step (Confirmed → Ready for pickup / Out for delivery). SQL proposal staged in `supabase/pending/order-status-skip-preparing.sql`, not applied; shop buttons unchanged. **Waiting for owner approval of the database rollout.**
+- [ ] Product Quick View on public shop pages (owner brief received Dec 14 2026). **Pending — waiting for the owner to authorize the build.**
 - [ ] Owner check with real merchant and customer accounts (fixture sign-in only so far). No database change, no order changed, not deployed.
 
 ## Support content and outstanding launch verification
