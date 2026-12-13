@@ -263,7 +263,7 @@ function AccountMenu({ workspace = false }: { workspace?: boolean }) {
   );
 }
 
-function CartLink() {
+export function CartLink() {
   const { cart, t } = useApp();
   const n = cart.reduce((s, l) => s + l.quantity, 0);
   return (

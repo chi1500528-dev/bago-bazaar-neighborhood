@@ -6,7 +6,14 @@ import { useCallback, useState } from "react";
 import { ChevronRight, Minus, Plus, Store, ShoppingCart } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { discountPercent, effectivePrice, formatMMK } from "@/lib/domain/rules";
-import { BackArrow, EmptyState, ErrorBox, MediaImg, StickyActionBar } from "@/components/site/bits";
+import {
+  HistoryBackArrow,
+  EmptyState,
+  ErrorBox,
+  MediaImg,
+  StickyActionBar,
+} from "@/components/site/bits";
+import { CartLink } from "@/components/site/shell";
 import { useAddToCart } from "@/components/site/cards";
 import { ChatWithShop } from "@/components/site/chat";
 import { HeartButton } from "@/lib/wishlist";
@@ -63,16 +70,32 @@ function ProductPage() {
   const category = categories.data?.find((category) => category.id === p.category_id);
   const off = discountPercent(p);
   const out = p.stock <= 0;
+  const returnToShop = () =>
+    void navigate({ to: "/shops/$slug", params: { slug: p.shops.slug }, search: {} });
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
+    <div className="product-detail grid grid-cols-[minmax(0,1fr)] items-start gap-3 pb-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8 md:pt-5">
       {dialog}
+      <div className="sticky-controls flex items-center justify-between gap-2 md:hidden">
+        <HistoryBackArrow to="/" fallback={returnToShop} showLabel />
+        {category && (
+          <Link
+            to="/c/$slug"
+            params={{ slug: category.slug }}
+            className="flex min-h-11 min-w-0 items-center break-words text-sm text-muted-foreground"
+          >
+            {pick(category.name_my, category.name_en)}
+          </Link>
+        )}
+        <CartLink />
+      </div>
       <div className="min-w-0 space-y-3 md:sticky md:top-[calc(var(--shell-header-height)+1rem)]">
-        <div className="relative aspect-square w-full max-w-full overflow-hidden rounded-2xl border border-hairline bg-surface p-2">
+        <div className="relative h-[clamp(12rem,28svh,18rem)] w-full max-w-full overflow-hidden rounded-2xl border border-hairline bg-surface p-2 md:aspect-square md:h-auto">
+          {/* A cached image can finish before hydration. Keep the phone photo visible even then. */}
           <MediaImg
             path={p.images[img]}
             alt={p.name}
-            className="size-full bg-surface object-contain"
+            className="size-full bg-surface object-contain max-md:opacity-100"
             eager
           />
           <HeartButton productId={p.id} className="absolute right-3 top-3 size-11" />
@@ -97,10 +120,10 @@ function ProductPage() {
           </div>
         )}
       </div>
-      <div className="min-w-0 space-y-4">
+      <div className="min-w-0 space-y-3 md:space-y-4">
         <nav
           aria-label={t("product.breadcrumb")}
-          className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs leading-relaxed text-muted-foreground"
+          className="hidden min-w-0 flex-wrap items-center gap-1.5 text-xs leading-relaxed text-muted-foreground md:flex"
         >
           <Link to="/" className="inline-flex min-h-11 items-center hover:text-primary">
             {t("nav.home")}
@@ -123,14 +146,10 @@ function ProductPage() {
           </span>
         </nav>
         <div className="flex min-w-0 items-start gap-1">
-          <BackArrow
-            to="/"
-            history
-            fallback={() =>
-              void navigate({ to: "/shops/$slug", params: { slug: p.shops.slug }, search: {} })
-            }
-          />
-          <h1 className="min-w-0 break-words text-2xl font-bold leading-relaxed text-heading md:text-3xl">
+          <div className="hidden md:contents">
+            <HistoryBackArrow to="/" fallback={returnToShop} />
+          </div>
+          <h1 className="min-w-0 break-words text-xl font-bold leading-relaxed text-heading md:text-3xl">
             {p.name}
           </h1>
         </div>
@@ -238,12 +257,12 @@ function ProductPage() {
           product={{ id: p.id, name: p.name }}
           className="size-11 shrink-0 text-primary"
         />
-        <span className="min-w-0 flex-1 truncate text-lg font-bold tabular-nums text-price sm:text-lg">
+        <span className="min-w-0 flex-1 wrap-anywhere text-base font-bold tabular-nums text-price sm:text-lg">
           {formatMMK(effectivePrice(p) * (out ? 1 : qty), lang)}
         </span>
         <Button
           size="lg"
-          className="h-12 min-w-0 max-w-[60%] shrink whitespace-normal break-words px-3 text-xs leading-tight sm:px-4 sm:text-sm"
+          className="h-auto min-h-12 min-w-0 max-w-[55%] shrink whitespace-normal break-words px-4 text-sm leading-relaxed"
           disabled={out}
           onClick={() => add(p, qty)}
         >

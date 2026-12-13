@@ -292,7 +292,15 @@ export function BackArrow({
   );
 }
 
-function HistoryBackArrow({ to, fallback }: { to: BackTarget; fallback?: () => void }) {
+export function HistoryBackArrow({
+  to,
+  fallback,
+  showLabel = false,
+}: {
+  to: BackTarget;
+  fallback?: () => void;
+  showLabel?: boolean;
+}) {
   const { t } = useApp();
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -300,7 +308,10 @@ function HistoryBackArrow({ to, fallback }: { to: BackTarget; fallback?: () => v
     <button
       type="button"
       aria-label={t("common.back")}
-      className={backArrowClass}
+      className={cn(
+        backArrowClass,
+        showLabel && "inline-flex w-auto gap-1 px-2 text-sm font-semibold",
+      )}
       onClick={() => {
         if (canGoBack) router.history.back();
         else if (fallback) fallback();
@@ -308,6 +319,7 @@ function HistoryBackArrow({ to, fallback }: { to: BackTarget; fallback?: () => v
       }}
     >
       <ArrowLeft aria-hidden className="size-5" />
+      {showLabel && t("common.back")}
     </button>
   );
 }
