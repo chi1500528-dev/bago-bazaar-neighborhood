@@ -442,6 +442,23 @@ select {
     bottom: 1rem;
   }
 }
+/* Desktop current sale: the list scrolls inside the card so total and Complete sale stay in view. */
+@media (width >= 768px) {
+  .pos-sale-panel {
+    top: calc(var(--shell-header-height) + 1rem);
+    max-height: calc(100dvh - var(--shell-header-height) - 8rem);
+  }
+  .pos-full .pos-sale-panel {
+    top: 0;
+    max-height: calc(100dvh - 6.5rem);
+  }
+}
+/* Phone: leave room under the page for the fixed sale bar. */
+@media (width < 768px) {
+  .pos-page:has(.pos-checkout-bar) {
+    padding-bottom: 5.5rem;
+  }
+}
 .pos-tap,
 .pos-cart button {
   touch-action: manipulation;

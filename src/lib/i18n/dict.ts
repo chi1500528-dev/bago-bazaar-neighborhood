@@ -6,12 +6,17 @@ const my = {
   "scan.title": "ဘားကုဒ် စကင်ဖတ်ရန်",
   "scan.starting": "ကင်မရာ ဖွင့်နေသည်…",
   "scan.hint": "ဘားကုဒ်ကို ဘောင်အတွင်း ထားပါ",
-  "scan.slow": "မဖတ်နိုင်သေးပါ — နီးနီးကပ်၍ ငြိမ်ငြိမ်ကိုင်ပါ၊ အလင်းရောင် ပိုထည့်ပါ၊ သို့မဟုတ် ကုဒ်ကို ရိုက်ထည့်ပါ",
+  "scan.slow":
+    "မဖတ်နိုင်သေးပါ — နီးနီးကပ်၍ ငြိမ်ငြိမ်ကိုင်ပါ၊ အလင်းရောင် ပိုထည့်ပါ၊ သို့မဟုတ် ကုဒ်ကို ရိုက်ထည့်ပါ",
   "scan.reading": "ဖတ်နေသည်…",
-  "scan.denied": "ကင်မရာ အသုံးပြုခွင့် ပိတ်ထားသည်။ ဘရောက်ဇာ သို့မဟုတ် ဖုန်း ဆက်တင်တွင် ကင်မရာခွင့်ပြုပြီး ထပ်စမ်းပါ၊ သို့မဟုတ် ကုဒ်ကို အောက်တွင် ရိုက်ထည့်ပါ။",
-  "scan.no_camera": "ဤစက်တွင် ကင်မရာ မတွေ့ပါ။ ကုဒ်ကို အောက်တွင် ရိုက်ထည့်ပါ သို့မဟုတ် USB စကင်နာ သုံးပါ။",
-  "scan.unsupported": "ဤစက် သို့မဟုတ် ဘရောက်ဇာတွင် ကင်မရာစကင် မရနိုင်ပါ။ ကုဒ်ကို အောက်တွင် ရိုက်ထည့်ပါ သို့မဟုတ် USB စကင်နာ သုံးပါ။",
-  "scan.error": "ကင်မရာ ဖွင့်မရပါ။ အခြားအက်ပ်က သုံးနေခြင်း ဖြစ်နိုင်သည်။ ထပ်စမ်းပါ သို့မဟုတ် ကုဒ်ကို ရိုက်ထည့်ပါ။",
+  "scan.denied":
+    "ကင်မရာ အသုံးပြုခွင့် ပိတ်ထားသည်။ ဘရောက်ဇာ သို့မဟုတ် ဖုန်း ဆက်တင်တွင် ကင်မရာခွင့်ပြုပြီး ထပ်စမ်းပါ၊ သို့မဟုတ် ကုဒ်ကို အောက်တွင် ရိုက်ထည့်ပါ။",
+  "scan.no_camera":
+    "ဤစက်တွင် ကင်မရာ မတွေ့ပါ။ ကုဒ်ကို အောက်တွင် ရိုက်ထည့်ပါ သို့မဟုတ် USB စကင်နာ သုံးပါ။",
+  "scan.unsupported":
+    "ဤစက် သို့မဟုတ် ဘရောက်ဇာတွင် ကင်မရာစကင် မရနိုင်ပါ။ ကုဒ်ကို အောက်တွင် ရိုက်ထည့်ပါ သို့မဟုတ် USB စကင်နာ သုံးပါ။",
+  "scan.error":
+    "ကင်မရာ ဖွင့်မရပါ။ အခြားအက်ပ်က သုံးနေခြင်း ဖြစ်နိုင်သည်။ ထပ်စမ်းပါ သို့မဟုတ် ကုဒ်ကို ရိုက်ထည့်ပါ။",
   "scan.retry": "ထပ်စမ်းရန်",
   "scan.manual": "သို့မဟုတ် ကုဒ်ကို ရိုက်ထည့်ပါ",
   "scan.use_code": "ဤကုဒ်ကို သုံးရန်",
@@ -31,7 +36,8 @@ const my = {
   "bc.size_40x30": "၄၀ × ၃၀ မမ",
   "bc.size_50x30": "၅၀ × ၃၀ မမ",
   "bc.size_a4": "A4 စာရွက်",
-  "bc.preset_note": "အစမ်းကြည့် အရွယ်အစားများသာ ဖြစ်သည်။ ပရင်တာ သို့မဟုတ် တံဆိပ်အရွယ်ကို အားမကိုးမီ တံဆိပ်တစ်ခု ပုံနှိပ်၍ စကင်ဖတ်စမ်းပါ။",
+  "bc.preset_note":
+    "အစမ်းကြည့် အရွယ်အစားများသာ ဖြစ်သည်။ ပရင်တာ သို့မဟုတ် တံဆိပ်အရွယ်ကို အားမကိုးမီ တံဆိပ်တစ်ခု ပုံနှိပ်၍ စကင်ဖတ်စမ်းပါ။",
   "bc.cannot_print": "ဤဘားကုဒ်တွင် တံဆိပ်အဖြစ် ပုံနှိပ်၍မရသော စာလုံးများ ပါနေသည်",
   "bc.print_n": "တံဆိပ် {n} ခု ပုံနှိပ်ရန်",
   "addr.delete_confirm": "ဤလိပ်စာကို ဖယ်ရှားမလား။",
@@ -607,7 +613,8 @@ const my = {
   "chat.yesterday": "မနေ့က",
   "chat.quick_replies": "အမြန်ပြန်စာများ",
   "chat.quick_manage": "အမြန်ပြန်စာများ ပြင်ဆင်ရန်",
-  "chat.quick_hint": "ဝယ်သူများ မကြာခဏမေးသော မေးခွန်းများအတွက် ပြန်စာများ သိမ်းထားပါ။ နှိပ်လိုက်လျှင် စာရိုက်ကွက်ထဲ ရောက်လာပါမည်။",
+  "chat.quick_hint":
+    "ဝယ်သူများ မကြာခဏမေးသော မေးခွန်းများအတွက် ပြန်စာများ သိမ်းထားပါ။ နှိပ်လိုက်လျှင် စာရိုက်ကွက်ထဲ ရောက်လာပါမည်။",
   "chat.quick_placeholder": "ပြန်စာအသစ် ရိုက်ပါ…",
   "chat.quick_empty": "အမြန်ပြန်စာ မရှိသေးပါ။",
   "chat.quick_limit": "အမြန်ပြန်စာ {n} ခုအထိသာ သိမ်းနိုင်ပါသည်။",
@@ -618,7 +625,16 @@ const my = {
   "notify.open": "ဖွင့်ရန်",
   "notify.sound_on": "အသံသတိပေးချက် ဖွင့်ထားသည်",
   "notify.sound_off": "အသံသတိပေးချက် ပိတ်ထားသည်",
-  "pos.tab": "ဆိုင်မှာရောင်း",
+  "pos.tab": "ကောင်တာ POS",
+  "pos.current_sale": "လက်ရှိ အရောင်း",
+  "pos.view_sale": "အရောင်း ကြည့်ရန်",
+  "pos.stock_n": "လက်ကျန် {n}",
+  "pos.discard": "မူကြမ်း ဖျက်ရန်",
+  "pos.discard_draft_confirm":
+    "ငွေမချေရသေးသော ဤမူကြမ်းကို ဖျက်မလား။ ရွေးထားသော ပစ္စည်းအားလုံး ဖယ်ရှားပါမည်။",
+  "pos.draft_note": "ငွေမချေရသေးသော မူကြမ်း — ဤစက်တွင် ဤဆိုင်အတွက် သိမ်းထားသည်",
+  "pos.history_short": "မှတ်တမ်း",
+  "pos.menu": "ဆိုင်မီနူး",
   "pos.tile": "ဆိုင်ထဲ ဝယ်သူကို ရောင်းရန်၊ ယနေ့ အရောင်း",
   "pos.search": "အမည်၊ SKU သို့ ဘားကုဒ် ရှာ/စကင်ဖတ်",
   "pos.cart": "ရောင်းမည့်ပစ္စည်း",
@@ -689,7 +705,7 @@ const my = {
     "ငွေသား၊ KBZPay၊ Wave ပြန်အမ်းခြင်းကို ဆိုင်ရှင်ကိုယ်တိုင် သီးခြားဆောင်ရွက်ရပါမည်။ လက်ကျန်ကိုသာ ပြန်ထည့်ပေးပါမည်။",
   "pos.void_ok": "ပယ်ဖျက်ပြီး လက်ကျန် ပြန်ထည့်ပြီးပါပြီ",
   "pos.retrying": "အရောင်းရလဒ်ကို အတည်မပြုရသေးပါ။ ဤအရောင်းကို ပြန်စစ်ရန် ထပ်ကြိုးစားပါ။",
-  "pos.setup": "ဆိုင်မှာရောင်းခြင်းကို စီစဉ်နေဆဲဖြစ်သည်။ မကြာမီ အသုံးပြုနိုင်ပါမည်။",
+  "pos.setup": "ကောင်တာ POS ကို စီစဉ်နေဆဲဖြစ်သည်။ မကြာမီ အသုံးပြုနိုင်ပါမည်။",
   "pos.print": "ပုံနှိပ်ရန်",
   "pos.zero_price": "ဈေးနှုန်း သတ်မှတ်ထားခြင်း မရှိ၍ ရောင်း၍ မရပါ",
   "pos.mismatch": "မူလအရောင်းနှင့် ကိုက်ညီမှုမရှိပါ။ အရောင်းမှတ်တမ်းကို စစ်ဆေးပါ။",
@@ -868,9 +884,11 @@ const my = {
   "guest.call_shop": "ဆိုင်ကို ဖုန်းဆက်ရန်",
   "guest.confirm_call": "ဆိုင်က ဖုန်းဆက်၍ အတည်ပြုပါမည်။",
   "guest.private_link": "သီးသန့်အော်ဒါလင့်ခ်ကို သိမ်းထားပါ။ ပျောက်သွားပါက ဆိုင်ကို ဆက်သွယ်ပါ။",
-  "guest.link_pending": "သီးသန့်လင့်ခ်နှင့် အော်ဒါတင်ခြင်း မစတင်ရသေးပါ။ သီးခြား အတည်ပြုချက် လိုအပ်ပါသည်။",
+  "guest.link_pending":
+    "သီးသန့်လင့်ခ်နှင့် အော်ဒါတင်ခြင်း မစတင်ရသေးပါ။ သီးခြား အတည်ပြုချက် လိုအပ်ပါသည်။",
   "legal.lovable_privacy": "Lovable ၏ ကိုယ်ရေးအချက်အလက်မူဝါဒ",
-  "legal.draft_notice": "မူကြမ်း — ပိုင်ရှင် စစ်ဆေးအတည်ပြုရန် စောင့်ဆိုင်းနေသည်။ အပြီးသတ် မူဝါဒ မဟုတ်သေးပါ။",
+  "legal.draft_notice":
+    "မူကြမ်း — ပိုင်ရှင် စစ်ဆေးအတည်ပြုရန် စောင့်ဆိုင်းနေသည်။ အပြီးသတ် မူဝါဒ မဟုတ်သေးပါ။",
 };
 
 export type TKey = keyof typeof my;
@@ -882,10 +900,13 @@ const en: Record<TKey, string> = {
   "scan.hint": "Hold the barcode inside the frame",
   "scan.slow": "Can't read it yet — move closer, hold steady, add light, or type the code",
   "scan.reading": "Reading…",
-  "scan.denied": "Camera access is blocked. Allow the camera in your browser or phone settings and try again, or type the code below.",
+  "scan.denied":
+    "Camera access is blocked. Allow the camera in your browser or phone settings and try again, or type the code below.",
   "scan.no_camera": "No camera was found on this device. Type the code below or use a USB scanner.",
-  "scan.unsupported": "Camera scanning is not available on this device or browser. Type the code below or use a USB scanner.",
-  "scan.error": "The camera could not start. Another app may be using it. Try again or type the code.",
+  "scan.unsupported":
+    "Camera scanning is not available on this device or browser. Type the code below or use a USB scanner.",
+  "scan.error":
+    "The camera could not start. Another app may be using it. Try again or type the code.",
   "scan.retry": "Try again",
   "scan.manual": "Or type the code",
   "scan.use_code": "Use this code",
@@ -905,7 +926,8 @@ const en: Record<TKey, string> = {
   "bc.size_40x30": "40 × 30 mm",
   "bc.size_50x30": "50 × 30 mm",
   "bc.size_a4": "A4 sheet",
-  "bc.preset_note": "Preview presets only. Print one label and scan it before relying on a printer or label size.",
+  "bc.preset_note":
+    "Preview presets only. Print one label and scan it before relying on a printer or label size.",
   "bc.cannot_print": "This barcode has characters that cannot be printed as a label",
   "bc.print_n": "Print {n} labels",
   "addr.delete_confirm": "Delete this saved address?",
@@ -1163,7 +1185,8 @@ const en: Record<TKey, string> = {
   "auth.google_finishing": "Signing in with Google…",
   "auth.google_cancelled": "Google sign-in was cancelled.",
   "auth.google_failed": "Google sign-in didn't work. Try again or use your email.",
-  "auth.google_app": "Google sign-in isn't available inside the app yet. Sign in with your email and password.",
+  "auth.google_app":
+    "Google sign-in isn't available inside the app yet. Sign in with your email and password.",
   "auth.or": "or",
   "auth.same_password": "Choose a password you have not used for this account recently.",
   "auth.resend_wait": "You can resend in {seconds} seconds.",
@@ -1477,7 +1500,8 @@ const en: Record<TKey, string> = {
   "chat.yesterday": "Yesterday",
   "chat.quick_replies": "Quick replies",
   "chat.quick_manage": "Edit quick replies",
-  "chat.quick_hint": "Save answers to questions customers ask often. Tap one to put it in the message box.",
+  "chat.quick_hint":
+    "Save answers to questions customers ask often. Tap one to put it in the message box.",
   "chat.quick_placeholder": "Type a new reply…",
   "chat.quick_empty": "No quick replies yet.",
   "chat.quick_limit": "You can save up to {n} quick replies.",
@@ -1488,7 +1512,15 @@ const en: Record<TKey, string> = {
   "notify.open": "Open",
   "notify.sound_on": "Sound alerts on",
   "notify.sound_off": "Sound alerts off",
-  "pos.tab": "Sell in store",
+  "pos.tab": "Counter POS",
+  "pos.current_sale": "Current sale",
+  "pos.view_sale": "View sale",
+  "pos.stock_n": "Stock: {n}",
+  "pos.discard": "Discard draft",
+  "pos.discard_draft_confirm": "Discard this unpaid draft? All selected items will be removed.",
+  "pos.draft_note": "Unpaid draft — kept on this device for this shop",
+  "pos.history_short": "History",
+  "pos.menu": "Shop menu",
   "pos.tile": "Ring up walk-in customers, today’s sales",
   "pos.search": "Search or scan name, SKU or barcode",
   "pos.cart": "Items",
@@ -1507,7 +1539,7 @@ const en: Record<TKey, string> = {
   "pos.change": "Change",
   "pos.too_low": "Cash received is less than the total",
   "pos.total": "Total",
-  "pos.finish": "Finish sale",
+  "pos.finish": "Complete sale",
   "pos.price_changed": "A price changed. Check the new total and confirm",
   "pos.confirm_new": "Sell at new prices",
   "pos.done": "Sale complete — #{n}",
@@ -1726,7 +1758,8 @@ const en: Record<TKey, string> = {
   "contact.shop_body":
     "For questions about a product, delivery or pickup, ask the shop directly with ‘Chat with shop’ on the shop page.",
   "guest.preview": "Guest checkout draft",
-  "guest.preview_notice": "Sample preview only — no order is placed and no shop or stock is changed.",
+  "guest.preview_notice":
+    "Sample preview only — no order is placed and no shop or stock is changed.",
   "guest.continue": "Continue as guest",
   "guest.review": "Review draft",
   "guest.status_preview": "Private order-status draft",
@@ -1737,7 +1770,8 @@ const en: Record<TKey, string> = {
   "guest.call_shop": "Call shop",
   "guest.confirm_call": "The shop will call to confirm.",
   "guest.private_link": "Save your private order link. If you lose it, contact the shop.",
-  "guest.link_pending": "Private links and order placement are not active yet. Separate approval is required.",
+  "guest.link_pending":
+    "Private links and order placement are not active yet. Separate approval is required.",
   "legal.lovable_privacy": "Lovable’s privacy policy",
   "legal.draft_notice": "Draft — awaiting owner review. Not yet the final policy.",
 };
@@ -1948,7 +1982,9 @@ export const privacy: Record<"my" | "en", LegalCopy> = {
       },
       {
         heading: "4. How long it is kept",
-        body: ["Your information is stored while your account is open. Some records currently remain after account deletion; see the deletion section below."],
+        body: [
+          "Your information is stored while your account is open. Some records currently remain after account deletion; see the deletion section below.",
+        ],
         pending:
           "Not yet decided: fixed retention periods, including how long order contact details are kept after an order is finished.",
       },
@@ -2010,7 +2046,9 @@ export const privacy: Record<"my" | "en", LegalCopy> = {
       },
       {
         heading: "၄။ သိမ်းထားမည့်ကာလ",
-        body: ["သင့်အကောင့် ဖွင့်ထားစဉ် အချက်အလက်များကို သိမ်းထားပါသည်။ အကောင့်ဖျက်ပြီးနောက် မှတ်တမ်းအချို့ လက်ရှိတွင် ကျန်ရှိနေပါသည်။ အောက်ပါ အကောင့်ဖျက်ခြင်းအပိုင်းကို ကြည့်ပါ။"],
+        body: [
+          "သင့်အကောင့် ဖွင့်ထားစဉ် အချက်အလက်များကို သိမ်းထားပါသည်။ အကောင့်ဖျက်ပြီးနောက် မှတ်တမ်းအချို့ လက်ရှိတွင် ကျန်ရှိနေပါသည်။ အောက်ပါ အကောင့်ဖျက်ခြင်းအပိုင်းကို ကြည့်ပါ။",
+        ],
         pending:
           "မဆုံးဖြတ်ရသေးပါ — အော်ဒါပြီးဆုံးပြီးနောက် ဆက်သွယ်ရန်အချက်အလက်များ သိမ်းထားမည့်ကာလ အပါအဝင် သတ်မှတ်ထားသော သိမ်းဆည်းကာလများ။",
       },

@@ -6,3 +6,5 @@
 - Barcode labels print from a `.label-sheet` portal on `<body>` with black-on-white literals (scanners need the contrast); its print rules are separate from `.receipt`, so neither layout can break the other.
 
 - Shop layout options on ProductBrowser/ProductCard are opt-in; public category reads must fail visibly rather than bypass RLS.
+- An unpaid Counter POS draft is browser-only, keyed by account + shop, and never blocks leaving; the pending-sale recovery record always wins over a draft on restore — a draft must never create a sale or move stock.
+- Counter POS history and full screen live in the outer `PosSell`, outside the keyed sale session, so opening them cannot remount or clear the sale; full screen stays at the dialog layer so pop-ups open above it.

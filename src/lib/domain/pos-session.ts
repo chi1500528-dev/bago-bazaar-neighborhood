@@ -126,10 +126,110 @@ export function confirmedPosRejection(
     : null;
 }
 
-/** Navigation decision for an open sale: allow, ask, or block. */
-export function leaveDecision(lock: PosLock): "allow" | "confirm" | "block" {
-  if (lock === "busy" || lock === "uncertain") return "block";
-  return lock === "dirty" ? "confirm" : "allow";
+/**
+ * Navigation decision for an open sale. An ordinary unpaid draft is saved per account and shop,
+ * so leaving is free; a sale being saved or with an unknown result must be finished first.
+ */
+export function leaveDecision(lock: PosLock): "allow" | "block" {
+  return lock === "busy" || lock === "uncertain" ? "block" : "allow";
+}
+
+/** An unpaid selection kept on this device. It is never a sale and never touches stock. */
+export type PosDraft = {
+  accountId: string;
+  shopId: string;
+  lines: PosSaleLine[];
+  payment: PayMethod;
+  /** Digits typed into "cash received"; only kept for cash. */
+  cash: string;
+};
+export const POS_DRAFT_MAX_LINES = 300;
+
+export function posDraftKey(accountId: string, shopId: string) {
+  return `bm.pos.draft.v1:${encodeURIComponent(accountId)}:${encodeURIComponent(shopId)}`;
+}
+
+/** Text to store, or null when there is nothing to keep (the saved draft is then removed). */
+export function encodePosDraft(draft: PosDraft): string | null {
+  if (!draft.lines.length) return null;
+  return JSON.stringify({
+    accountId: draft.accountId,
+    shopId: draft.shopId,
+    lines: draft.lines.map((l) => ({
+      productId: l.productId,
+      name: l.name,
+      unitPrice: l.unitPrice,
+      quantity: l.quantity,
+      stock: l.stock,
+    })),
+    payment: draft.payment,
+    cash: draft.payment === "cash" ? draft.cash : "",
+  });
+}
+
+/** Returns the draft only when it belongs to this account and shop and is intact; otherwise null. */
+export function decodePosDraft(
+  raw: string | null,
+  accountId: string,
+  shopId: string,
+): PosDraft | null {
+  if (!raw) return null;
+  let record: Partial<PosDraft> | null;
+  try {
+    record = JSON.parse(raw) as Partial<PosDraft> | null;
+  } catch {
+    return null;
+  }
+  const lines = record?.lines;
+  const payment = record?.payment;
+  const cash = record?.cash;
+  if (
+    !record ||
+    record.accountId !== accountId ||
+    record.shopId !== shopId ||
+    !payment ||
+    !PAY_METHODS.includes(payment) ||
+    typeof cash !== "string" ||
+    !/^\d{0,12}$/.test(cash) ||
+    (payment !== "cash" && cash !== "") ||
+    !Array.isArray(lines) ||
+    !lines.length ||
+    lines.length > POS_DRAFT_MAX_LINES ||
+    new Set(lines.map((l) => l?.productId)).size !== lines.length ||
+    lines.some(
+      (line) =>
+        !line ||
+        typeof line.productId !== "string" ||
+        !line.productId ||
+        typeof line.name !== "string" ||
+        !Number.isSafeInteger(line.unitPrice) ||
+        line.unitPrice <= 0 ||
+        !Number.isSafeInteger(line.quantity) ||
+        line.quantity <= 0 ||
+        !Number.isSafeInteger(line.stock) ||
+        line.stock < 0,
+    )
+  ) {
+    return null;
+  }
+  return {
+    accountId,
+    shopId,
+    payment,
+    cash,
+    lines: lines.map((l) => ({
+      productId: l.productId,
+      name: l.name,
+      unitPrice: l.unitPrice,
+      quantity: l.quantity,
+      stock: l.stock,
+    })),
+  };
+}
+
+/** Lines asking for more than the shelf holds right now; a product that is gone counts as 0. */
+export function stockShortfalls(lines: PosSaleLine[], stockNow: Record<string, number>) {
+  return lines.filter((l) => l.quantity > (stockNow[l.productId] ?? 0));
 }
 
 export type InventoryFilter = "all" | "low" | "out" | "active" | "hidden";

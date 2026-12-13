@@ -73,4 +73,4 @@
 - Shared action, heading and price styles use separate theme tokens with dark overrides; local real font weights preserve bilingual hierarchy.
 
 - AccountLayout is spacing only; Account owns links, badges and sign-out; customer order pagination is user-scoped with stable date/ID order.
-- POS safety + inventory filter rules live in `src/lib/domain/pos-session.ts`; PosSell's router blocker is the one leave guard, so no sale is dropped silently.
+- POS safety, draft + inventory filter rules live in `src/lib/domain/pos-session.ts`; PosSell's router blocker holds staff only for a saving/uncertain sale, so no sale is dropped silently.

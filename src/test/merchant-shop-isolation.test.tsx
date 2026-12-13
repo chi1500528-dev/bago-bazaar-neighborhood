@@ -366,7 +366,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("puts Sell ahead of Today on mobile and keeps the sale mounted across widths", async () => {
+it("keeps Counter POS ahead of Today on phone and desktop with the sale mounted across widths", async () => {
   mock.search = "sell";
   let notifyResize: (() => void) | undefined;
   vi.stubGlobal("innerWidth", 390);
@@ -386,7 +386,7 @@ it("puts Sell ahead of Today on mobile and keeps the sale mounted across widths"
   fireEvent.change(search, { target: { value: "unfinished sale" } });
   vi.stubGlobal("innerWidth", 1280);
   act(() => notifyResize?.());
-  expect(today.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(search.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByRole("textbox", { name: "Fixture POS search" })).toBe(search);
   expect(search).toHaveValue("unfinished sale");
 });

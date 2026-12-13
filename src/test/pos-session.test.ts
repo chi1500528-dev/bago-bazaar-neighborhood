@@ -7,7 +7,12 @@ import {
   inputAfterFailedScan,
   inventoryQuery,
   leaveDecision,
+  decodePosDraft,
+  encodePosDraft,
+  posDraftKey,
+  stockShortfalls,
   type CheckoutPayload,
+  type PosDraft,
 } from "@/lib/domain/pos-session";
 
 const base = { mounted: true, scanShopId: "a", activeShopId: "a" };
@@ -60,9 +65,9 @@ describe("POS session safety", () => {
     expect(confirmedPosRejection(forbidden, 400, true)).toBeNull();
     expect(confirmedPosRejection(forbidden, 400, false)).toBe("FORBIDDEN");
   });
-  it("unfinished sales ask, busy or uncertain sales block", () => {
+  it("staff leave freely with an unpaid draft; busy or uncertain sales block", () => {
     expect(leaveDecision("idle")).toBe("allow");
-    expect(leaveDecision("dirty")).toBe("confirm");
+    expect(leaveDecision("dirty")).toBe("allow");
     expect(leaveDecision("busy")).toBe("block");
     expect(leaveDecision("uncertain")).toBe("block");
   });
@@ -81,5 +86,37 @@ describe("POS session safety", () => {
     });
     expect(inventoryQuery("hidden", 0)).toMatchObject({ stock: null, active: false });
     expect(inventoryQuery("active", -3)).toMatchObject({ active: true, from: 0 });
+  });
+  const draft: PosDraft = {
+    accountId: "cashier-a",
+    shopId: "shop-a",
+    lines: [{ productId: "p1", name: "Soap", unitPrice: 1500, quantity: 3, stock: 9 }],
+    payment: "cash",
+    cash: "5000",
+  };
+  it("a draft is kept per account and per shop and comes back with the same quantities", () => {
+    expect(posDraftKey("cashier-a", "shop-a")).not.toBe(posDraftKey("cashier-a", "shop-b"));
+    expect(posDraftKey("cashier-a", "shop-a")).not.toBe(posDraftKey("cashier-b", "shop-a"));
+    const raw = encodePosDraft(draft);
+    expect(decodePosDraft(raw, "cashier-a", "shop-a")).toEqual(draft);
+  });
+  it("another shop's or account's draft is never restored, and a damaged one is ignored", () => {
+    const raw = encodePosDraft(draft);
+    expect(decodePosDraft(raw, "cashier-a", "shop-b")).toBeNull();
+    expect(decodePosDraft(raw, "cashier-b", "shop-a")).toBeNull();
+    expect(decodePosDraft("{not json", "cashier-a", "shop-a")).toBeNull();
+    expect(decodePosDraft(null, "cashier-a", "shop-a")).toBeNull();
+    const zeroQty = JSON.stringify({ ...draft, lines: [{ ...draft.lines[0], quantity: 0 }] });
+    expect(decodePosDraft(zeroQty, "cashier-a", "shop-a")).toBeNull();
+  });
+  it("an empty selection stores nothing, and cash is kept only for cash payment", () => {
+    expect(encodePosDraft({ ...draft, lines: [] })).toBeNull();
+    const kbz = encodePosDraft({ ...draft, payment: "kbzpay" });
+    expect(decodePosDraft(kbz, "cashier-a", "shop-a")?.cash).toBe("");
+  });
+  it("completion is stopped for lines above today's stock; a removed product counts as none", () => {
+    expect(stockShortfalls(draft.lines, { p1: 3 })).toEqual([]);
+    expect(stockShortfalls(draft.lines, { p1: 2 })).toEqual(draft.lines);
+    expect(stockShortfalls(draft.lines, {})).toEqual(draft.lines);
   });
 });

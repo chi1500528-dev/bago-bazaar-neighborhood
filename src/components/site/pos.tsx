@@ -1,7 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Minus, Plus, Printer, Trash2, Ban, Maximize2, Minimize2 } from "lucide-react";
+import {
+  Camera,
+  History,
+  Minus,
+  Plus,
+  Printer,
+  Trash2,
+  Ban,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
@@ -18,11 +28,15 @@ import { pos, notInstalled, type Movement } from "@/lib/pos";
 import {
   canApplyScan,
   confirmedPosRejection,
+  decodePosDraft,
   decodePosRecovery,
+  encodePosDraft,
   escapeExitsFullscreen,
   inputAfterFailedScan,
   leaveDecision,
+  posDraftKey,
   posRecoveryKey,
+  stockShortfalls,
   type PendingPosSale,
   type PosSaleLine,
 } from "@/lib/domain/pos-session";
@@ -46,23 +60,116 @@ function withRecoveryLock<T>(storageKey: string, work: () => T): Promise<T> {
   return navigator.locks ? navigator.locks.request(storageKey, work) : Promise.resolve().then(work);
 }
 
-/** Current sale state, read by merchant navigation so an unfinished sale is never silently dropped. */
+/** Saved unpaid draft for this account and shop only; a damaged or foreign draft is ignored. */
+function readDraft(accountId: string, shopId: string) {
+  try {
+    return decodePosDraft(
+      window.localStorage.getItem(posDraftKey(accountId, shopId)),
+      accountId,
+      shopId,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Current sale state, read by merchant navigation so a sale being saved is never silently dropped. */
 export const posGuard = { state: "idle" as "idle" | "dirty" | "busy" | "uncertain" };
-/** Returns true when it is safe to leave the Sell screen (asks before discarding an ordinary sale). */
+/**
+ * Returns true when it is safe to leave Counter POS. An unpaid draft is kept for this account and
+ * shop, so only a sale that is being saved or has an unknown result holds staff here.
+ */
 export function confirmLeavePos(t: (k: TKey) => string) {
-  const d = leaveDecision(posGuard.state);
-  if (d === "block") {
+  if (leaveDecision(posGuard.state) === "block") {
     toast.error(t("pos.leave_blocked"));
     return false;
   }
-  return d === "confirm" ? window.confirm(t("pos.leave_confirm")) : true;
+  return true;
 }
 export const CASH_STEPS = [500, 1000, 5000, 10000, 20000] as const;
 
-export function PosSell({ shopId }: { shopId: string }) {
-  const { session } = useApp();
+/**
+ * Counter POS page: title, on-demand sales history and full screen around the selling session.
+ * History lives outside the session, so opening it can never clear or remount the current sale.
+ */
+export function PosSell({
+  shopId,
+  lead,
+  caption,
+}: {
+  shopId: string;
+  /** Phone-only control shown before the title (the shop menu). */
+  lead?: ReactNode;
+  /** Phone-only line above the title (the shop name). */
+  caption?: string;
+}) {
+  const { session, t } = useApp();
   const accountId = session?.user.id;
-  return <PosSellSession key={JSON.stringify([accountId, shopId])} {...{ accountId, shopId }} />;
+  const [full, setFull] = useState(false);
+  const [history, setHistory] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        escapeExitsFullscreen(full, !!document.querySelector('[role="dialog"][data-state="open"]'))
+      )
+        setFull(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [full]);
+  return (
+    <div
+      className={
+        full ? "pos-full fixed inset-0 z-50 overflow-y-auto bg-background p-3 md:p-5" : undefined
+      }
+      role={full ? "dialog" : undefined}
+      aria-modal={full || undefined}
+      aria-label={full ? t("pos.fullscreen") : undefined}
+    >
+      <div className="mb-3 flex items-center gap-2">
+        {!full && lead}
+        <div className="min-w-0 flex-1">
+          {caption && !full && (
+            <p className="truncate text-xs text-muted-foreground md:hidden">{caption}</p>
+          )}
+          <h1 className="truncate font-display text-lg font-semibold md:text-2xl">
+            {t("pos.tab")}
+          </h1>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-10 shrink-0 rounded-full"
+          onClick={() => setHistory(true)}
+        >
+          <History className="size-4" />
+          <span className="md:hidden">{t("pos.history_short")}</span>
+          <span className="hidden md:inline">{t("pos.history")}</span>
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={`min-h-10 shrink-0 rounded-full ${full ? "" : "hidden md:inline-flex"}`}
+          onClick={() => setFull(!full)}
+        >
+          {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          {full ? t("pos.exit_fullscreen") : t("pos.fullscreen")}
+        </Button>
+      </div>
+      <PosSellSession key={JSON.stringify([accountId, shopId])} {...{ accountId, shopId }} />
+      <Dialog open={history} onOpenChange={setHistory}>
+        <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t("pos.history")}</DialogTitle>
+          </DialogHeader>
+          {history && <PosDay shopId={shopId} />}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
 }
 
 const POS_SEARCH_LIMIT = 24;
@@ -93,7 +200,8 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
   const [uncertain, setUncertain] = useState(false);
   const [recovery, setRecovery] = useState<"loading" | "ready" | "unavailable">("loading");
   const [done, setDone] = useState<{ id: string; n: number; change: number | null } | null>(null);
-  const [full, setFull] = useState(false);
+  // The saved draft is read once before anything is written back, so a restore is never overwritten.
+  const [hydrated, setHydrated] = useState(false);
   const linesRef = useRef<PosSaleLine[]>([]);
   const scanQueue = useRef<Promise<void>>(Promise.resolve());
   const scanSequence = useRef(0);
@@ -144,16 +252,38 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
     }
     try {
       const record = readPendingSale(accountId, shopId);
+      // A sale whose result is unknown always wins over an ordinary draft.
       if (record) showPending(record);
+      else {
+        const draft = readDraft(accountId, shopId);
+        if (draft) {
+          updateLines(draft.lines);
+          setMethod(draft.payment);
+          setCash(draft.cash);
+        }
+      }
       setRecovery("ready");
+      setHydrated(true);
     } catch {
       setRecovery("unavailable");
     }
-  }, [accountId, shopId, showPending]);
-  // Covers merchant tabs, storefront/market links, header links and browser back; refresh/close gets the browser prompt.
+  }, [accountId, shopId, showPending, updateLines]);
+  // Keep the unpaid selection for this account and shop. Browser storage only: no sale, no stock change.
+  useEffect(() => {
+    if (!hydrated || !accountId || uncertain) return;
+    try {
+      const raw = encodePosDraft({ accountId, shopId, lines, payment: method, cash });
+      const key = posDraftKey(accountId, shopId);
+      if (raw === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, raw);
+    } catch {
+      // Storage full or blocked: the sale on screen still works, it just will not survive leaving.
+    }
+  }, [hydrated, accountId, shopId, lines, method, cash, uncertain]);
+  // Only a sale being saved or with an unknown result holds staff here; an unpaid draft is restored later.
   useBlocker({
     shouldBlockFn: () => !confirmLeavePos(t),
-    enableBeforeUnload: () => posGuard.state !== "idle",
+    enableBeforeUnload: () => leaveDecision(posGuard.state) === "block",
   });
   const searchRef = useRef<HTMLInputElement>(null);
   // Only desktop pointers get auto-focus; on phones it pops the keyboard.
@@ -295,7 +425,11 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
           .ilike("sku", code.replace(/[\\%_]/g, "\\$&"))
           .order("id")
           .limit(2);
-        const again = { ...live, lock: lockRef.current ?? posGuard.state, mounted: mounted.current };
+        const again = {
+          ...live,
+          lock: lockRef.current ?? posGuard.state,
+          mounted: mounted.current,
+        };
         if (!canApplyScan(again)) {
           if (mounted.current) toast.error(t("pos.leave_blocked"));
           return blocked;
@@ -326,26 +460,33 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
         e.preventDefault();
         setMethod(e.key === "F8" ? "cash" : "kbzpay");
         if (e.key === "F9") setCash("");
-      } else if (
-        e.key === "Escape" &&
-        escapeExitsFullscreen(full, !!document.querySelector('[role="dialog"][data-state="open"]'))
-      ) {
-        setFull(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [full]);
+  }, []);
   if (notInstalled(day.data?.error ?? null)) return <EmptyState text={t("pos.setup")} />;
-  const setQty = (id: string, n: number) =>
-    !lockRef.current &&
+  const setQty = (id: string, n: number) => {
+    if (lockRef.current) return;
+    const line = linesRef.current.find((l) => l.productId === id);
+    if (!line) return;
+    // Never above the shelf count; a line that falls to zero is removed.
+    const quantity = Math.min(n, line.stock);
     updateLines(
-      n <= 0
+      quantity <= 0
         ? linesRef.current.filter((l) => l.productId !== id)
-        : linesRef.current.map((l) =>
-            l.productId === id ? { ...l, quantity: Math.min(n, l.stock) } : l,
-          ),
+        : linesRef.current.map((l) => (l.productId === id ? { ...l, quantity } : l)),
     );
+  };
+  /** The one deliberate way to drop an unpaid draft; never offered while a sale is being saved. */
+  const discard = () => {
+    if (lockRef.current || !linesRef.current.length) return;
+    if (!window.confirm(t("pos.discard_draft_confirm"))) return;
+    updateLines([]);
+    setCash("");
+    setChanged([]);
+    setCartOpen(false);
+  };
 
   const finish = async () => {
     if (
@@ -392,11 +533,23 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
           return;
         }
         const cur = Object.fromEntries((fresh ?? []).map((p) => [p.id, effectivePrice(p)]));
+        const stockNow = Object.fromEntries((fresh ?? []).map((p) => [p.id, p.stock]));
         const diff = changedPrices(draft, cur);
-        if (diff.length) {
-          updateLines(draft.map((l) => ({ ...l, unitPrice: cur[l.productId] ?? l.unitPrice })));
+        const short = stockShortfalls(draft, stockNow);
+        if (diff.length || short.length) {
+          // A restored draft can be hours old: show today's price and shelf count, then let staff decide.
+          updateLines(
+            draft.map((l) => ({
+              ...l,
+              unitPrice: cur[l.productId] ?? l.unitPrice,
+              stock: stockNow[l.productId] ?? 0,
+            })),
+          );
           setChanged(diff.map((d) => d.productId));
-          toast.warning(t("pos.price_changed"));
+          if (short.length) {
+            qc.invalidateQueries({ queryKey: ["pos-products", shopId] });
+            toast.error(`${t("pos.no_stock")}: ${short.map((l) => l.name).join(", ")}`);
+          } else toast.warning(t("pos.price_changed"));
           return;
         }
       }
@@ -563,196 +716,222 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
       </div>
     );
 
+  const thumbs = new Map((products.data ?? []).map((p) => [p.id, p.images[0]]));
+  const itemCount = lines.reduce((a, l) => a + l.quantity, 0);
   const cartList = !lines.length ? (
     <p className="py-6 text-center text-sm text-muted-foreground">{t("pos.empty")}</p>
   ) : (
-    <ul className="pos-cart divide-y">
-      {lines.map((l) => (
-        <li
-          key={l.productId}
-          className={`flex items-center gap-2 py-2 ${changed.includes(l.productId) ? "rounded bg-gold-soft/60 px-2" : ""}`}
-        >
-          <span className="min-w-0 flex-1">
-            <span className="line-clamp-1 text-sm font-medium">{l.name}</span>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {formatMMK(l.unitPrice, lang)}
-            </span>
-          </span>
-          <Button
-            size="icon"
-            variant="outline"
-            className="size-11 rounded-xl"
-            disabled={locked}
-            onClick={() => setQty(l.productId, l.quantity - 1)}
-            aria-label={t("pos.decrease")}
+    <ul className="pos-cart divide-y divide-border/70">
+      {lines.map((l) => {
+        const short = l.quantity > l.stock;
+        return (
+          <li
+            key={l.productId}
+            className={`py-2.5 ${changed.includes(l.productId) ? "rounded bg-gold-soft/60 px-2" : ""}`}
           >
-            <Minus className="size-4" />
-          </Button>
-          <span className="w-7 text-center tabular-nums">{l.quantity}</span>
-          <Button
-            size="icon"
-            variant="outline"
-            className="size-11 rounded-xl"
-            onClick={() => setQty(l.productId, l.quantity + 1)}
-            disabled={locked || l.quantity >= l.stock}
-            aria-label={t("pos.increase")}
-          >
-            <Plus className="size-4" />
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-11 rounded-xl"
-            disabled={locked}
-            onClick={() => setQty(l.productId, 0)}
-            aria-label={t("pos.remove")}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </li>
-      ))}
+            <div className="flex items-start gap-2.5">
+              <MediaImg
+                path={thumbs.get(l.productId)}
+                alt=""
+                className="size-11 shrink-0 rounded-lg bg-muted"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 text-sm font-medium leading-snug">{l.name}</span>
+                <span className="block text-xs text-muted-foreground tabular-nums">
+                  {formatMMK(l.unitPrice, lang)}
+                </span>
+                {short && (
+                  <span className="block text-xs font-medium text-destructive tabular-nums">
+                    {t("pos.no_stock")} · {t("pos.stock_n", { n: l.stock })}
+                  </span>
+                )}
+              </span>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-10 shrink-0 rounded-xl text-muted-foreground"
+                disabled={locked}
+                onClick={() => setQty(l.productId, 0)}
+                aria-label={t("pos.remove")}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center rounded-xl border border-border">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-11 rounded-xl"
+                  disabled={locked}
+                  onClick={() => setQty(l.productId, l.quantity - 1)}
+                  aria-label={t("pos.decrease")}
+                >
+                  <Minus className="size-4" />
+                </Button>
+                <span className="min-w-9 text-center text-base font-semibold tabular-nums">
+                  {l.quantity}
+                </span>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-11 rounded-xl"
+                  onClick={() => setQty(l.productId, l.quantity + 1)}
+                  disabled={locked || l.quantity >= l.stock}
+                  aria-label={t("pos.increase")}
+                >
+                  <Plus className="size-4" />
+                </Button>
+              </span>
+              <b className="text-sm tabular-nums">{formatMMK(l.unitPrice * l.quantity, lang)}</b>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
+  // One panel for the desktop card and the phone sheet, so checkout logic cannot diverge.
   const checkoutPanel = (
-    <div className="space-y-4">
-      <div>
-        <p className="mb-2 text-sm font-semibold">{t("pos.cart")}</p>
-        {cartList}
-      </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 border-y border-border/70 py-3">
-        <span>{t("pos.total")}</span>
-        <b className="text-2xl tabular-nums">{formatMMK(total, lang)}</b>
-      </div>
-      <p id="pos-pay" tabIndex={-1} className="text-sm font-semibold outline-hidden">
-        {t("pos.pay")}
-      </p>
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-        {PAY_METHODS.map((m) => (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex min-h-10 shrink-0 items-center justify-between gap-2">
+        <p className="text-sm font-semibold">{t("pos.cart")}</p>
+        {lines.length > 0 && !locked && (
           <Button
-            variant="ghost"
-            key={m}
             type="button"
-            aria-pressed={method === m}
-            className={`min-h-11 whitespace-normal rounded-xl px-2 text-sm font-medium transition disabled:opacity-50 ${method === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-            disabled={locked}
-            onClick={() => {
-              setMethod(m);
-              if (m !== "cash") setCash("");
-            }}
+            variant="ghost"
+            size="sm"
+            className="min-h-10 rounded-full text-destructive hover:text-destructive"
+            onClick={discard}
           >
-            {t(`pay.${m}` as TKey)}
+            <Trash2 className="size-4" />
+            {t("pos.discard")}
           </Button>
-        ))}
+        )}
       </div>
-      {method === "cash" && (
-        <div className="space-y-1.5">
-          <Label htmlFor="pos-cash" className="text-xs">
-            {t("pos.received")}
-          </Label>
-          <Input
-            id="pos-cash"
-            inputMode="numeric"
-            className="h-11"
-            disabled={locked}
-            value={cash}
-            onChange={(e) => setCash(e.target.value.replace(/\D/g, ""))}
-          />
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {CASH_STEPS.map((n) => (
+      <div className="pos-sale-list min-h-28 flex-1 overflow-y-auto overscroll-contain md:-mr-2 md:pr-2">
+        {cartList}
+        {lines.length > 0 && !locked && (
+          <p className="pb-1 pt-2 text-xs text-muted-foreground">{t("pos.draft_note")}</p>
+        )}
+      </div>
+      <div className="shrink-0 space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 border-y border-border/70 py-2.5">
+          <span className="font-semibold">{t("pos.total")}</span>
+          <b className="text-2xl tabular-nums text-price">{formatMMK(total, lang)}</b>
+        </div>
+        <p id="pos-pay" tabIndex={-1} className="sr-only">
+          {t("pos.pay")}
+        </p>
+        <div
+          role="group"
+          aria-labelledby="pos-pay"
+          className="grid grid-cols-4 gap-1.5 md:grid-cols-2 lg:grid-cols-4"
+        >
+          {PAY_METHODS.map((m) => (
+            <Button
+              variant={method === m ? "default" : "outline"}
+              key={m}
+              type="button"
+              aria-pressed={method === m}
+              className="min-h-11 whitespace-normal rounded-xl px-1.5 text-sm font-medium"
+              disabled={locked}
+              onClick={() => {
+                setMethod(m);
+                if (m !== "cash") setCash("");
+              }}
+            >
+              {t(`pay.${m}` as TKey)}
+            </Button>
+          ))}
+        </div>
+        {method === "cash" && (
+          <div className="space-y-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
+              <Label htmlFor="pos-cash" className="text-sm">
+                {t("pos.received")}
+              </Label>
+              <Input
+                id="pos-cash"
+                inputMode="numeric"
+                className="h-11 text-right tabular-nums"
+                disabled={locked}
+                value={cash}
+                onChange={(e) => setCash(e.target.value.replace(/\D/g, ""))}
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {CASH_STEPS.map((n) => (
+                <Button
+                  key={n}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="min-h-9 rounded-full px-2.5 tabular-nums"
+                  disabled={locked}
+                  onClick={() => setCash(String(Number(cash || 0) + n))}
+                >
+                  +{n.toLocaleString("en-US")}
+                </Button>
+              ))}
               <Button
-                key={n}
                 type="button"
                 size="sm"
-                variant="outline"
-                className="min-h-10 rounded-full px-3 tabular-nums"
-                disabled={locked}
-                onClick={() => setCash(String(Number(cash || 0) + n))}
+                variant="secondary"
+                className="min-h-9 rounded-full px-2.5"
+                disabled={locked || !total}
+                onClick={() => setCash(String(total))}
               >
-                +{n.toLocaleString("en-US")}
+                {t("pos.exact")}
               </Button>
-            ))}
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="min-h-10 rounded-full px-3"
-              disabled={locked || !total}
-              onClick={() => setCash(String(total))}
-            >
-              {t("pos.exact")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="min-h-10 rounded-full px-3"
-              disabled={locked || !cash}
-              onClick={() => setCash("")}
-            >
-              {t("pos.clear")}
-            </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="min-h-9 rounded-full px-2.5"
+                disabled={locked || !cash}
+                onClick={() => setCash("")}
+              >
+                {t("pos.clear")}
+              </Button>
+            </div>
           </div>
+        )}
+        {typeof change === "number" && (
+          <p className="flex items-center justify-between gap-2 rounded-xl bg-primary-soft px-3 py-2 text-sm">
+            <span>{t("pos.change")}</span>
+            <b className="text-base tabular-nums text-price">{formatMMK(change, lang)}</b>
+          </p>
+        )}
+        {change === "too_low" && <p className="text-sm text-destructive">{t("pos.too_low")}</p>}
+        {uncertain && (
+          <p role="status" className="notice bg-gold-soft text-sm text-gold-foreground">
+            {t("pos.locked")}
+          </p>
+        )}
+        {recovery === "unavailable" && (
+          <p role="alert" className="text-sm text-destructive">
+            {t("pos.recovery_unavailable")}
+          </p>
+        )}
+        {changed.length > 0 && (
+          <p className="text-sm text-gold-foreground">{t("pos.price_changed")}</p>
+        )}
+        <div className="pos-finish">
+          <Button
+            className="h-12 w-full text-base"
+            disabled={recovery !== "ready" || busy || !lines.length || change === "too_low"}
+            onClick={finish}
+          >
+            {uncertain ? t("pos.retry") : changed.length ? t("pos.confirm_new") : t("pos.finish")}
+          </Button>
         </div>
-      )}
-      {typeof change === "number" && (
-        <p className="flex justify-between text-sm">
-          <span>{t("pos.change")}</span>
-          <b className="tabular-nums">{formatMMK(change, lang)}</b>
-        </p>
-      )}
-      {change === "too_low" && <p className="text-sm text-destructive">{t("pos.too_low")}</p>}
-      {uncertain && (
-        <p role="status" className="notice bg-gold-soft text-sm text-gold-foreground">
-          {t("pos.locked")}
-        </p>
-      )}
-      {recovery === "unavailable" && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("pos.recovery_unavailable")}
-        </p>
-      )}
-      {changed.length > 0 && (
-        <p className="text-sm text-gold-foreground">{t("pos.price_changed")}</p>
-      )}
-      <div className="pos-finish">
-        <Button
-          className="h-12 w-full text-base"
-          disabled={recovery !== "ready" || busy || !lines.length || change === "too_low"}
-          onClick={finish}
-        >
-          {uncertain ? t("pos.retry") : changed.length ? t("pos.confirm_new") : t("pos.finish")}
-        </Button>
       </div>
     </div>
   );
   const displayedProducts = needle ? matches : (products.data ?? []);
-  const itemCount = lines.reduce((a, l) => a + l.quantity, 0);
   return (
-    <div
-      className={
-        full
-          ? "pos-full fixed inset-0 z-[70] overflow-y-auto bg-background p-3 md:p-5"
-          : "space-y-5"
-      }
-      role={full ? "dialog" : undefined}
-      aria-modal={full || undefined}
-      aria-label={full ? t("pos.fullscreen") : undefined}
-    >
-      <div className="mb-3 flex justify-end">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="min-h-10 rounded-full"
-          onClick={() => setFull(!full)}
-        >
-          {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-          {full ? t("pos.exit_fullscreen") : t("pos.fullscreen")}
-        </Button>
-      </div>
-      <div
-        className={`grid grid-cols-1 gap-4 ${lines.length ? "pb-40" : "pb-24"} md:grid-cols-[minmax(0,1fr)_minmax(14rem,40%)] md:pb-0 lg:grid-cols-[minmax(0,1fr)_22rem]`}
-      >
+    <>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(15rem,42%)] lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-3">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <Input
@@ -806,48 +985,65 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
             <p className="text-xs text-muted-foreground">{t("pos.search_limit")}</p>
           )}
           {displayedProducts.length > 0 && (
-            <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-5">
-              {displayedProducts.map((p) => (
-                <li key={p.id}>
-                  <button
-                    disabled={locked || p.stock <= 0}
-                    aria-label={t("pos.add_item", { name: p.name })}
-                    onClick={() => add(p)}
-                    className="pos-tap flex h-full min-h-11 w-full flex-col gap-1 rounded-xl border border-border/70 bg-card p-1.5 text-left transition hover:border-primary/50 disabled:opacity-50"
-                  >
-                    <MediaImg
-                      path={p.images[0]}
-                      alt=""
-                      className="aspect-[4/3] w-full rounded-lg bg-card"
-                    />
-                    <span className="line-clamp-2 min-h-[2.25rem] text-xs font-medium leading-snug sm:text-sm">
-                      {p.name}
-                    </span>
-                    {p.sku && (
-                      <span className="w-full truncate text-xs tabular-nums text-muted-foreground">
-                        {p.sku}
+            <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-4">
+              {displayedProducts.map((p) => {
+                const inSale = lines.find((l) => l.productId === p.id)?.quantity ?? 0;
+                return (
+                  <li key={p.id}>
+                    <button
+                      disabled={locked || p.stock <= 0}
+                      aria-label={t("pos.add_item", { name: p.name })}
+                      onClick={() => add(p)}
+                      className={`pos-tap relative flex h-full min-h-11 w-full flex-col gap-1 rounded-xl border bg-card p-2 text-left transition hover:border-primary/50 disabled:opacity-50 ${inSale ? "border-primary/60" : "border-border/70"}`}
+                    >
+                      <MediaImg
+                        path={p.images[0]}
+                        alt=""
+                        className="aspect-[4/3] w-full rounded-lg bg-muted"
+                      />
+                      {inSale > 0 && (
+                        <span className="absolute right-3 top-3 grid min-w-6 place-items-center rounded-full bg-primary px-1.5 text-xs font-bold tabular-nums text-primary-foreground">
+                          {inSale}
+                        </span>
+                      )}
+                      <span className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug">
+                        {p.name}
                       </span>
-                    )}
-                    <span className="mt-auto flex w-full flex-wrap items-center justify-between gap-1">
-                      <span className="text-xs font-semibold tabular-nums sm:text-sm">
+                      {p.sku && (
+                        <span className="w-full truncate text-xs tabular-nums text-muted-foreground">
+                          {p.sku}
+                        </span>
+                      )}
+                      <span className="text-sm font-semibold tabular-nums text-price">
                         {formatMMK(effectivePrice(p), lang)}
                       </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${p.stock > 0 ? "bg-primary-soft text-primary" : "bg-muted text-muted-foreground"}`}
-                      >
-                        {p.stock}
+                      <span className="mt-auto flex w-full items-center justify-between gap-1">
+                        <span
+                          className={`text-xs tabular-nums ${p.stock > 0 ? "text-muted-foreground" : "text-destructive"}`}
+                        >
+                          {t("pos.stock_n", { n: p.stock })}
+                        </span>
+                        <span
+                          aria-hidden
+                          className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"
+                        >
+                          <Plus className="size-4" />
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
         <div
           id="pos-checkout"
-          className="hidden h-fit rounded-2xl border border-border/70 bg-card p-4 md:sticky md:top-36 md:block"
+          className="pos-sale-panel hidden h-fit flex-col overflow-y-auto rounded-2xl border border-border/70 bg-card p-4 md:sticky md:flex"
         >
+          <h2 className="mb-1 shrink-0 font-display text-lg font-semibold">
+            {t("pos.current_sale")}
+          </h2>
           {checkoutPanel}
         </div>
       </div>
@@ -855,29 +1051,28 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
         {lines.length > 0 && (
           <div className="pos-checkout-bar fixed inset-x-0 z-40 border-t border-border bg-card p-3 md:hidden">
             <Button
-              className="flex min-h-12 h-auto w-full flex-wrap justify-between rounded-xl px-4 py-3"
+              className="flex h-auto min-h-12 w-full flex-wrap justify-between gap-x-3 rounded-xl px-4 py-2.5"
               onClick={() => setCartOpen(true)}
             >
+              <span className="tabular-nums">{t("pos.items_n", { n: itemCount })}</span>
               <span className="tabular-nums">
-                {t("pos.items_n", { n: itemCount })} · {formatMMK(total, lang)}
+                {t(uncertain ? "pos.retry" : "pos.view_sale")} · {formatMMK(total, lang)}
               </span>
-              <span>{t(uncertain ? "pos.retry" : "pos.finish")}</span>
             </Button>
           </div>
         )}
         <SheetContent
           side="bottom"
           aria-describedby={undefined}
-          className="pos-payment-sheet flex max-h-[85dvh] flex-col overflow-y-auto overscroll-contain rounded-t-2xl bg-card"
+          className="pos-payment-sheet flex max-h-[88dvh] flex-col overflow-y-auto overscroll-contain rounded-t-2xl bg-card"
         >
-          <SheetHeader className="mb-4 text-left">
-            <SheetTitle>{t("pos.cart")}</SheetTitle>
+          <SheetHeader className="mb-1 text-left">
+            <SheetTitle>{t("pos.current_sale")}</SheetTitle>
           </SheetHeader>
-          <div className="pos-sheet-body">{checkoutPanel}</div>
+          <div className="pos-sheet-body flex min-h-0 flex-1 flex-col">{checkoutPanel}</div>
         </SheetContent>
       </Sheet>
-      <PosDay shopId={shopId} />
-    </div>
+    </>
   );
 }
 
@@ -965,6 +1160,7 @@ function PosDay({ shopId }: { shopId: string }) {
           if (ok) {
             qc.invalidateQueries({ queryKey: ["pos-day", shopId] });
             qc.invalidateQueries({ queryKey: ["pos-products", shopId] });
+            qc.invalidateQueries({ queryKey: ["my-products", shopId] });
           }
         }}
       />

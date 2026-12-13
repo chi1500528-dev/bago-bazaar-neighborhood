@@ -25,6 +25,7 @@ import {
   Printer,
   Barcode,
   Link2,
+  Menu,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -32,7 +33,6 @@ import { toast } from "sonner";
 import { siteUrl } from "@/lib/site";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { categoriesQuery, shopCategoriesQuery, townshipsQuery } from "@/lib/queries";
 import {
   formatMMK,
@@ -82,6 +82,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { Database } from "@/integrations/supabase/types";
@@ -450,7 +451,6 @@ function Dash({
 }) {
   const { t } = useApp();
   const { tab, orderView, channel, low } = Route.useSearch();
-  const isMobile = useIsMobile();
   const [shopDraft, setShopDraft] = useState(emptyDraftState);
   const [receiptDraft, setReceiptDraft] = useState(emptyDraftState);
   const canLeaveShop = () => {
@@ -505,15 +505,79 @@ function Dash({
     },
   ];
   const active: Tab = tab ?? "sell";
-  // Keep both keyed panels mounted when the viewport changes, including an open POS sale.
-  const sell = [
-    <div key="today" className="order-last md:order-first">
-      <TodaySummary shopId={s.id} unread={alerts.shopMessages} />
-    </div>,
-    <div key="pos" className="min-w-0">
-      <PosSell shopId={s.id} />
-    </div>,
-  ];
+  const onSell = active === "sell";
+  const shopActions = (
+    <>
+      {s.status === "approved" && (
+        <DropdownMenuItem asChild className="min-h-11">
+          <Link to="/shops/$slug" params={{ slug: s.slug }}>
+            <Eye aria-hidden className="size-4" />
+            {t("merchant.view_customer")}
+          </Link>
+        </DropdownMenuItem>
+      )}
+      {s.status === "approved" && (
+        <DropdownMenuItem className="min-h-11" onSelect={() => copyShopLink(s.slug, t)}>
+          <Link2 aria-hidden className="size-4" />
+          {t("merchant.copy_link")}
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuItem asChild className="min-h-11">
+        <Link to="/search">
+          <ShoppingBag aria-hidden className="size-4" />
+          {t("merchant.shop_market")}
+        </Link>
+      </DropdownMenuItem>
+      {shops.length === 1 && (
+        <DropdownMenuItem className="min-h-11" onSelect={openNew}>
+          <Plus aria-hidden className="size-4" />
+          {t("merchant.new_shop")}
+        </DropdownMenuItem>
+      )}
+    </>
+  );
+  // Phone Counter POS: the other shop pages and actions fold into one menu so search sits near the top.
+  const posMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          className="relative size-10 shrink-0 md:hidden"
+          aria-label={t("pos.menu")}
+        >
+          <Menu aria-hidden />
+          {tiles.some((x) => x.n > 0) && (
+            <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-background bg-gold" />
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64">
+        {TABS.map((id) => tiles.find((x) => x.id === id))
+          .filter((x) => x !== undefined)
+          .map((x) => (
+            <DropdownMenuItem key={x.id} asChild className="min-h-11">
+              <Link
+                to="/merchant"
+                search={{ tab: x.id }}
+                aria-current={x.id === active ? "page" : undefined}
+                className={x.id === active ? "font-semibold text-primary" : undefined}
+              >
+                <x.icon aria-hidden className="size-4" />
+                <span className="min-w-0 flex-1">{x.label}</span>
+                {x.n > 0 && (
+                  <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
+                    {x.n}
+                  </span>
+                )}
+              </Link>
+            </DropdownMenuItem>
+          ))}
+        <DropdownMenuSeparator />
+        {shopActions}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   return (
     <div className="mx-auto min-w-0 max-w-7xl py-4 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-5 md:py-6">
       <aside className="hidden md:block">
@@ -598,7 +662,9 @@ function Dash({
       </aside>
       <div className="min-w-0">
         {shops.length > 1 && <ShopSwitcher s={s} shops={shops} onPick={openShop} onNew={openNew} />}
-        <div className="mb-4 flex flex-wrap items-center gap-3 border-b pb-4 md:hidden">
+        <div
+          className={`mb-4 flex-wrap items-center gap-3 border-b pb-4 md:hidden ${onSell ? "hidden" : "flex"}`}
+        >
           <div className="size-14 shrink-0 overflow-hidden rounded-xl border bg-muted">
             <MediaImg path={s.logo_url} alt="" className="size-full" />
           </div>
@@ -619,34 +685,7 @@ function Dash({
                 <MoreHorizontal aria-hidden />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {s.status === "approved" && (
-                <DropdownMenuItem asChild className="min-h-11">
-                  <Link to="/shops/$slug" params={{ slug: s.slug }}>
-                    <Eye aria-hidden className="size-4" />
-                    {t("merchant.view_customer")}
-                  </Link>
-                </DropdownMenuItem>
-              )}
-              {s.status === "approved" && (
-                <DropdownMenuItem className="min-h-11" onSelect={() => copyShopLink(s.slug, t)}>
-                  <Link2 aria-hidden className="size-4" />
-                  {t("merchant.copy_link")}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem asChild className="min-h-11">
-                <Link to="/search">
-                  <ShoppingBag aria-hidden className="size-4" />
-                  {t("merchant.shop_market")}
-                </Link>
-              </DropdownMenuItem>
-              {shops.length === 1 && (
-                <DropdownMenuItem className="min-h-11" onSelect={openNew}>
-                  <Plus aria-hidden className="size-4" />
-                  {t("merchant.new_shop")}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
+            <DropdownMenuContent align="end">{shopActions}</DropdownMenuContent>
           </DropdownMenu>
         </div>
         {s.status === "pending" && (
@@ -656,7 +695,7 @@ function Dash({
         )}
         <nav
           aria-label={t("nav.my_shop")}
-          className="merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden"
+          className={`merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden ${onSell ? "hidden" : ""}`}
         >
           <div className="grid grid-cols-3 gap-1 py-2">
             {TABS.map((id) => tiles.find((x) => x.id === id))
@@ -689,8 +728,11 @@ function Dash({
               })}
           </div>
         </nav>
-        {active === "sell" && (
-          <div className="flex flex-col">{isMobile ? sell.reverse() : sell}</div>
+        {onSell && (
+          <div className="pos-page flex min-w-0 flex-col gap-5">
+            <PosSell shopId={s.id} lead={posMenu} caption={s.name} />
+            <TodaySummary shopId={s.id} unread={alerts.shopMessages} />
+          </div>
         )}
         {active === "orders" && (
           <MerchantOrders
