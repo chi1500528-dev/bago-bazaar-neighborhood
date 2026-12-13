@@ -648,6 +648,32 @@ html:lang(en) .homepage-hero-copy h1 {
   min-height: 3.5rem;
   line-height: 1.7rem;
 }
+/* Share image, name, price and action tracks within each shop row. A sale
+   can wrap its original price without moving the neighbouring current price. */
+@supports (grid-template-rows: subgrid) {
+  .shop-product-grid > .marketplace-product {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+    height: auto;
+  }
+  .shop-product-grid .marketplace-product-image {
+    width: 100%;
+  }
+  .shop-product-grid .marketplace-product-details {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shop-product-grid .marketplace-product-prices {
+    margin-top: 0;
+    align-self: start;
+    overflow-wrap: anywhere;
+  }
+}
 .marketplace-bottom-nav {
   background: var(--card);
 }

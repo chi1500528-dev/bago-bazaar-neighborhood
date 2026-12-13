@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MediaImg } from "./bits";
 import { HeartButton } from "@/lib/wishlist";
 import { useApp } from "@/lib/app-state";
+import { cn } from "@/lib/utils";
 import { discountPercent, effectivePrice, formatMMK } from "@/lib/domain/rules";
 import { townshipsQuery, type Product, type Shop } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
@@ -134,7 +135,10 @@ export function ProductCard({
           to="/p/$id"
           params={{ id: p.id }}
           {...(open ? { onClick: open } : {})}
-          className="product-card-title line-clamp-2 break-words text-sm font-bold text-foreground md:text-base hover:text-primary"
+          className={cn(
+            "product-card-title text-sm font-bold text-foreground md:text-base hover:text-primary",
+            hideShop ? "wrap-anywhere" : "line-clamp-2 break-words",
+          )}
         >
           {p.name}
         </Link>
@@ -148,7 +152,7 @@ export function ProductCard({
             <span className="truncate">{p.shops.name}</span>
           </Link>
         )}
-        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
+        <div className="marketplace-product-prices mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
           <span className="marketplace-product-price text-lg font-bold tabular-nums text-price md:text-xl">
             {formatMMK(effectivePrice(p), lang)}
           </span>

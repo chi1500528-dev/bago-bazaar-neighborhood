@@ -279,7 +279,7 @@ export function ProductBrowser({
             <div
               className={cn(
                 "grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3",
-                shopView ? "lg:grid-cols-4" : "xl:grid-cols-4",
+                shopView ? "shop-product-grid lg:grid-cols-4" : "xl:grid-cols-4",
               )}
             >
               {items.map((p) => (
