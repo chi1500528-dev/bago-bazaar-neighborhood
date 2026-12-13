@@ -9,3 +9,4 @@
 - Catalog keyword and selling-price bounds share one PostgREST logical expression before pagination; repeated `.or()` calls overwrite each other, while price sorting remains unchanged pending SQL approval.
 - Terms/Privacy draft section copy lives in the bilingual dictionary; guest UI is fixture-only until approved server/database wiring, so preview must never imply a real order.
 - Deletion and guest SQL in `supabase/pending` are review drafts only; reconcile order identity/anonymization constraints before separate rollout approval.
+- Order-list tabs (shop New / In progress / History, customer Active / History) come from the status groups in `domain/rules.ts`; every status sits in exactly one tab per audience, and cards always show the real status. Customer tab, History filter and page live in the `/orders` URL (changed with `replace`) so Back from an order restores them; `components/site/order-list.tsx` holds the shared cards, tabs and pager for both lists.

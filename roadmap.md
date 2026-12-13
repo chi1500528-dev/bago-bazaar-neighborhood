@@ -93,6 +93,11 @@ Preserve existing fee/payment behavior and in-progress orders until changes are 
 - [x] One workspace switcher (Marketplace / My Shop / Admin) in the header; My Shop and Admin show only their own navigation.
 - [ ] Owner: real Android Chrome-installed app check (keyboard over pinned rows, system Back, sign-in with a real merchant account). Screen checks here used sample data with a stand-in sign-in.
 
+## Online Orders and My orders layout (Dec 14 2026, preview only)
+- [x] My Shop "Online Orders": New / In progress / History tabs, Today date toggle, History status filter, list + detail on desktop, cards + pop-up on phones, next action as primary button with Cancel kept separate. Dashboard Today / Waiting links map to the new controls.
+- [x] Customer "My orders": Active / History tabs kept in the URL, exact status badges, desktop list + detail, pager hidden on one page.
+- [ ] Owner check with real merchant and customer accounts (fixture sign-in only so far). No database change, no order changed, not deployed.
+
 ## Support content and outstanding launch verification
 
 These are future follow-ups, not work authorized during documentation cleanup:

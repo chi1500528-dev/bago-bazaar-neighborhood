@@ -1,15 +1,27 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, ChevronRight, Receipt, Store, Truck } from "lucide-react";
-import { customerOrders, ORDER_PAGE_SIZE, type OrderFilter } from "@/lib/customer-shopping";
+import { useEffect, useState } from "react";
+import { Receipt } from "lucide-react";
+import { customerOrders, ORDER_PAGE_SIZE } from "@/lib/customer-shopping";
 import { AccountLayout } from "@/components/site/account-layout";
 import { Button } from "@/components/ui/button";
-import type { TKey } from "@/lib/i18n/dict";
 import { useApp } from "@/lib/app-state";
-import { formatMMK } from "@/lib/domain/rules";
-import { EmptyState, StatusBadge } from "@/components/site/bits";
+import type { CustomerOrderTab, HistoryStatus } from "@/lib/domain/rules";
+import { EmptyState } from "@/components/site/bits";
 import { RequireAuth } from "@/components/site/shell";
+import { OrderDetail } from "@/components/site/order-detail";
+import {
+  HistoryStatusFilter,
+  ORDER_SPLIT_QUERY,
+  OrderCardBody,
+  OrderPager,
+  OrderTabs,
+  orderCardClass,
+  orderPaneClass,
+} from "@/components/site/order-list";
+import { useMediaQuery } from "@/hooks/use-media-query";
+
+type OrdersSearch = { tab?: "history"; status?: HistoryStatus; page?: number };
 
 export const Route = createFileRoute("/orders/")({
   head: () => ({
@@ -22,6 +34,17 @@ export const Route = createFileRoute("/orders/")({
       { property: "og:description", content: "See the status of your orders." },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): OrdersSearch => {
+    const history = s["tab"] === "history";
+    const page = Number(s["page"]);
+    return {
+      ...(history ? { tab: "history" as const } : {}),
+      ...(history && (s["status"] === "completed" || s["status"] === "cancelled")
+        ? { status: s["status"] }
+        : {}),
+      ...(Number.isInteger(page) && page > 1 ? { page } : {}),
+    };
+  },
   component: () => (
     <RequireAuth>
       <Orders />
@@ -30,47 +53,95 @@ export const Route = createFileRoute("/orders/")({
 });
 
 function Orders() {
-  const { t, lang, session } = useApp();
-  const [filter, setFilter] = useState<OrderFilter>("all");
-  const [page, setPage] = useState(0);
+  const { t, session } = useApp();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const wide = useMediaQuery(ORDER_SPLIT_QUERY);
+  const tab: CustomerOrderTab = search.tab ?? "active";
+  const only = search.status ?? null;
+  const page = (search.page ?? 1) - 1;
+  const [picked, setPicked] = useState<string | null>(null);
+  // Tabs, the History filter and the page live in the address so Back restores them.
+  const show = (next: OrdersSearch) => {
+    setPicked(null);
+    void navigate({ to: ".", search: next, replace: true });
+  };
   const q = useQuery({
-    queryKey: ["my-orders", session?.user.id, filter, page, ORDER_PAGE_SIZE],
+    queryKey: ["my-orders", session?.user.id, tab, only, page, ORDER_PAGE_SIZE],
     enabled: !!session,
     queryFn: ({ signal }) =>
-      session ? customerOrders(session.user.id, filter, page, signal) : { rows: [], count: 0 },
+      session ? customerOrders(session.user.id, tab, only, page, signal) : { rows: [], count: 0 },
   });
-  const filters: [OrderFilter, TKey][] = [
-    ["all", "orders.all"],
-    ["pending", "status.pending"],
-    ["confirmed", "status.confirmed"],
-    ["progress", "orders.progress"],
-    ["completed", "status.completed"],
-    ["cancelled", "status.cancelled"],
-  ];
+  const rows = q.data?.rows ?? [];
+  const totalPages = q.data ? Math.ceil(q.data.count / ORDER_PAGE_SIZE) : 0;
+  const toPage = (n: number) =>
+    show({
+      ...(search.tab ? { tab: search.tab } : {}),
+      ...(search.status ? { status: search.status } : {}),
+      ...(n > 0 ? { page: n + 1 } : {}),
+    });
+  const overshoot = !!q.data && page > 0 && page >= Math.max(totalPages, 1);
+  useEffect(() => {
+    if (overshoot) toPage(Math.max(totalPages - 1, 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overshoot, totalPages]);
+  const first = rows[0]?.id;
+  useEffect(() => {
+    if (wide && !picked && first) setPicked(first);
+  }, [wide, picked, first]);
+  const list = (
+    <ul className="grid min-w-0 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+      {rows.map((o) => (
+        <li key={o.id} className="min-w-0">
+          <Link
+            to="/orders/$id"
+            params={{ id: o.id }}
+            search={{ back: "list" }}
+            aria-current={wide && picked === o.id ? "true" : undefined}
+            onClick={(e) => {
+              if (!wide || e.metaKey || e.ctrlKey || e.shiftKey) return;
+              e.preventDefault();
+              setPicked(o.id);
+            }}
+            className={orderCardClass(wide && picked === o.id)}
+          >
+            <OrderCardBody
+              orderNo={o.order_no}
+              name={o.shops?.name}
+              status={o.status}
+              delivery={o.delivery_method === "delivery"}
+              createdAt={o.created_at}
+              total={o.total}
+            />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <AccountLayout>
-      <div className="space-y-4">
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <Receipt className="size-6 text-primary" />
+      <div className="-mt-2 space-y-3">
+        <h1 className="flex items-center gap-2 text-xl font-bold md:text-2xl">
+          <Receipt className="size-5 text-primary md:size-6" />
           {t("orders.title")}
         </h1>
-        <div className="flex flex-wrap gap-2">
-          {filters.map(([value, label]) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={filter === value ? "default" : "outline"}
-              aria-pressed={filter === value}
-              onClick={() => {
-                setFilter(value);
-                setPage(0);
-              }}
-            >
-              {t(label)}
-            </Button>
-          ))}
-        </div>
-        {q.isLoading ? (
+        <OrderTabs
+          variant="segmented"
+          label={t("orders.tabs")}
+          value={tab}
+          onChange={(id) => show(id === "history" ? { tab: "history" } : {})}
+          tabs={[
+            { id: "active", label: t("orders.tab_active") },
+            { id: "history", label: t("orders.tab_history") },
+          ]}
+        />
+        {tab === "history" && (
+          <HistoryStatusFilter
+            value={only}
+            onChange={(status) => show({ tab: "history", ...(status ? { status } : {}) })}
+          />
+        )}
+        {q.isLoading || overshoot ? (
           <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
         ) : q.isError ? (
           <div role="alert">
@@ -79,80 +150,40 @@ function Orders() {
               {t("shopping.retry")}
             </Button>
           </div>
-        ) : !q.data?.rows.length ? (
-          <EmptyState text={t("orders.empty")} />
+        ) : !rows.length && !(wide && picked) ? (
+          tab === "active" ? (
+            <EmptyState
+              text={t("orders.no_active")}
+              action={
+                <Button variant="outline" onClick={() => show({ tab: "history" })}>
+                  {t("orders.open_history")}
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState text={t("orders.no_history")} />
+          )
         ) : (
-          <ul className="grid gap-2.5 md:grid-cols-2">
-            {q.data.rows.map((o) => {
-              const delivery = o.delivery_method === "delivery";
-              const Icon = delivery ? Truck : Store;
-              return (
-                <li key={o.id}>
-                  <Link
-                    to="/orders/$id"
-                    params={{ id: o.id }}
-                    className={`group flex h-full flex-col gap-2.5 rounded-2xl border bg-card p-3.5 shadow-marketplace transition-colors hover:border-primary/50 ${o.status === "pending" ? "border-gold/70" : "border-hairline"}`}
-                  >
-                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold tabular-nums text-heading">
-                          {t("orders.number", { n: o.order_no })}
-                        </p>
-                        <p className="truncate text-sm leading-relaxed">{o.shops?.name}</p>
-                      </div>
-                      <StatusBadge status={o.status} />
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 font-medium text-primary">
-                        <Icon className="size-3.5 shrink-0" aria-hidden />
-                        {t(delivery ? "checkout.delivery" : "checkout.pickup")}
-                      </span>
-                      <span className="tabular-nums">
-                        {new Date(o.created_at).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
-                          timeZone: "Asia/Yangon",
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
-                      </span>
-                    </div>
-                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-                      <span className="text-base font-semibold tabular-nums text-price">
-                        {formatMMK(o.total, lang)}
-                      </span>
-                      <span className="inline-flex min-h-9 items-center gap-0.5 text-sm font-medium text-primary">
-                        {t("merchant.order_open")}
-                        <ChevronRight className="size-4" aria-hidden />
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {!!q.data?.count && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("shopping.previous")}
-              disabled={page === 0 || q.isFetching}
-              onClick={() => setPage(page - 1)}
-            >
-              <ArrowLeft className="size-4" />
-            </Button>
-            <span className="text-sm">
-              {t("orders.page", { n: page + 1, total: Math.ceil(q.data.count / ORDER_PAGE_SIZE) })}
-            </span>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("shopping.next")}
-              disabled={(page + 1) * ORDER_PAGE_SIZE >= q.data.count || q.isFetching}
-              onClick={() => setPage(page + 1)}
-            >
-              <ArrowRight className="size-4" />
-            </Button>
+          <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-4">
+            <div className="min-w-0">
+              {rows.length ? (
+                list
+              ) : (
+                <EmptyState text={t(tab === "active" ? "orders.no_active" : "orders.no_history")} />
+              )}
+              <OrderPager page={page} totalPages={totalPages} busy={q.isFetching} onPage={toPage} />
+            </div>
+            {wide && (
+              <div className={orderPaneClass}>
+                {picked ? (
+                  <OrderDetail key={picked} id={picked} as="customer" embedded />
+                ) : (
+                  <p className="py-10 text-center text-sm text-muted-foreground">
+                    {t("orders.pick")}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -16,15 +16,12 @@ import {
   AlertTriangle,
   BarChart3,
   MoreHorizontal,
-  ArrowLeft,
-  ArrowRight,
-  Truck,
-  ChevronRight,
   Camera,
   Printer,
   Barcode,
   Link2,
   Menu,
+  CalendarDays,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -38,9 +35,22 @@ import {
   slugify,
   isLowStock,
   LOW_STOCK_AT,
-  ORDER_FILTERS,
-  type OrderFilter,
+  defaultMerchantOrderTab,
+  merchantTabCounts,
+  orderTabStatuses,
+  type HistoryStatus,
+  type MerchantOrderTab,
 } from "@/lib/domain/rules";
+import {
+  HistoryStatusFilter,
+  ORDER_SPLIT_QUERY,
+  OrderCardBody,
+  OrderPager,
+  OrderTabs,
+  orderCardClass,
+  orderPaneClass,
+} from "@/components/site/order-list";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { presetRange, rangeBounds } from "@/lib/domain/reports";
 import { pos } from "@/lib/pos";
 import { reports } from "@/lib/reports";
@@ -1584,27 +1594,42 @@ function MerchantOrders({
   shopId: string;
   initialView: OrderView | null;
 }) {
-  const { t, lang } = useApp();
+  const { t } = useApp();
   const qc = useQueryClient();
-  const [open, setOpen] = useState<string | null>(null);
-  const [filter, setFilter] = useState<OrderFilter | "all" | "today" | null>(initialView);
+  const wide = useMediaQuery(ORDER_SPLIT_QUERY);
+  // Dashboard shortcuts: "pending" opens New, "today" turns the Today date filter on.
+  const [tab, setTab] = useState<MerchantOrderTab | null>(initialView === "pending" ? "new" : null);
+  const [today, setToday] = useState(initialView === "today");
+  const [only, setOnly] = useState<HistoryStatus | null>(null);
   const [page, setPage] = useState(0);
-  const pendingN = useQuery({
-    queryKey: ["shop-orders", shopId, "pending-count"],
-    queryFn: async () => {
-      const { count, error } = await supabase
+  const [picked, setPicked] = useState<string | null>(null);
+  const counts = useQuery({
+    queryKey: ["shop-orders", shopId, "counts", today],
+    queryFn: async (): Promise<Partial<Record<MerchantOrderTab, number>>> => {
+      if (!today) {
+        const { count, error } = await supabase
+          .from("orders")
+          .select("id", { count: "exact", head: true })
+          .eq("shop_id", shopId)
+          .eq("status", "pending");
+        if (error) throw error;
+        return { new: count ?? 0 };
+      }
+      const { from, to } = rangeBounds(presetRange("today"));
+      const { data, error } = await supabase
         .from("orders")
-        .select("id", { count: "exact", head: true })
+        .select("status")
         .eq("shop_id", shopId)
-        .eq("status", "pending");
+        .gte("created_at", from.toISOString())
+        .lt("created_at", to.toISOString());
       if (error) throw error;
-      return count;
+      return merchantTabCounts((data ?? []).map((o) => o.status));
     },
   });
-  const f = filter ?? ((pendingN.data ?? 0) > 0 ? "pending" : "all");
+  const active = tab ?? defaultMerchantOrderTab(counts.data ?? {});
   const q = useQuery({
-    queryKey: ["shop-orders", shopId, f, page],
-    enabled: filter !== null || pendingN.isFetched,
+    queryKey: ["shop-orders", shopId, active, only, today, page],
+    enabled: tab !== null || counts.isFetched,
     queryFn: async ({ signal }) => {
       const { from, to } = rangeBounds(presetRange("today"));
       const scopedOrders = (head = false) => {
@@ -1614,13 +1639,11 @@ function MerchantOrders({
             count: "exact",
             head,
           })
-          .eq("shop_id", shopId);
-        if (f === "today")
-          return rows
-            .neq("status", "cancelled")
-            .gte("created_at", from.toISOString())
-            .lt("created_at", to.toISOString());
-        return f === "all" ? rows : rows.in("status", [...ORDER_FILTERS[f]]);
+          .eq("shop_id", shopId)
+          .in("status", orderTabStatuses(active, only));
+        return today
+          ? rows.gte("created_at", from.toISOString()).lt("created_at", to.toISOString())
+          : rows;
       };
       const start = page * MERCHANT_ORDER_PAGE_SIZE;
       const { data, error, count } = await scopedOrders()
@@ -1654,128 +1677,140 @@ function MerchantOrders({
     );
     return () => clearInterval(id);
   }, [shopId, qc]);
-  const chips: (OrderFilter | "all" | "today")[] = [
-    "all",
-    "today",
-    ...(Object.keys(ORDER_FILTERS) as OrderFilter[]),
-  ];
+  const rows = q.data?.rows ?? [];
+  // Beside the list, the first order is shown until staff pick another; it stays put
+  // after its status changes so the next action is never applied to a different order.
+  const first = rows[0]?.id;
+  useEffect(() => {
+    if (wide && !picked && first) setPicked(first);
+  }, [wide, picked, first]);
+  const show = (next: { tab?: MerchantOrderTab; only?: HistoryStatus | null; page?: number }) => {
+    setTab(next.tab ?? active);
+    if (next.only !== undefined) setOnly(next.only);
+    setPage(next.page ?? 0);
+    setPicked(null);
+  };
+  const emptyText = t(
+    active === "new"
+      ? "orders.none_new"
+      : active === "progress"
+        ? "orders.none_progress"
+        : "orders.no_history",
+  );
+  const settling = totalPages !== undefined && page >= Math.max(totalPages, 1);
   return (
-    <>
-      <div className="mb-3 flex gap-2 overflow-x-auto overscroll-x-contain pb-1">
-        {chips.map((c) => (
-          <button
-            key={c}
-            type="button"
-            aria-pressed={f === c}
-            onClick={() => {
-              setFilter(c);
-              setPage(0);
-            }}
-            className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm ${f === c ? "border-primary bg-primary/10 font-medium text-primary" : "bg-card"}`}
-          >
-            {t(c === "all" ? "merchant.all" : c === "today" ? "rep.today" : `of.${c}`)}
-            {c === "pending" && (pendingN.data ?? 0) > 0 ? ` (${pendingN.data})` : ""}
-          </button>
-        ))}
+    <div className="space-y-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <h2 className="min-w-0 text-xl font-bold text-heading md:text-2xl">
+          {t("merchant.orders")}
+        </h2>
+        <button
+          type="button"
+          aria-pressed={today}
+          onClick={() => {
+            setToday(!today);
+            show({});
+          }}
+          className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm ${today ? "border-primary bg-primary/10 font-medium text-primary" : "border-hairline bg-card"}`}
+        >
+          <CalendarDays aria-hidden className="size-4" />
+          {t("rep.today")}
+        </button>
       </div>
-      {f === "today" && <p className="mb-3 text-xs text-muted-foreground">{t("rep.tz_note")}</p>}
-      {q.isPending ? (
+      <OrderTabs
+        variant="underline"
+        label={t("orders.tabs")}
+        value={active}
+        onChange={(id) => show({ tab: id })}
+        tabs={[
+          { id: "new", label: t("orders.tab_new"), count: counts.data?.new },
+          {
+            id: "progress",
+            label: t("orders.progress"),
+            count: today ? counts.data?.progress : undefined,
+          },
+          {
+            id: "history",
+            label: t("orders.tab_history"),
+            count: today ? counts.data?.history : undefined,
+          },
+        ]}
+      />
+      {active === "history" && (
+        <HistoryStatusFilter value={only} onChange={(status) => show({ only: status })} />
+      )}
+      {today && <p className="text-xs text-muted-foreground">{t("rep.tz_note")}</p>}
+      {q.isPending || settling ? (
         <p className="py-8 text-sm text-muted-foreground">{t("common.loading")}</p>
       ) : q.isError ? (
         <ErrorBox onRetry={() => q.refetch()} />
-      ) : totalPages !== undefined && page >= Math.max(totalPages, 1) ? (
-        <p className="py-8 text-sm text-muted-foreground">{t("common.loading")}</p>
-      ) : !q.data?.rows.length ? (
-        <EmptyState text={t("merchant.no_orders")} />
+      ) : !rows.length && !(wide && picked) ? (
+        <EmptyState text={emptyText} />
       ) : (
-        <ul className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
-          {q.data.rows.map((o) => {
-            const delivery = o.delivery_method === "delivery";
-            const Icon = delivery ? Truck : Store;
-            return (
-              <li key={o.id}>
-                <button
-                  type="button"
-                  onClick={() => setOpen(o.id)}
-                  className={`group flex h-full w-full flex-col gap-2.5 rounded-2xl border bg-card p-3.5 text-left shadow-xs transition hover:border-primary/50 focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring ${o.status === "pending" ? "border-gold/70" : "border-border/70"}`}
-                >
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold tabular-nums text-heading">
-                        {t("orders.number", { n: o.order_no })}
-                      </p>
-                      <p className="truncate text-sm leading-relaxed">{o.recipient_name}</p>
-                    </div>
-                    <StatusBadge status={o.status} />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 font-medium text-primary">
-                      <Icon className="size-3.5 shrink-0" aria-hidden />
-                      {t(delivery ? "checkout.delivery" : "checkout.pickup")}
-                    </span>
-                    <span className="tabular-nums">
-                      {new Date(o.created_at).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
-                        timeZone: "Asia/Yangon",
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
-                    </span>
-                  </div>
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-                    <span className="text-base font-semibold tabular-nums text-price">
-                      {formatMMK(o.total, lang)}
-                    </span>
-                    <span className="inline-flex min-h-9 items-center gap-0.5 text-sm font-medium text-primary">
-                      {t("merchant.order_open")}
-                      <ChevronRight className="size-4 shrink-0" aria-hidden />
-                    </span>
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {!!totalPages && !q.isError && page < totalPages && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t("shopping.previous")}
-            disabled={page === 0 || q.isFetching}
-            onClick={() => {
-              setFilter(f);
-              setPage(page - 1);
-            }}
-          >
-            <ArrowLeft aria-hidden />
-          </Button>
-          <span aria-live="polite" className="text-sm">
-            {t("orders.page", { n: page + 1, total: totalPages })}
-          </span>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t("shopping.next")}
-            disabled={page + 1 >= totalPages || q.isFetching}
-            onClick={() => {
-              setFilter(f);
-              setPage(page + 1);
-            }}
-          >
-            <ArrowRight aria-hidden />
-          </Button>
+        <div className="lg:grid lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-4">
+          <div className="min-w-0">
+            {rows.length ? (
+              <ul className="grid min-w-0 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+                {rows.map((o) => (
+                  <li key={o.id} className="min-w-0">
+                    <button
+                      type="button"
+                      aria-current={wide && picked === o.id ? "true" : undefined}
+                      onClick={() => setPicked(o.id)}
+                      className={orderCardClass(wide && picked === o.id)}
+                    >
+                      <OrderCardBody
+                        orderNo={o.order_no}
+                        name={o.recipient_name}
+                        status={o.status}
+                        delivery={o.delivery_method === "delivery"}
+                        createdAt={o.created_at}
+                        total={o.total}
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState text={emptyText} />
+            )}
+            {!!totalPages && (
+              <OrderPager
+                page={page}
+                totalPages={totalPages}
+                busy={q.isFetching}
+                onPage={(n) => show({ page: n })}
+              />
+            )}
+          </div>
+          {wide && (
+            <div className={orderPaneClass}>
+              {picked ? (
+                <OrderDetail
+                  key={picked}
+                  id={picked}
+                  as="merchant"
+                  merchantShopId={shopId}
+                  embedded
+                />
+              ) : (
+                <p className="py-10 text-center text-sm text-muted-foreground">
+                  {t("orders.pick")}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={!wide && !!picked} onOpenChange={(o) => !o && setPicked(null)}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="sr-only">{t("merchant.orders")}</DialogTitle>
           </DialogHeader>
-          {open && <OrderDetail id={open} as="merchant" merchantShopId={shopId} />}
+          {!wide && picked && <OrderDetail id={picked} as="merchant" merchantShopId={shopId} />}
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
 

@@ -1,19 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
+import { orderTabStatuses, type CustomerOrderTab, type HistoryStatus } from "@/lib/domain/rules";
 
-export const orderFilterStatuses = {
-  all: [],
-  pending: ["pending"],
-  confirmed: ["confirmed"],
-  progress: ["preparing", "ready", "out_for_delivery"],
-  completed: ["completed"],
-  cancelled: ["cancelled"],
-} as const;
-export type OrderFilter = keyof typeof orderFilterStatuses;
 export const ORDER_PAGE_SIZE = 12;
 
 export async function customerOrders(
   userId: string,
-  filter: OrderFilter,
+  tab: CustomerOrderTab,
+  only: HistoryStatus | null,
   page: number,
   signal?: AbortSignal,
 ) {
@@ -25,8 +18,7 @@ export async function customerOrders(
     .eq("customer_id", userId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
-  const statuses = orderFilterStatuses[filter];
-  if (statuses.length) query = query.in("status", [...statuses]);
+  query = query.in("status", orderTabStatuses(tab, only));
   query = query.range(page * ORDER_PAGE_SIZE, (page + 1) * ORDER_PAGE_SIZE - 1);
   if (signal) query = query.abortSignal(signal);
   const { data, error, count } = await query;

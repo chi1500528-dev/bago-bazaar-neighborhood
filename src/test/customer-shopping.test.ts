@@ -46,17 +46,25 @@ beforeEach(() => {
   vi.clearAllMocks();
   mock.result.error = null;
 });
-it("filters all three in-progress statuses on the server without losing ready or preparing orders", async () => {
-  await customerOrders("customer-a", "progress", 0);
-  expect(mock.statuses).toHaveBeenCalledWith("status", ["preparing", "ready", "out_for_delivery"]);
+it("Active lists every order that is not yet completed or cancelled", async () => {
+  await customerOrders("customer-a", "active", null, 0);
+  expect(mock.statuses).toHaveBeenCalledWith("status", [
+    "pending",
+    "confirmed",
+    "preparing",
+    "ready",
+    "out_for_delivery",
+  ]);
 });
-it("scopes history to the customer and retrieves orders beyond the former 50-order ceiling deterministically", async () => {
-  await customerOrders("customer-a", "all", 5);
+it("scopes History to the customer, filters by status and pages deterministically", async () => {
+  await customerOrders("customer-a", "history", null, 5);
   expect(mock.eq).toHaveBeenCalledWith("customer_id", "customer-a");
   expect(mock.range).toHaveBeenCalledWith(60, 71);
   expect(mock.order).toHaveBeenCalledWith("created_at", { ascending: false });
   expect(mock.order).toHaveBeenCalledWith("id", { ascending: false });
-  expect(mock.statuses).not.toHaveBeenCalled();
+  expect(mock.statuses).toHaveBeenLastCalledWith("status", ["completed", "cancelled"]);
+  await customerOrders("customer-a", "history", "cancelled", 0);
+  expect(mock.statuses).toHaveBeenLastCalledWith("status", ["cancelled"]);
 });
 it("clear all deletes only the current customer's wishlist, never another user's records", async () => {
   await clearOwnWishlist("customer-a");

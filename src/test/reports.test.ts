@@ -96,7 +96,14 @@ describe("report export and ranking", () => {
   });
 });
 
-import { lowStockList, ORDER_FILTERS } from "@/lib/domain/rules";
+import {
+  CUSTOMER_ORDER_TABS,
+  defaultMerchantOrderTab,
+  lowStockList,
+  MERCHANT_ORDER_TABS,
+  merchantTabCounts,
+  orderTabStatuses,
+} from "@/lib/domain/rules";
 import { presetRange as pr2, rangeBounds as rb2 } from "@/lib/domain/reports";
 describe("owner today panel", () => {
   it("Yangon today: 23:50 and 00:10 Yangon fall on different days", () => {
@@ -115,7 +122,34 @@ describe("owner today panel", () => {
     ]);
     expect(r.map((x) => x.stock)).toEqual([1, 5]);
   });
-  it("ready filter covers both pickup-ready and out-for-delivery", () => {
-    expect([...ORDER_FILTERS.ready]).toEqual(["ready", "out_for_delivery"]);
+  it("puts every order status in exactly one shop tab and one customer tab", () => {
+    const all = [
+      "pending",
+      "confirmed",
+      "preparing",
+      "ready",
+      "out_for_delivery",
+      "completed",
+      "cancelled",
+    ];
+    expect([...MERCHANT_ORDER_TABS.new]).toEqual(["pending"]);
+    expect([...MERCHANT_ORDER_TABS.progress]).toEqual(all.slice(1, 5));
+    expect(Object.values(MERCHANT_ORDER_TABS).flat().sort()).toEqual([...all].sort());
+    expect([...CUSTOMER_ORDER_TABS.active]).toEqual(all.slice(0, 5));
+    expect(Object.values(CUSTOMER_ORDER_TABS).flat().sort()).toEqual([...all].sort());
+  });
+  it("History lists completed and cancelled orders and can narrow to one of them", () => {
+    expect(orderTabStatuses("history")).toEqual(["completed", "cancelled"]);
+    expect(orderTabStatuses("history", "cancelled")).toEqual(["cancelled"]);
+    expect(orderTabStatuses("progress", "cancelled")).toEqual([...MERCHANT_ORDER_TABS.progress]);
+  });
+  it("opens New while orders wait for confirmation, otherwise In progress", () => {
+    expect(defaultMerchantOrderTab({ new: 2 })).toBe("new");
+    expect(defaultMerchantOrderTab({ new: 0 })).toBe("progress");
+    expect(defaultMerchantOrderTab({})).toBe("progress");
+    const todayOnlyDone = merchantTabCounts(["completed", "cancelled"]);
+    expect(todayOnlyDone).toEqual({ new: 0, progress: 0, history: 2 });
+    expect(defaultMerchantOrderTab(todayOnlyDone)).toBe("history");
+    expect(defaultMerchantOrderTab(merchantTabCounts(["ready", "completed"]))).toBe("progress");
   });
 });

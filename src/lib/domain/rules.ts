@@ -151,15 +151,48 @@ export function yangonDay(d: Date = new Date()) {
   }).format(d);
 }
 
-/** Owner order-list filter groups (by order status). */
-export const ORDER_FILTERS = {
-  pending: ["pending"],
-  active: ["confirmed", "preparing"],
-  ready: ["ready", "out_for_delivery"],
-  completed: ["completed"],
-  cancelled: ["cancelled"],
+/** Shop order-list tabs: every order status sits in exactly one tab. */
+export const MERCHANT_ORDER_TABS = {
+  new: ["pending"],
+  progress: ["confirmed", "preparing", "ready", "out_for_delivery"],
+  history: ["completed", "cancelled"],
 } as const;
-export type OrderFilter = keyof typeof ORDER_FILTERS;
+export type MerchantOrderTab = keyof typeof MERCHANT_ORDER_TABS;
+/** Customer order-list tabs: Active is everything not yet completed or cancelled. */
+export const CUSTOMER_ORDER_TABS = {
+  active: ["pending", "confirmed", "preparing", "ready", "out_for_delivery"],
+  history: ["completed", "cancelled"],
+} as const;
+export type CustomerOrderTab = keyof typeof CUSTOMER_ORDER_TABS;
+export const HISTORY_STATUSES = ["completed", "cancelled"] as const;
+export type HistoryStatus = (typeof HISTORY_STATUSES)[number];
+
+/** Statuses a tab lists; History may be narrowed to one of its two statuses. */
+export function orderTabStatuses(
+  tab: MerchantOrderTab | CustomerOrderTab,
+  only?: HistoryStatus | null,
+): OrderStatus[] {
+  if (tab === "history") return only ? [only] : [...HISTORY_STATUSES];
+  return tab === "active" ? [...CUSTOMER_ORDER_TABS.active] : [...MERCHANT_ORDER_TABS[tab]];
+}
+
+export function merchantTabCounts(statuses: readonly string[]) {
+  const counts: Record<MerchantOrderTab, number> = { new: 0, progress: 0, history: 0 };
+  for (const tab of Object.keys(MERCHANT_ORDER_TABS) as MerchantOrderTab[])
+    counts[tab] = statuses.filter((s) =>
+      (MERCHANT_ORDER_TABS[tab] as readonly string[]).includes(s),
+    ).length;
+  return counts;
+}
+
+/** New opens first while orders wait; History only when it alone has orders to show. */
+export function defaultMerchantOrderTab(
+  counts: Partial<Record<MerchantOrderTab, number>>,
+): MerchantOrderTab {
+  if ((counts.new ?? 0) > 0) return "new";
+  if (!(counts.progress ?? 0) && (counts.history ?? 0) > 0) return "history";
+  return "progress";
+}
 /** Active products at or below the low-stock line, lowest stock first. */
 export function lowStockList<T extends { stock: number; is_active: boolean }>(rows: T[]) {
   return rows.filter(isLowStock).sort((a, b) => a.stock - b.stock);

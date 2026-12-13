@@ -14,15 +14,18 @@ export const Route = createFileRoute("/orders/$id")({
       { property: "og:description", content: "Track your order." },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { back?: "list" } =>
+    s["back"] === "list" ? { back: "list" } : {},
   component: Page,
 });
 
 function Page() {
   const { id } = Route.useParams();
+  const { back } = Route.useSearch();
   return (
     <RequireAuth>
       <AccountLayout>
-        <OrderDetail key={id} id={id} as="customer" />
+        <OrderDetail key={id} id={id} as="customer" backToList={back === "list"} />
       </AccountLayout>
     </RequireAuth>
   );

@@ -327,7 +327,7 @@ it("uses the Yangon day and matching statuses from the order shortcut", async ()
   await waitFor(() =>
     expect(mock.summary).toHaveBeenCalledWith("orders", [
       ["eq", "shop_id", "shop-a"],
-      ["neq", "status", "cancelled"],
+      ["in", "status", ["confirmed", "preparing", "ready", "out_for_delivery"]],
       ["gte", "created_at", "2026-12-03T17:30:00.000Z"],
       ["lt", "created_at", "2026-12-04T17:30:00.000Z"],
     ]),
@@ -341,7 +341,7 @@ it("uses the Yangon day and matching statuses from the order shortcut", async ()
     ]),
   );
   expect(
-    screen.getByRole("button", { name: translate("en", "of.pending"), pressed: true }),
+    screen.getByRole("button", { name: translate("en", "orders.tab_new"), pressed: true }),
   ).toBeVisible();
 });
 

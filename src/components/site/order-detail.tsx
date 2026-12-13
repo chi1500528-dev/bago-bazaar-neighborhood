@@ -30,11 +30,17 @@ export function OrderDetail({
   as,
   merchantShopId,
   onMutationStateChange,
+  embedded = false,
+  backToList = false,
 }: {
   id: string;
   as: "customer" | "merchant" | "admin";
   merchantShopId?: string;
   onMutationStateChange?: (busy: boolean) => void;
+  /** Shown beside its list: no Back arrow, and the two info cards stack. */
+  embedded?: boolean;
+  /** Opened from the order list: Back returns to that list as it was. */
+  backToList?: boolean;
 }) {
   const { t, lang, session } = useApp();
   const qc = useQueryClient();
@@ -134,11 +140,50 @@ export function OrderDetail({
   const history = [...(o.order_status_history ?? [])].sort((a, b) =>
     a.created_at.localeCompare(b.created_at),
   );
+  const isShop = as === "merchant";
+  const cancelDialog = confirmCancel && (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button disabled={disabled} variant="outline" className={isShop ? "ml-auto" : undefined}>
+          {t("orders.cancel")}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("orders.cancel_title")}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t("orders.number", { n: o.order_no })}
+            {(merchantShopId || isAdmin) && <> · {t("orders.cancel_inventory")}</>}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+          <AlertDialogAction disabled={disabled} onClick={() => void change("cancelled")}>
+            {t("orders.cancel")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+  const nextButtons = isCustomer
+    ? []
+    : next
+        .filter((x) => x !== "cancelled" || !confirmCancel)
+        .map((x) => (
+          <Button
+            key={x}
+            disabled={disabled}
+            variant={x === "cancelled" ? "outline" : "default"}
+            onClick={() => change(x)}
+          >
+            {t((isShop && x !== "cancelled" ? `oa.${x}` : `status.${x}`) as "status.pending")}
+          </Button>
+        ));
   return (
     <div className="space-y-5">
       {managed && q.isError && <ErrorBox onRetry={() => q.refetch()} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {isCustomer && <BackArrow to="/orders" />}
+        {isCustomer && !embedded && <BackArrow to="/orders" history={backToList} />}
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold">{t("orders.number", { n: o.order_no })}</h1>
           <p className="text-sm text-muted-foreground">
@@ -151,47 +196,20 @@ export function OrderDetail({
       {isAdmin && next.length > 0 && (
         <p className="text-sm font-medium">{t("admin.order_actions")}</p>
       )}
-      {confirmCancel && (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button disabled={disabled} variant="outline">
-              {t("orders.cancel")}
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("orders.cancel_title")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t("orders.number", { n: o.order_no })}
-                {(merchantShopId || isAdmin) && <> · {t("orders.cancel_inventory")}</>}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-              <AlertDialogAction disabled={disabled} onClick={() => void change("cancelled")}>
-                {t("orders.cancel")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+      {isShop ? (
+        (nextButtons.length > 0 || confirmCancel) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {nextButtons}
+            {cancelDialog}
+          </div>
+        )
+      ) : (
+        <>
+          {cancelDialog}
+          {nextButtons.length > 0 && <div className="flex flex-wrap gap-2">{nextButtons}</div>}
+        </>
       )}
-      {!isCustomer && next.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {next
-            .filter((s) => s !== "cancelled" || !confirmCancel)
-            .map((s) => (
-              <Button
-                key={s}
-                disabled={disabled}
-                variant={s === "cancelled" ? "outline" : "default"}
-                onClick={() => change(s)}
-              >
-                {t(`status.${s}` as "status.pending")}
-              </Button>
-            ))}
-        </div>
-      )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className={embedded ? "grid gap-4 2xl:grid-cols-2" : "grid gap-4 md:grid-cols-2"}>
         <div
           className={
             as === "customer"
