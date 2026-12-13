@@ -6,17 +6,24 @@ import { cn } from "@/lib/utils";
 
 export function ScrollRail({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [canScroll, setCanScroll] = useState(false);
+  const [edges, setEdges] = useState({ previous: false, next: false });
   const { t } = useApp();
   useEffect(() => {
     const track = ref.current;
     if (!track) return;
-    const update = () => setCanScroll(track.scrollWidth > track.clientWidth + 1);
+    const update = () => setEdges({
+      previous: track.scrollLeft > 1,
+      next: track.scrollLeft + track.clientWidth < track.scrollWidth - 1,
+    });
     const observer = new ResizeObserver(update);
     observer.observe(track);
     for (const child of track.children) observer.observe(child);
     update();
-    return () => observer.disconnect();
+    track.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      track.removeEventListener("scroll", update);
+    };
   }, [children]);
   const move = (direction: number) => {
     const track = ref.current;
@@ -31,7 +38,7 @@ export function ScrollRail({ children, className }: { children: ReactNode; class
   return (
     <div className="group/rail relative min-w-0">
       <div
-        className={`pointer-events-none absolute inset-x-0 top-1/2 z-10 hidden -translate-y-1/2 justify-between ${canScroll ? "md:flex" : ""}`}
+        className={`pointer-events-none absolute inset-x-0 top-1/2 z-10 hidden -translate-y-1/2 justify-between ${edges.previous || edges.next ? "md:flex" : ""}`}
       >
         <Button
           variant="outline"
@@ -39,6 +46,7 @@ export function ScrollRail({ children, className }: { children: ReactNode; class
           className="pointer-events-auto border-hairline bg-surface shadow-lift"
           aria-label={t("carousel.previous")}
           title={t("carousel.previous")}
+          style={{ visibility: edges.previous ? "visible" : "hidden" }}
           onClick={() => move(-1)}
         >
           <ChevronLeft className="size-4" />
@@ -49,6 +57,7 @@ export function ScrollRail({ children, className }: { children: ReactNode; class
           className="pointer-events-auto border-hairline bg-surface shadow-lift"
           aria-label={t("carousel.next")}
           title={t("carousel.next")}
+          style={{ visibility: edges.next ? "visible" : "hidden" }}
           onClick={() => move(1)}
         >
           <ChevronRight className="size-4" />

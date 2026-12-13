@@ -11,8 +11,13 @@
 
 alter table public.orders alter column customer_id drop not null;
 alter table public.orders add column guest_token_hash text;
+alter table public.orders add column if not exists customer_deleted_at timestamptz;
 alter table public.orders add constraint orders_customer_or_guest
-  check ((customer_id is not null) <> (guest_token_hash is not null));
+  check (
+    (customer_id is not null and guest_token_hash is null) or
+    (customer_id is null and guest_token_hash is not null) or
+    (customer_id is null and guest_token_hash is null and customer_deleted_at is not null)
+  );
 create unique index orders_guest_token_hash_key on public.orders (guest_token_hash)
   where guest_token_hash is not null;
 create unique index orders_guest_idempotency_key on public.orders (shop_id, idempotency_key)
@@ -50,7 +55,7 @@ declare
   v_qty int; v_price int; v_subtotal int := 0; v_fee int := 0; v_order uuid;
 begin
   if p_idempotency_key is null or length(p_idempotency_key) < 8 then raise exception 'INVALID_KEY'; end if;
-  if p_token is null or length(p_token) < 32 then raise exception 'INVALID_TOKEN'; end if;
+  if p_token is null or length(p_token) < 32 or length(p_token) > 512 then raise exception 'INVALID_TOKEN'; end if;
   v_hash := encode(sha256(convert_to(p_token, 'utf8')), 'hex');
   if length(v_phone) < 6 or length(v_phone) > 15 or coalesce(length(trim(p_recipient_name)),0) = 0
     then raise exception 'INVALID_CONTACT'; end if;

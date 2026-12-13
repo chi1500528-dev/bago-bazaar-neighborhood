@@ -1,7 +1,7 @@
 import { siteUrl } from "@/lib/site";
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "@/components/site/info-page";
-import { terms } from "@/lib/i18n/legal";
+import { terms } from "@/lib/i18n/dict";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({

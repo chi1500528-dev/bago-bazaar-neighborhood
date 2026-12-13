@@ -1,7 +1,7 @@
 import { Mail } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import type { TKey } from "@/lib/i18n/dict";
-import type { LegalCopy } from "@/lib/i18n/legal";
+import type { LegalCopy } from "@/lib/i18n/dict";
 import { SUPPORT_EMAIL } from "@/lib/site";
 import type { ReactNode } from "react";
 
@@ -77,6 +77,11 @@ export function LegalPage({
             </p>
           )}
           {section.email && <SupportEmailLink />}
+          {section.lovablePrivacy && (
+            <a href="https://lovable.dev/privacy" className="inline-flex min-h-11 items-center text-primary underline">
+              {t("legal.lovable_privacy")}
+            </a>
+          )}
         </section>
       ))}
     </article>

@@ -1,0 +1,30 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { translate } from "@/lib/i18n/dict";
+import { GuestCheckoutPreview } from "@/components/site/guest-checkout-preview";
+vi.mock("@/lib/app-state", () => ({useApp: () => ({lang: "en", t: (key: Parameters<typeof translate>[1]) => translate("en", key)})}));
+afterEach(cleanup);
+const order = {order_no:12,status:"pending" as const,delivery_method:"pickup" as const,total:6500,items:[{name:"Sample item",quantity:1,line_total:6500}],shop:{name:"Fixture shop",phone:"09 555"}};
+it("reviews a pickup draft without address and hides guest personal details", () => {
+ render(<GuestCheckoutPreview order={order} />);
+ expect(screen.queryByLabelText("Delivery address")).toBeNull();
+ fireEvent.change(screen.getByLabelText("Name"),{target:{value:"Private guest"}});
+ fireEvent.change(screen.getByLabelText("Phone number"),{target:{value:"09123456789"}});
+ fireEvent.click(screen.getByRole("button",{name:"Review draft"}));
+ expect(screen.getByText("Private order-status draft")).toBeVisible();
+ expect(screen.queryByText("Private guest")).toBeNull();
+ expect(screen.queryByText("09123456789")).toBeNull();
+ expect(screen.getByRole("link",{name:"Call shop"})).toHaveAttribute("href","tel:09 555");
+});
+it("requires a delivery address and never shows Call shop for a blank phone", () => {
+ render(<GuestCheckoutPreview order={{...order,shop:{name:"Fixture shop",phone:""}}} />);
+ fireEvent.change(screen.getByLabelText("How to receive"),{target:{value:"delivery"}});
+ fireEvent.change(screen.getByLabelText("Name"),{target:{value:"Guest"}});
+ fireEvent.change(screen.getByLabelText("Phone number"),{target:{value:"09123456789"}});
+ fireEvent.click(screen.getByRole("button",{name:"Review draft"}));
+ expect(screen.getByRole("alert")).toBeVisible();
+ fireEvent.change(screen.getByLabelText("Delivery address"),{target:{value:"Private street"}});
+ fireEvent.click(screen.getByRole("button",{name:"Review draft"}));
+ expect(screen.queryByText("Private street")).toBeNull();
+ expect(screen.queryByRole("link",{name:"Call shop"})).toBeNull();
+});

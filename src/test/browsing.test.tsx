@@ -52,12 +52,10 @@ vi.mock("@/integrations/supabase/client", () => ({
           return builder;
         },
         or: (value: string) => {
-          // Price bounds are sent as a selling-price clause (sale price, else regular price).
-          const bound =
-            /^sale_price\.(gte|lte)\.(\d+),and\(sale_price\.is\.null,price\.\1\.\2\)$/.exec(value);
-          if (bound)
+          for (const bound of value.matchAll(/sale_price\.(gte|lte)\.(\d+)/g)) {
             (bound[1] === "gte" ? catalog.lower : catalog.upper)("price", Number(bound[2]));
-          else catalog.search(value);
+          }
+          if (value.includes("name.ilike")) catalog.search(value);
           return builder;
         },
         gte: (field: string, value: unknown) => {
@@ -368,7 +366,7 @@ it("opens catalog results from Home with or without a query and clears only appl
   expect(await screen.findByText("Filtered kettle")).toBeVisible();
   expect(screen.getByRole("searchbox")).toHaveValue("kettle");
   expect(catalog.lower).toHaveBeenCalledWith("price", 500);
-  expect(catalog.search).toHaveBeenCalledWith("name.ilike.%kettle%,description.ilike.%kettle%");
+  expect(catalog.search).toHaveBeenCalledWith("and(or(name.ilike.%kettle%,description.ilike.%kettle%))");
 
   fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), {
     target: { value: "price_desc" },
@@ -392,7 +390,7 @@ it("opens catalog results from Home with or without a query and clears only appl
   expect(await screen.findByText("Other kettle")).toBeVisible();
   expect(screen.getByRole("searchbox")).toHaveValue("kettle");
   expect(screen.queryByRole("button", { name: "Remove filter: Min: 500" })).toBeNull();
-  expect(catalog.search).toHaveBeenCalledWith("name.ilike.%kettle%,description.ilike.%kettle%");
+  expect(catalog.search).toHaveBeenCalledWith("and(or(name.ilike.%kettle%,description.ilike.%kettle%))");
   expect(catalog.lower).not.toHaveBeenCalled();
   qc.clear();
 });

@@ -1,7 +1,7 @@
 import { siteUrl } from "@/lib/site";
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "@/components/site/info-page";
-import { privacy } from "@/lib/i18n/legal";
+import { privacy } from "@/lib/i18n/dict";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({

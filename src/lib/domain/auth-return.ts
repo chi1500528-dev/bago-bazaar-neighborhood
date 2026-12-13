@@ -9,7 +9,7 @@ const returnPages = new Set([
   "/wishlist",
 ]);
 const origin = "https://bago-market.invalid";
-const shopOrProduct = /^\/(?:shops\/[^/]{1,200}|p\/[0-9a-f-]{36})$/i;
+const shopOrProduct = /^\/(?:shops\/[a-z0-9][a-z0-9-]{0,199}|p\/[0-9a-f-]{36})$/i;
 export const SHOP_CHAT_SEARCH = "?chat=1";
 const orderOrReceipt = /^\/(?:orders|receipt)\/[0-9a-f-]{36}$/i;
 

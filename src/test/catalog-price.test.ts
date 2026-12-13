@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { priceBound, sellingPriceClause, sellingPriceWithin } from "@/lib/domain/catalog-price";
+import { catalogPriceSearchClause, priceBound, sellingPriceClause, sellingPriceWithin } from "@/lib/domain/catalog-price";
 import { effectivePrice } from "@/lib/domain/rules";
 
 const phoneCase = { price: 8000, sale_price: 6500 };
@@ -35,4 +35,11 @@ it("ignores empty or non-numeric filter boxes", () => {
   expect(priceBound("")).toBeUndefined();
   expect(priceBound("7,000")).toBeUndefined();
   expect(priceBound("7000")).toBe(7000);
+});
+
+it("combines keyword, min and max in one AND expression before pagination", () => {
+  expect(catalogPriceSearchClause("Phone case", "5000", "7000")).toBe(
+    "and(or(name.ilike.%Phone case%,description.ilike.%Phone case%),or(sale_price.gte.5000,and(sale_price.is.null,price.gte.5000)),or(sale_price.lte.7000,and(sale_price.is.null,price.lte.7000)))",
+  );
+  expect(catalogPriceSearchClause(undefined, "", "")).toBeUndefined();
 });

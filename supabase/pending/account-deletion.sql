@@ -17,7 +17,7 @@
 -- Requires orders.customer_id to be optional (also part of guest-checkout.sql).
 
 alter table public.orders alter column customer_id drop not null;
-alter table public.orders add column customer_deleted_at timestamptz;
+alter table public.orders add column if not exists customer_deleted_at timestamptz;
 
 create or replace function public.strip_order_contact(p_order_id uuid)
  returns void language sql security definer set search_path to 'public' as $function$
@@ -46,6 +46,10 @@ create or replace function public.delete_account_data(p_user_id uuid)
  returns jsonb language plpgsql security definer set search_path to 'public' as $function$
 declare v_closed int := 0; v_open int := 0; v_id uuid;
 begin
+  -- Shop ownership must be resolved before automatic customer deletion is enabled.
+  if exists (select 1 from public.shops where owner_id = p_user_id) then
+    raise exception 'SHOP_OWNER_REVIEW_REQUIRED';
+  end if;
   if p_user_id is null then raise exception 'INVALID_USER'; end if;
   delete from public.addresses where user_id = p_user_id;
   delete from public.wishlist_items where user_id = p_user_id;

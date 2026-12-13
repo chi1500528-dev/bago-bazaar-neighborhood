@@ -197,6 +197,9 @@ function ShopPage() {
         )}
       </div>
       <Section variant="marketplace" title={t("shop.products")}>
+        {(cats.isError || published.isError) && (
+          <ErrorBox onRetry={() => { void cats.refetch(); void published.refetch(); }} />
+        )}
         <ProductBrowser key={s.id} shopId={s.id} shopCategories={shownCategories} />
       </Section>
     </div>

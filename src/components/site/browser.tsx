@@ -174,7 +174,7 @@ export function ProductBrowser({
               />
               {sortSelect}
             </div>
-            {options.length > 0 && (
+            {(
               <div
                 role="group"
                 aria-label={t("catalog.shop_categories")}

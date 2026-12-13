@@ -25,3 +25,17 @@ export function priceBound(value: string): number | undefined {
   if (!/^\d{1,9}$/.test(value)) return undefined;
   return Number(value);
 }
+
+/** One logical expression: repeated .or() calls overwrite each other in PostgREST. */
+export function catalogPriceSearchClause(q: string | undefined, min: string, max: string) {
+  const terms: string[] = [];
+  if (q) {
+    const term = q.replace(/[%_,()."\\]/g, " ");
+    terms.push(`or(name.ilike.%${term}%,description.ilike.%${term}%)`);
+  }
+  const lower = priceBound(min);
+  const upper = priceBound(max);
+  if (lower !== undefined) terms.push(`or(${sellingPriceClause("min", lower)})`);
+  if (upper !== undefined) terms.push(`or(${sellingPriceClause("max", upper)})`);
+  return terms.length ? `and(${terms.join(",")})` : undefined;
+}

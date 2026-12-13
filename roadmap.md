@@ -71,6 +71,19 @@ Preserve existing fee/payment behavior and in-progress orders until changes are 
 
 **Delivery driver apps, routing and live tracking are not approved Package B or C requirements.** Optional staffing/device/returns/offline candidates remain separate, not active tasks.
 
+
+## Coordinated A–E preview work — December 2026
+
+- [x] A: selling-price Min/Max before pagination and validated shop/product chat return; price sorting unchanged. Public and fixture checks recorded in the review report.
+- [x] B: compact shop header, badge/hours order, combined About & contact, one toolbar Filter, full-width grid, shop-only card option. Category button layout prepared.
+- [ ] B public shop categories: signed-out read fails because the existing policy invokes `is_shop_owner` without an anon execute grant. Review-only `supabase/pending/public-shop-categories.sql`; apply only after separate approval. Fixtures can check category combinations, but real public chips are blocked.
+- [x] C: tighter Home category cards, in-place category/subcategory/product rows, unified detail header and true-empty state. No demo products or asset replacements.
+- [x] D: owner-approved support email on Contact; bilingual draft Terms/Privacy and truthful current deletion explanation with public request section.
+- [ ] D final wording/refund/return policy and full deletion rollout: owner review and isolated verification required; see `docs/account-deletion.md`. No real deletion or database changes.
+- [x] E: Copy shop link for approved shops, fixture-only guest UI and domain rules; SQL staged only.
+- [ ] E guest placement/private links: disabled, awaiting separate migration approval, isolated tests and final server/security wiring; see `docs/guest-checkout.md`.
+- [ ] Real Android Chrome/installed Android, authenticated live flows and any production release remain outside this run.
+
 ## Support content and outstanding launch verification
 
 These are future follow-ups, not work authorized during documentation cleanup:

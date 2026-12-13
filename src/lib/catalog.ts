@@ -1,7 +1,7 @@
 import { infiniteQueryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PRODUCT_FIELDS, type Product } from "@/lib/queries";
-import { priceBound, sellingPriceClause } from "@/lib/domain/catalog-price";
+import { catalogPriceSearchClause } from "@/lib/domain/catalog-price";
 
 export const CATALOG_PAGE_SIZE = 12;
 export type CatalogSort = "relevance" | "newest" | "price_asc" | "price_desc";
@@ -54,14 +54,8 @@ export function catalogQuery(
       if (scope.shopId) b = b.eq("shop_id", scope.shopId);
       if (scope.shopCategoryId) b = b.eq("shop_category_id", scope.shopCategoryId);
       if (scope.categoryIds?.length) b = b.in("category_id", scope.categoryIds);
-      if (scope.q) {
-        const term = scope.q.replace(/[%_,()]/g, " ");
-        b = b.or(`name.ilike.%${term}%,description.ilike.%${term}%`);
-      }
-      const min = priceBound(filters.min);
-      const max = priceBound(filters.max);
-      if (min !== undefined) b = b.or(sellingPriceClause("min", min));
-      if (max !== undefined) b = b.or(sellingPriceClause("max", max));
+      const expression = catalogPriceSearchClause(scope.q, filters.min, filters.max);
+      if (expression) b = b.or(expression);
       if (filters.inStock) b = b.gt("stock", 0);
       if (filters.method === "delivery") b = b.eq("shops.offers_delivery", true);
       if (filters.method === "pickup") b = b.eq("shops.offers_pickup", true);
