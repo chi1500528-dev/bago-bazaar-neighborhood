@@ -1,10 +1,20 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrderDetail } from "@/components/site/order-detail";
 import { translate } from "@/lib/i18n/dict";
 
 const api = vi.hoisted(() => ({ load: vi.fn(), rpc: vi.fn(), error: vi.fn(), filter: vi.fn() }));
+// The back arrow beside the title is a router link; a plain anchor stands in for it here.
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  Link: ({ to, children, ...rest }: { to: string; children: ReactNode; "aria-label"?: string }) => (
+    <a href={to} aria-label={rest["aria-label"]}>
+      {children}
+    </a>
+  ),
+}));
 vi.mock("sonner", () => ({ toast: { error: api.error } }));
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({

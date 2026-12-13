@@ -10,7 +10,7 @@ import {
   merchantNextStatuses,
   type OrderStatus,
 } from "@/lib/domain/rules";
-import { ErrorBox, MediaImg, StatusBadge } from "./bits";
+import { BackArrow, ErrorBox, MediaImg, StatusBadge } from "./bits";
 import { useTownshipName } from "./cards";
 import { Button } from "@/components/ui/button";
 import {
@@ -138,7 +138,8 @@ export function OrderDetail({
     <div className="space-y-5">
       {managed && q.isError && <ErrorBox onRetry={() => q.refetch()} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        {isCustomer && <BackArrow to="/orders" />}
+        <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold">{t("orders.number", { n: o.order_no })}</h1>
           <p className="text-sm text-muted-foreground">
             {o.shops?.name} ·{" "}

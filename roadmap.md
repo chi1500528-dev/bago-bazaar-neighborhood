@@ -85,6 +85,14 @@ Preserve existing fee/payment behavior and in-progress orders until changes are 
 - [ ] E guest placement/private links: disabled, awaiting separate migration approval, isolated tests and final server/security wiring; see `docs/guest-checkout.md`.
 - [ ] Real Android Chrome/installed Android, authenticated live flows and any production release remain outside this run.
 
+## Scroll, sign-in/Back and workspace switcher (Dec 13, 2026, preview only)
+
+- [x] Pinned search/filter rows in Counter POS, Merchant Products, Marketplace Search and shop pages; other pages scroll normally.
+- [x] Neutral loading after sign-in; merchants land in My Shop without seeing Shopping, customers in Marketplace; Checkout and shop Chat return paths kept.
+- [x] Shared Back row removed; back arrow beside the title on product, order, saved-address and info pages. Shop search/filters/sort now live in the address so Back restores them.
+- [x] One workspace switcher (Marketplace / My Shop / Admin) in the header; My Shop and Admin show only their own navigation.
+- [ ] Owner: real Android Chrome-installed app check (keyboard over pinned rows, system Back, sign-in with a real merchant account). Screen checks here used sample data with a stand-in sign-in.
+
 ## Support content and outstanding launch verification
 
 These are future follow-ups, not work authorized during documentation cleanup:

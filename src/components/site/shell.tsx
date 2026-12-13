@@ -1,8 +1,8 @@
-import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronLeft,
+  Check,
   ChevronDown,
   Languages,
   Heart,
@@ -11,6 +11,8 @@ import {
   MapPin,
   Receipt,
   Search,
+  ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   SlidersHorizontal,
   Store,
@@ -25,6 +27,13 @@ import { townshipsQuery } from "@/lib/queries";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { authReturnPath } from "@/lib/domain/auth-return";
+import {
+  availableWorkspaces,
+  isAdminPath,
+  isShopPath,
+  workspaceForPath,
+  type Workspace,
+} from "@/lib/domain/workspace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { playChime, setSoundOn, soundOn, useUnreadCounts } from "@/lib/notify";
@@ -61,6 +70,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -187,7 +197,11 @@ function AccountMenu({ workspace = false }: { workspace?: boolean }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const counts = useUnreadCounts();
-  const total = workspace ? 0 : counts.messages + counts.shopMessages + counts.newOrders;
+  const isMerchant = roles.includes("merchant");
+  // Shop alerts belong to the workspace switcher once the account has a shop.
+  const total = workspace
+    ? 0
+    : counts.messages + (isMerchant ? 0 : counts.shopMessages + counts.newOrders);
   if (!session)
     return (
       <Link
@@ -211,11 +225,7 @@ function AccountMenu({ workspace = false }: { workspace?: boolean }) {
         <DropdownMenuItem asChild>
           <Link to="/account">{t("account.title")}</Link>
         </DropdownMenuItem>
-        {workspace ? (
-          <DropdownMenuItem asChild>
-            <Link to="/">{t("merchant.shop_market")}</Link>
-          </DropdownMenuItem>
-        ) : (
+        {!workspace && (
           <>
             <DropdownMenuItem asChild>
               <Link to="/orders">{t("orders.title")}</Link>
@@ -226,20 +236,17 @@ function AccountMenu({ workspace = false }: { workspace?: boolean }) {
                 <Dot n={counts.messages} />
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link to="/merchant" search={{}}>
-                {t("nav.merchant")}
-                <Dot n={counts.shopMessages + counts.newOrders} />
-              </Link>
-            </DropdownMenuItem>
+            {!isMerchant && (
+              <DropdownMenuItem asChild>
+                <Link to="/merchant" search={{}}>
+                  {t("nav.merchant")}
+                  <Dot n={counts.shopMessages + counts.newOrders} />
+                </Link>
+              </DropdownMenuItem>
+            )}
           </>
         )}
         <SoundToggle />
-        {roles.includes("admin") && (
-          <DropdownMenuItem asChild>
-            <Link to="/admin">{t("nav.admin")}</Link>
-          </DropdownMenuItem>
-        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={async () => {
@@ -276,31 +283,85 @@ function CartLink() {
   );
 }
 
-function MyShopLink() {
+/**
+ * One switcher for Marketplace, My Shop and Admin. It only lists the workspaces this account
+ * may open; the pages themselves and the database still check access on their own.
+ */
+function WorkspaceSwitcher({ active }: { active: Workspace }) {
   const { roles, t } = useApp();
   const c = useUnreadCounts();
-  if (!roles.includes("merchant")) return null;
-  const n = c.shopMessages + c.newOrders;
+  const offered = availableWorkspaces(roles);
+  const merchant = offered.includes("shop");
+  const admin = offered.includes("admin");
+  if (offered.length < 2) return null;
+  const shopAlerts = merchant ? c.shopMessages + c.newOrders : 0;
+  const label = { market: t("workspace.market"), shop: t("nav.my_shop"), admin: t("nav.admin") };
+  const Icon = { market: ShoppingBag, shop: Store, admin: ShieldCheck }[active];
+  const row = (id: Workspace, n = 0) => {
+    const RowIcon = { market: ShoppingBag, shop: Store, admin: ShieldCheck }[id];
+    return (
+      <>
+        <RowIcon aria-hidden className="size-4" />
+        <span className="min-w-0 flex-1">{label[id]}</span>
+        <Dot n={n} />
+        {id === active && <Check aria-hidden className="size-4 text-primary" />}
+      </>
+    );
+  };
+  const item = (id: Workspace) =>
+    cn("min-h-11 gap-2", id === active && "bg-primary-soft font-semibold text-primary");
+  const current = (id: Workspace) => (id === active ? ("page" as const) : undefined);
   return (
-    <Link
-      to="/merchant"
-      search={{}}
-      className="relative hidden h-11 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 lg:inline-flex"
-    >
-      <Store className="size-4" />
-      {t("nav.my_shop")}
-      {n > 0 && (
-        <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
-          {n}
-        </span>
-      )}
-    </Link>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${t("workspace.switch")}: ${label[active]}`}
+        className="relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-hairline bg-surface px-2.5 text-sm font-semibold text-primary hover:bg-accent"
+      >
+        <Icon aria-hidden className="size-4" />
+        <span className="hidden sm:inline">{label[active]}</span>
+        <ChevronDown aria-hidden className="size-3.5" />
+        {active !== "shop" && shopAlerts > 0 && (
+          <span
+            aria-hidden
+            className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-background bg-gold"
+          />
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+          {t("workspace.title")}
+        </DropdownMenuLabel>
+        <DropdownMenuItem asChild className={item("market")}>
+          <Link
+            to="/"
+            aria-current={current("market")}
+            // Choosing Marketplace must stay there: skip the once-per-session move to My Shop.
+            onClick={() => sessionStorage.setItem("bm-owner-landed", "1")}
+          >
+            {row("market")}
+          </Link>
+        </DropdownMenuItem>
+        {merchant && (
+          <DropdownMenuItem asChild className={item("shop")}>
+            <Link to="/merchant" search={{}} aria-current={current("shop")}>
+              {row("shop", shopAlerts)}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {admin && (
+          <DropdownMenuItem asChild className={item("admin")}>
+            <Link to="/admin" aria-current={current("admin")}>
+              {row("admin")}
+            </Link>
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-/** Shop owners working in their shop see shop tools only: no search, wishlist or cart. */
-function WorkspaceHeader() {
-  const { t } = useApp();
+/** My Shop and Admin show their own tools only: no search, wishlist or cart. */
+function WorkspaceHeader({ workspace }: { workspace: "shop" | "admin" | "pending" }) {
   return (
     <header
       className="site-header sticky top-0 z-40 border-b border-border/70 bg-surface print:hidden"
@@ -308,15 +369,14 @@ function WorkspaceHeader() {
     >
       <div className="container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3">
         <div className="min-w-0 flex-1 sm:flex-none sm:shrink-0">
-          <Logo workspace />
+          <Logo
+            home={workspace === "admin" ? "/admin" : workspace === "shop" ? "/merchant" : "/"}
+          />
         </div>
-        <span className="hidden items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary sm:inline-flex">
-          <Store aria-hidden className="size-3.5" />
-          {t("nav.my_shop")}
-        </span>
         <nav className="ml-auto flex shrink-0 items-center gap-1">
+          {workspace !== "pending" && <WorkspaceSwitcher active={workspace} />}
           <LangSwitch />
-          <AccountMenu workspace />
+          {workspace !== "pending" && <AccountMenu workspace />}
         </nav>
       </div>
     </header>
@@ -325,9 +385,9 @@ function WorkspaceHeader() {
 
 export function Header({
   mobileHome = false,
-  workspace = false,
-}: { mobileHome?: boolean; workspace?: boolean } = {}) {
-  if (workspace) return <WorkspaceHeader />;
+  workspace = "market",
+}: { mobileHome?: boolean; workspace?: Workspace | "pending" } = {}) {
+  if (workspace !== "market") return <WorkspaceHeader workspace={workspace} />;
   return <MarketHeader mobileHome={mobileHome} />;
 }
 
@@ -389,7 +449,7 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
           >
             {t("nav.categories")}
           </Link>
-          <MyShopLink />
+          <WorkspaceSwitcher active="market" />
           <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
           <LangSwitch />
           <Link
@@ -444,21 +504,13 @@ export function BottomNav({ mobileHome = false }: { mobileHome?: boolean } = {})
       icon: LayoutGrid,
       active: path.startsWith("/categories") || path.startsWith("/c/"),
     },
-    isOwner && !mobileHome
-      ? {
-          to: "/merchant",
-          label: t("nav.my_shop"),
-          icon: Store,
-          active: path.startsWith("/merchant"),
-          badge: c.shopMessages + c.newOrders,
-        }
-      : {
-          to: "/orders",
-          label: t("nav.orders"),
-          icon: Receipt,
-          active: path.startsWith("/orders"),
-          badge: 0,
-        },
+    {
+      to: "/orders",
+      label: t("nav.orders"),
+      icon: Receipt,
+      active: path.startsWith("/orders"),
+      badge: 0,
+    },
     {
       to: "/cart",
       label: t("nav.cart"),
@@ -471,7 +523,8 @@ export function BottomNav({ mobileHome = false }: { mobileHome?: boolean } = {})
       label: t("nav.account"),
       icon: User,
       active: path.startsWith("/account") || path === "/auth",
-      badge: isOwner && !mobileHome ? c.messages : alerts,
+      // Shop alerts show on the workspace switcher for accounts with a shop.
+      badge: isOwner ? c.messages : alerts,
     },
   ];
   return (
@@ -567,51 +620,33 @@ export function Footer() {
   );
 }
 
-function BackButton() {
-  const { t } = useApp();
-  const router = useRouter();
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  if ((path.replace(/\/$/, "") || "/") === "/") return null;
-  return (
-    <div className="pt-4 print:hidden">
-      <button
-        type="button"
-        onClick={() =>
-          window.history.length > 1 ? router.history.back() : router.navigate({ to: "/" })
-        }
-        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border/80 bg-card pl-2.5 pr-4 text-sm font-medium text-primary shadow-soft transition-colors hover:bg-accent"
-      >
-        <ChevronLeft className="size-4" /> {t("common.back")}
-      </button>
-    </div>
-  );
-}
-
 export function PageShell({ children }: { children: ReactNode }) {
-  const { roles } = useApp();
+  const { roles, session, authReady, rolesReady } = useApp();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const mobileHome = path === "/";
-  // The merchant workspace has its own navigation; shopping navigation stays on shopping pages.
-  const workspace = roles.includes("merchant") && /^\/merchant(\/|$)/.test(path);
+  // Until the account's roles are known, My Shop and Admin show a neutral frame rather than
+  // shopping navigation that would be swapped out a moment later.
+  const unresolved =
+    (isShopPath(path) || isAdminPath(path)) && (!authReady || (!!session && rolesReady === false));
+  // Each workspace has its own navigation; shopping navigation stays on shopping pages.
+  const workspace: Workspace | "pending" = unresolved ? "pending" : workspaceForPath(path, roles);
+  const market = workspace === "market";
   return (
     <div
       className={cn(
         "relative isolate flex min-h-screen min-w-0 flex-col bg-page-canvas print:bg-transparent",
         mobileHome && "mobile-home-shell",
-        workspace && "merchant-shell",
+        !market && "merchant-shell",
       )}
     >
       <Header
-        key={workspace ? "workspace" : mobileHome ? "home" : "shared"}
+        key={market ? (mobileHome ? "home" : "shared") : workspace}
         mobileHome={mobileHome}
         workspace={workspace}
       />
-      <main className="page-main container-page min-w-0 flex-1 pb-8">
-        {!workspace && <BackButton />}
-        {children}
-      </main>
+      <main className="page-main container-page min-w-0 flex-1 pb-8">{children}</main>
       <Footer />
-      {!workspace && <BottomNav mobileHome={mobileHome} />}
+      {market && <BottomNav mobileHome={mobileHome} />}
     </div>
   );
 }

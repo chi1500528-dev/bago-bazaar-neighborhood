@@ -35,7 +35,7 @@ export const Route = createFileRoute("/auth")({
 type Mode = "in" | "up" | "forgot";
 
 function AuthPage() {
-  const { t, session } = useApp();
+  const { t, session, roles, rolesReady } = useApp();
   const navigate = useNavigate();
   const { returnTo } = Route.useSearch();
   const [mode, setMode] = useState<Mode>("in");
@@ -71,9 +71,7 @@ function AuthPage() {
       setGoogle("idle");
       if (error) {
         const message = authFeedback(error);
-        toast.error(
-          say.current(message === "auth.service_error" ? "auth.google_failed" : message),
-        );
+        toast.error(say.current(message === "auth.service_error" ? "auth.google_failed" : message));
         return;
       }
       sessionStorage.removeItem("bm-owner-landed"); // owners land on My Shop right after signing in
@@ -110,8 +108,15 @@ function AuthPage() {
       void navigate({ href: returnTo, replace: true });
       return;
     }
+    // Wait until the account's roles are known, so the first page shown is the right one.
+    if (!rolesReady) return;
+    if (roles.includes("merchant")) {
+      sessionStorage.setItem("bm-owner-landed", "1");
+      void navigate({ to: "/merchant", search: {}, replace: true });
+      return;
+    }
     let off = false;
-    // Shop owners go straight to My Shop; everyone else to the market.
+    // An owner whose shop is still waiting for approval also opens My Shop; everyone else the market.
     supabase
       .from("shops")
       .select("id")
@@ -127,13 +132,24 @@ function AuthPage() {
     return () => {
       off = true;
     };
-  }, [session, navigate, returnTo, mode]);
+  }, [session, navigate, returnTo, mode, roles, rolesReady]);
   const title =
     mode === "in"
       ? t("auth.title")
       : mode === "up"
         ? t("auth.signup_title")
         : t("auth.forgot_title");
+  // Signed in: a neutral wait while the account is checked, then straight to the right page.
+  if (session && mode !== "forgot")
+    return (
+      <div className="mx-auto max-w-md px-1 py-24 text-center" role="status" aria-live="polite">
+        <span
+          aria-hidden
+          className="mx-auto mb-4 block size-8 animate-spin rounded-full border-2 border-border border-t-primary motion-reduce:animate-none"
+        />
+        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+      </div>
+    );
   return (
     <div className="mx-auto max-w-md px-1 py-10">
       <div className="mb-6 text-center">

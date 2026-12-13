@@ -6,6 +6,15 @@ import { translate } from "@/lib/i18n/dict";
 import { Route } from "@/routes/addresses";
 
 const api = vi.hoisted(() => ({ fetch: vi.fn(), write: vi.fn(), error: vi.fn() }));
+// The back arrow beside the title is a router link; a plain anchor stands in for it here.
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  Link: ({ to, children, ...rest }: { to: string; children: ReactNode; "aria-label"?: string }) => (
+    <a href={to} aria-label={rest["aria-label"]}>
+      {children}
+    </a>
+  ),
+}));
 vi.mock("sonner", () => ({ toast: { error: api.error, success: vi.fn() } }));
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({

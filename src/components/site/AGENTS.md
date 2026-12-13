@@ -1,6 +1,9 @@
 # src/components/site rules
 
-- `PageShell` switches to the merchant workspace shell only for a `merchant` role on `/merchant`: own header, no shopping bottom bar or Back button, and `.merchant-shell` zeroes `--bottom-nav-height` — shop tools and shopping navigation never mix, and fixed shop bars stay on the screen edge.
+- `PageShell` picks the workspace (Marketplace, My Shop, Admin) with `workspaceForPath` in `src/lib/domain/workspace.ts`: My Shop and Admin get their own header, no shopping bottom bar, and `.merchant-shell` zeroes `--bottom-nav-height` — shop/admin tools and shopping navigation never mix, and fixed shop bars stay on the screen edge. Until roles are known those paths render a neutral header, never shopping navigation.
+- `WorkspaceSwitcher` is the only cross-workspace link (header, all widths); it lists workspaces from `availableWorkspaces(roles)` and is not authorization — routes and RLS still decide access.
+- There is no shared Back row. Detail screens put `BackArrow` beside their title: `history` mode returns to the originating list (router restores scroll), with an in-app fallback for direct links. List state that Back must restore lives in the URL and changes with `replace` so filters never add Back steps.
+- Rows that stay reachable while a list scrolls use `.sticky-controls` (under the header via `--shell-header-height`); pin only the compact search/filter row, never covers, titles or secondary actions.
 - A dialog opened from inside the chat message form must stop its own submit from bubbling — React bubbles portal events to the form and would send a message.
 - `BarcodeScanner` is the only camera entry point: it asks for the camera on open, releases it on close/unmount, and pauses after every read. POS camera reads go through the same `scan()` lookup as typed/USB codes — never add a second lookup path.
 - Barcode labels print from a `.label-sheet` portal on `<body>` with black-on-white literals (scanners need the contrast); its print rules are separate from `.receipt`, so neither layout can break the other.

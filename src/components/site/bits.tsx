@@ -1,6 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import {
+  ArrowLeft,
   Baby,
   CookingPot,
   HeartPulse,
@@ -24,19 +25,19 @@ import { brandingAssets } from "@/lib/branding-assets";
 export function Logo({
   compact = false,
   onDark = false,
-  workspace = false,
+  home = "/",
 }: {
   compact?: boolean;
   onDark?: boolean;
-  /** Inside the merchant workspace the logo returns to the shop dashboard. */
-  workspace?: boolean;
+  /** Inside My Shop or Admin the logo returns to that workspace's first page. */
+  home?: "/" | "/merchant" | "/admin";
 }) {
   const { t } = useApp();
   const horizontalLogoClass =
     "h-auto max-h-8 w-full max-w-[145px] object-contain object-left md:max-h-10 md:max-w-[203px]";
   return (
     <Link
-      to={workspace ? "/merchant" : "/"}
+      to={home}
       aria-label={t("brand.name")}
       className={cn("flex min-w-0 max-w-full items-center", onDark && "w-fit")}
     >
@@ -259,5 +260,54 @@ export function StickyActionBar({ children }: { children: ReactNode }) {
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * In-app back arrow shown beside a detail screen's title.
+ * `history` returns to the list the visitor came from (filters and scroll kept by the router);
+ * a direct link has no such list, so it opens the safe in-app page instead.
+ */
+const backArrowClass =
+  "-ml-2 inline-grid size-11 shrink-0 place-items-center rounded-full text-primary transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring print:hidden";
+
+type BackTarget = "/" | "/orders" | "/account";
+
+export function BackArrow({
+  to,
+  history = false,
+  fallback,
+}: {
+  to: BackTarget;
+  history?: boolean;
+  /** Preferred in-app page for a direct link, when it needs route params. */
+  fallback?: () => void;
+}) {
+  const { t } = useApp();
+  if (history) return <HistoryBackArrow to={to} {...(fallback ? { fallback } : {})} />;
+  return (
+    <Link to={to} aria-label={t("common.back")} className={backArrowClass}>
+      <ArrowLeft aria-hidden className="size-5" />
+    </Link>
+  );
+}
+
+function HistoryBackArrow({ to, fallback }: { to: BackTarget; fallback?: () => void }) {
+  const { t } = useApp();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  return (
+    <button
+      type="button"
+      aria-label={t("common.back")}
+      className={backArrowClass}
+      onClick={() => {
+        if (canGoBack) router.history.back();
+        else if (fallback) fallback();
+        else void router.navigate({ to });
+      }}
+    >
+      <ArrowLeft aria-hidden className="size-5" />
+    </button>
   );
 }

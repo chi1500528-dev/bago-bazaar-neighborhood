@@ -1,4 +1,5 @@
 import { Mail } from "lucide-react";
+import { BackArrow } from "./bits";
 import { useApp } from "@/lib/app-state";
 import type { TKey } from "@/lib/i18n/dict";
 import type { LegalCopy } from "@/lib/i18n/dict";
@@ -31,7 +32,10 @@ export function InfoPage(
         : props.en;
   return (
     <article className="surface mx-auto my-6 max-w-2xl space-y-4 p-5 shadow-marketplace md:my-8 md:p-8">
-      <h1 className="text-2xl font-bold text-heading">{c.title}</h1>
+      <div className="flex min-w-0 items-center gap-1">
+        <BackArrow to="/account" history />
+        <h1 className="min-w-0 text-2xl font-bold text-heading">{c.title}</h1>
+      </div>
       {c.body.map((p, i) => (
         <p key={i} className="leading-relaxed text-muted-foreground">
           {p}
@@ -54,7 +58,10 @@ export function LegalPage({
   const c = copy[lang === "my" ? "my" : "en"];
   return (
     <article className="surface mx-auto my-6 max-w-2xl space-y-5 p-5 shadow-marketplace md:my-8 md:p-8">
-      <h1 className="text-2xl font-bold text-heading">{c.title}</h1>
+      <div className="flex min-w-0 items-center gap-1">
+        <BackArrow to="/account" history />
+        <h1 className="min-w-0 text-2xl font-bold text-heading">{c.title}</h1>
+      </div>
       {draft && (
         <p
           role="note"

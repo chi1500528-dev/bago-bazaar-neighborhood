@@ -7,7 +7,7 @@ import { useApp } from "@/lib/app-state";
 import { townshipsQuery } from "@/lib/queries";
 import { addressesQueryKey, addressesTable, fetchAddresses, type Address } from "@/lib/addresses";
 import { useTownshipName } from "@/components/site/cards";
-import { EmptyState, ErrorBox } from "@/components/site/bits";
+import { BackArrow, EmptyState, ErrorBox } from "@/components/site/bits";
 import { AccountLayout } from "@/components/site/account-layout";
 import { RequireAuth } from "@/components/site/shell";
 import { Button } from "@/components/ui/button";
@@ -195,8 +195,9 @@ function Addresses() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold">{t("addr.title")}</h1>
+        <div className="flex items-center gap-1">
+          <BackArrow to="/account" />
+          <h1 className="min-w-0 flex-1 text-xl font-bold">{t("addr.title")}</h1>
           {!edit && (
             <Button
               size="sm"

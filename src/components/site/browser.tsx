@@ -30,6 +30,8 @@ export function ProductBrowser({
   appliedSort,
   onSortChange,
   searchHeaderFilters = false,
+  appliedShopSearch,
+  onShopSearchChange,
   emptyAction,
 }: CatalogScope & {
   shopCategories?: { id: string; name: string }[];
@@ -37,7 +39,11 @@ export function ProductBrowser({
   onFiltersChange?: (filters: CatalogFilters) => void;
   appliedSort?: CatalogSort;
   onSortChange?: (sort: CatalogSort) => void;
+  /** The page's own search field already carries the Filter button at every width. */
   searchHeaderFilters?: boolean;
+  /** Shop pages keep the submitted shop search in the address so Back restores the list. */
+  appliedShopSearch?: string;
+  onShopSearchChange?: (q: string) => void;
   emptyAction?: ReactNode;
 }) {
   const { t, pick } = useApp();
@@ -49,8 +55,10 @@ export function ProductBrowser({
   const [localSort, setLocalSort] = useState<CatalogSort>("relevance");
   const sort = appliedSort ?? localSort;
   const setSort = onSortChange ?? setLocalSort;
-  const [shopSearch, setShopSearch] = useState("");
-  const [submittedSearch, setSubmittedSearch] = useState("");
+  const [localSearch, setLocalSearch] = useState("");
+  const submittedSearch = appliedShopSearch ?? localSearch;
+  const setSubmittedSearch = onShopSearchChange ?? setLocalSearch;
+  const [shopSearch, setShopSearch] = useState(submittedSearch);
   const all = categories.data ?? [];
   const options = shopId
     ? shopCategories
@@ -127,21 +135,21 @@ export function ProductBrowser({
       )}
       <div className="min-w-0">
         {shopView ? (
-          <>
-            <div className="mb-3 grid min-w-0 grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,13rem)]">
+          <div className="sticky-controls mb-2 space-y-2">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,6.5rem)] gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,13rem)]">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   setSubmittedSearch(shopSearch.trim());
                 }}
-                className="relative col-span-2 min-w-0 md:col-span-1"
+                className="relative min-w-0"
               >
                 <Search
                   aria-hidden
                   className="absolute left-3 top-3 size-5 text-muted-foreground"
                 />
                 <input
-                  className={`${control} pl-10 pr-12`}
+                  className={`${control} pl-10 pr-3 md:pr-12`}
                   type="search"
                   aria-label={t("catalog.shop_search")}
                   placeholder={t("catalog.shop_search")}
@@ -156,7 +164,7 @@ export function ProductBrowser({
                   variant="ghost"
                   size="icon"
                   aria-label={t("hero.search_go")}
-                  className="absolute right-1 top-1"
+                  className="absolute right-1 top-1 hidden md:inline-flex"
                 >
                   <Search className="size-4" />
                 </Button>
@@ -165,20 +173,24 @@ export function ProductBrowser({
                 filters={filters}
                 onApply={(next) => setFilters({ ...next, category: filters.category })}
                 trigger={
-                  <Button variant="outline" className="min-h-11 min-w-0">
+                  <Button
+                    variant="outline"
+                    aria-label={t("filter.title")}
+                    className="min-h-11 min-w-0 px-3"
+                  >
                     <SlidersHorizontal className="size-4" />
-                    {t("filter.title")}
+                    <span className="hidden sm:inline">{t("filter.title")}</span>
                     {filterCount}
                   </Button>
                 }
               />
               {sortSelect}
             </div>
-            {(
+            {
               <div
                 role="group"
                 aria-label={t("catalog.shop_categories")}
-                className="storefront-scroll mb-4 flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain pb-1"
+                className="storefront-scroll flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain"
               >
                 {[{ id: "", name: t("shop.all") }, ...options].map((c) => {
                   const on = filters.category === c.id;
@@ -200,25 +212,24 @@ export function ProductBrowser({
                   );
                 })}
               </div>
-            )}
-          </>
+            }
+          </div>
         ) : (
           <div className="mb-3 flex min-w-0 items-center gap-2">
-            <CatalogFilterSheet
-              filters={filters}
-              onApply={setFilters}
-              categories={filterCategories}
-              trigger={
-                <Button
-                  variant="outline"
-                  className={searchHeaderFilters ? "shrink-0 md:hidden" : "shrink-0 lg:hidden"}
-                >
-                  <SlidersHorizontal className="size-4" />
-                  {t("filter.title")}
-                  {filterCount}
-                </Button>
-              }
-            />
+            {!searchHeaderFilters && (
+              <CatalogFilterSheet
+                filters={filters}
+                onApply={setFilters}
+                categories={filterCategories}
+                trigger={
+                  <Button variant="outline" className="shrink-0 lg:hidden">
+                    <SlidersHorizontal className="size-4" />
+                    {t("filter.title")}
+                    {filterCount}
+                  </Button>
+                }
+              />
+            )}
             <label className="ml-auto flex min-w-0 items-center gap-2 text-sm">
               <span className="hidden sm:inline">{t("filter.sort")}</span>
               {sortSelect}

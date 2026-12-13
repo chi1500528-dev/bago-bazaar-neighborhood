@@ -6,7 +6,7 @@ import { useCallback, useState } from "react";
 import { ChevronRight, Minus, Plus, Store, ShoppingCart } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { discountPercent, effectivePrice, formatMMK } from "@/lib/domain/rules";
-import { EmptyState, ErrorBox, MediaImg, StickyActionBar } from "@/components/site/bits";
+import { BackArrow, EmptyState, ErrorBox, MediaImg, StickyActionBar } from "@/components/site/bits";
 import { useAddToCart } from "@/components/site/cards";
 import { ChatWithShop } from "@/components/site/chat";
 import { HeartButton } from "@/lib/wishlist";
@@ -122,9 +122,18 @@ function ProductPage() {
             {p.name}
           </span>
         </nav>
-        <h1 className="break-words text-2xl font-bold leading-relaxed text-heading md:text-3xl">
-          {p.name}
-        </h1>
+        <div className="flex min-w-0 items-start gap-1">
+          <BackArrow
+            to="/"
+            history
+            fallback={() =>
+              void navigate({ to: "/shops/$slug", params: { slug: p.shops.slug }, search: {} })
+            }
+          />
+          <h1 className="min-w-0 break-words text-2xl font-bold leading-relaxed text-heading md:text-3xl">
+            {p.name}
+          </h1>
+        </div>
         <div className="flex flex-wrap items-baseline gap-3">
           <span className="text-2xl font-bold tabular-nums text-price md:text-3xl">
             {formatMMK(effectivePrice(p), lang)}

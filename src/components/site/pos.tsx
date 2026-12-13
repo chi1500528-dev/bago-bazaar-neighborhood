@@ -933,7 +933,7 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(15rem,42%)] lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-3">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+          <div className="sticky-controls grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <Input
               ref={searchRef}
               disabled={locked}

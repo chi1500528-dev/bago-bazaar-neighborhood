@@ -106,39 +106,47 @@ function SearchPage() {
   return (
     <div className="py-6">
       <h1 className="mb-3 text-2xl font-bold text-heading md:text-3xl">{t("search.title")}</h1>
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <input
-          type="search"
-          aria-label={t("nav.search_placeholder")}
-          autoFocus={!filters}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={t("nav.search_placeholder")}
-          className="h-12 w-full rounded-full border bg-card pl-12 pr-4 text-base shadow-soft outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 md:pr-16"
-        />
-        <CatalogFilterSheet
-          filters={activeFilters}
-          onApply={applyFilters}
-          categories={(cats.data ?? []).map((c) => ({
-            id: c.id,
-            name: pick(c.name_my, c.name_en),
-          }))}
-          trigger={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("filter.title")}
-              className="absolute inset-y-1 end-1 hidden size-10 rounded-s-none rounded-e-full border-s border-hairline text-primary md:inline-flex"
-            >
-              <SlidersHorizontal className="size-5" aria-hidden />
-            </Button>
-          }
-        />
+      <div className="sticky-controls">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <input
+            type="search"
+            aria-label={t("nav.search_placeholder")}
+            autoFocus={!filters}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={t("nav.search_placeholder")}
+            className="h-12 w-full rounded-full border bg-card pl-12 pr-4 text-base shadow-soft outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 pr-14 md:pr-16"
+          />
+          <CatalogFilterSheet
+            filters={activeFilters}
+            onApply={applyFilters}
+            categories={(cats.data ?? []).map((c) => ({
+              id: c.id,
+              name: pick(c.name_my, c.name_en),
+            }))}
+            trigger={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("filter.title")}
+                className="absolute inset-y-1 end-1 size-10 rounded-s-none rounded-e-full border-s border-hairline text-primary"
+              >
+                <SlidersHorizontal className="size-5" aria-hidden />
+                {filters && (
+                  <span
+                    aria-hidden
+                    className="absolute right-1.5 top-1.5 size-2.5 rounded-full border border-background bg-gold"
+                  />
+                )}
+              </Button>
+            }
+          />
+        </div>
       </div>
       <p className="mt-2 text-sm text-muted-foreground">{t("shopping.delivery_coverage")}</p>
       {matchedCats.length > 0 && (

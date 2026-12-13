@@ -1,9 +1,17 @@
 import { shopCategoriesQuery, shopPublishedCategoryIdsQuery, shopQuery, warm } from "@/lib/queries";
-import { catalogQuery } from "@/lib/catalog";
+import {
+  catalogFilterSearchParam,
+  catalogFiltersFromSearch,
+  catalogQuery,
+  catalogSortFromSearch,
+  emptyCatalogFilters,
+  type CatalogFilters,
+  type CatalogSort,
+} from "@/lib/catalog";
 import { ProductBrowser } from "@/components/site/browser";
 import { useCallback, useEffect } from "react";
 import { siteUrl } from "@/lib/site";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Bike, ChevronDown, Clock, Info, MapPin, Phone, Store } from "lucide-react";
 import { useApp } from "@/lib/app-state";
@@ -29,8 +37,20 @@ export const Route = createFileRoute("/shops/$slug")({
     links: [{ rel: "canonical", href: siteUrl(`/shops/${params.slug}`) }],
   }),
   // `chat=1` is set only by the sign-in return for "Chat with shop".
-  validateSearch: (search: Record<string, unknown>): { chat?: number } =>
-    search["chat"] === 1 || search["chat"] === "1" ? { chat: 1 } : {},
+  // The shop's search, filters and sort live in the address so Back from a product restores the list.
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { chat?: number; q?: string; filters?: CatalogFilters; sort?: CatalogSort } => {
+    const q = typeof search["q"] === "string" ? search["q"].trim().slice(0, 100) : "";
+    const filters = catalogFiltersFromSearch(search["filters"]);
+    const sort = catalogSortFromSearch(search["sort"]);
+    return {
+      ...(search["chat"] === 1 || search["chat"] === "1" ? { chat: 1 } : {}),
+      ...(q ? { q } : {}),
+      ...(filters ? { filters } : {}),
+      ...(sort ? { sort } : {}),
+    };
+  },
   loader: ({ params, context: { queryClient: qc } }) =>
     warm([
       qc
@@ -42,25 +62,49 @@ export const Route = createFileRoute("/shops/$slug")({
 
 function ShopPage() {
   const { slug } = Route.useParams();
-  const { chat } = Route.useSearch();
+  const { chat, q, filters, sort } = Route.useSearch();
   const { t } = useApp();
   const tw = useTownshipName();
   const shop = useQuery(shopQuery(slug));
   const cats = useQuery(shopCategoriesQuery(shop.data?.id));
   const published = useQuery(shopPublishedCategoryIdsQuery(shop.data?.id));
-  const navigate = useNavigate();
+  const navigate = Route.useNavigate();
   useEffect(() => {
     if (shop.data && shop.data.slug !== slug)
       navigate({
         to: "/shops/$slug",
         params: { slug: shop.data.slug },
-        search: chat ? { chat } : {},
+        search: (previous) => previous,
         replace: true,
       });
   }, [shop.data, slug, chat, navigate]);
   const chatOpened = useCallback(() => {
-    void navigate({ to: "/shops/$slug", params: { slug }, search: {}, replace: true });
+    void navigate({
+      to: "/shops/$slug",
+      params: { slug },
+      search: ({ chat: _opened, ...rest }) => rest,
+      replace: true,
+      resetScroll: false,
+    });
   }, [navigate, slug]);
+  // Changing a filter replaces the current step, so Back never walks through filter changes.
+  const browse = (next: { q?: string; filters?: CatalogFilters; sort?: CatalogSort }) =>
+    void navigate({
+      to: "/shops/$slug",
+      params: { slug },
+      search: (previous) => {
+        const merged = { ...previous, ...next };
+        const kept = catalogFilterSearchParam(merged.filters ?? emptyCatalogFilters);
+        return {
+          ...(merged.chat ? { chat: merged.chat } : {}),
+          ...(merged.q ? { q: merged.q } : {}),
+          ...(kept ? { filters: kept } : {}),
+          ...(merged.sort && merged.sort !== "relevance" ? { sort: merged.sort } : {}),
+        };
+      },
+      replace: true,
+      resetScroll: false,
+    });
 
   if (shop.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
@@ -198,9 +242,24 @@ function ShopPage() {
       </div>
       <Section variant="marketplace" title={t("shop.products")}>
         {(cats.isError || published.isError) && (
-          <ErrorBox onRetry={() => { void cats.refetch(); void published.refetch(); }} />
+          <ErrorBox
+            onRetry={() => {
+              void cats.refetch();
+              void published.refetch();
+            }}
+          />
         )}
-        <ProductBrowser key={s.id} shopId={s.id} shopCategories={shownCategories} />
+        <ProductBrowser
+          key={s.id}
+          shopId={s.id}
+          shopCategories={shownCategories}
+          appliedFilters={filters ?? emptyCatalogFilters}
+          onFiltersChange={(next) => browse({ filters: next })}
+          appliedSort={sort ?? "relevance"}
+          onSortChange={(next) => browse({ sort: next })}
+          appliedShopSearch={q ?? ""}
+          onShopSearchChange={(next) => browse({ q: next })}
+        />
       </Section>
     </div>
   );

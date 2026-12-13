@@ -27,6 +27,8 @@ interface AppState {
   setTownship: (id: string | null) => void;
   session: Session | null;
   authReady: boolean;
+  /** True once the signed-in account's roles are known (always true when signed out). */
+  rolesReady: boolean;
   roles: Role[];
   cart: CartLine[];
   addToCart: (l: CartLine, opts?: { replace?: boolean }) => "ok" | "other_shop" | "out_of_stock";
@@ -95,6 +97,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const uid = session?.user.id;
   const roleResult = useQuery(rolesQuery(session));
   const roles = roleResult.isError ? noRoles : (roleResult.data ?? noRoles);
+  const rolesReady = authReady && (!session || roleResult.isFetched);
   const previousUid = useRef(uid);
   useEffect(() => {
     const previous = previousUid.current;
@@ -152,6 +155,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setTownship,
       session,
       authReady,
+      rolesReady,
       roles,
       cart,
       addToCart: (l, opts) => {
@@ -179,7 +183,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [lang, setLang, township, setTownship, session, authReady, roles, cart],
+    [lang, setLang, township, setTownship, session, authReady, rolesReady, roles, cart],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

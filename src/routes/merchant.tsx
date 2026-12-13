@@ -14,7 +14,6 @@ import {
   Check,
   X,
   AlertTriangle,
-  ShoppingBag,
   BarChart3,
   MoreHorizontal,
   ArrowLeft,
@@ -522,12 +521,6 @@ function Dash({
           {t("merchant.copy_link")}
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem asChild className="min-h-11">
-        <Link to="/search">
-          <ShoppingBag aria-hidden className="size-4" />
-          {t("merchant.shop_market")}
-        </Link>
-      </DropdownMenuItem>
       {shops.length === 1 && (
         <DropdownMenuItem className="min-h-11" onSelect={openNew}>
           <Plus aria-hidden className="size-4" />
@@ -640,13 +633,6 @@ function Dash({
                 {t("merchant.copy_link")}
               </button>
             )}
-            <Link
-              to="/search"
-              className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm hover:bg-muted"
-            >
-              <ShoppingBag className="size-4" />
-              {t("merchant.shop_market")}
-            </Link>
             {shops.length === 1 && (
               <button
                 type="button"
@@ -695,7 +681,7 @@ function Dash({
         )}
         <nav
           aria-label={t("nav.my_shop")}
-          className={`merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden ${onSell ? "hidden" : ""}`}
+          className={`merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden ${onSell ? "hidden" : ""} ${active === "products" ? "merchant-tabs-unpinned" : ""}`}
         >
           <div className="grid grid-cols-3 gap-1 py-2">
             {TABS.map((id) => tiles.find((x) => x.id === id))
@@ -1111,31 +1097,37 @@ function MerchantProducts({
           {t("merchant.import_csv")}
         </Button>
       </div>
-      <Input
-        className="mb-3 h-11"
-        aria-label={t("merchant.search_products")}
-        placeholder={t("merchant.search_products")}
-        value={search}
-        onChange={(e) => {
-          setSearch(e.target.value);
-          setPage(0);
-        }}
-      />
-      <div role="group" aria-label={t("filter.title")} className="mb-3 flex flex-wrap gap-2">
-        {INVENTORY_FILTERS.map((v) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={filter === v}
-            onClick={() => {
-              setFilter(v);
-              setPage(0);
-            }}
-            className={`min-h-11 max-w-full rounded-full border px-3 py-1 text-sm ${filter === v ? "border-primary bg-primary/10 font-medium text-primary" : "bg-card"}`}
-          >
-            {filterLabel[v]}
-          </button>
-        ))}
+      <div className="sticky-controls mb-2 space-y-2">
+        <Input
+          className="h-11"
+          aria-label={t("merchant.search_products")}
+          placeholder={t("merchant.search_products")}
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(0);
+          }}
+        />
+        <div
+          role="group"
+          aria-label={t("filter.title")}
+          className="storefront-scroll flex gap-2 overflow-x-auto overscroll-x-contain md:flex-wrap"
+        >
+          {INVENTORY_FILTERS.map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={filter === v}
+              onClick={() => {
+                setFilter(v);
+                setPage(0);
+              }}
+              className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-sm ${filter === v ? "border-primary bg-primary/10 font-medium text-primary" : "bg-card"}`}
+            >
+              {filterLabel[v]}
+            </button>
+          ))}
+        </div>
       </div>
       {q.isError ? (
         <ErrorBox onRetry={() => q.refetch()} />

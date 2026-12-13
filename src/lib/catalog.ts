@@ -24,6 +24,30 @@ export function catalogFilterSearchParam(filters: CatalogFilters) {
   return Object.values(filters).some(Boolean) ? filters : undefined;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SORTS: CatalogSort[] = ["relevance", "newest", "price_asc", "price_desc"];
+
+/** Reads catalog filters kept in a page address; anything unexpected falls back to "no filter". */
+export function catalogFiltersFromSearch(raw: unknown): CatalogFilters | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const digits = (v: unknown) => (typeof v === "string" && /^\d{1,12}$/.test(v) ? v : "");
+  const category = r["category"];
+  const method = r["method"];
+  return catalogFilterSearchParam({
+    category: typeof category === "string" && UUID.test(category) ? category : "",
+    min: digits(r["min"]),
+    max: digits(r["max"]),
+    inStock: r["inStock"] === true,
+    method: method === "delivery" || method === "pickup" ? method : "",
+  });
+}
+
+export function catalogSortFromSearch(raw: unknown): CatalogSort | undefined {
+  const sort = SORTS.find((s) => s === raw);
+  return sort && sort !== "relevance" ? sort : undefined;
+}
+
 export type CatalogScope = {
   q?: string;
   shopId?: string;
