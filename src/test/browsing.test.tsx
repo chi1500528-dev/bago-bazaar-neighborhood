@@ -366,7 +366,7 @@ it("opens catalog results from Home with or without a query and clears only appl
   expect(await screen.findByText("Filtered kettle")).toBeVisible();
   expect(screen.getByRole("searchbox")).toHaveValue("kettle");
   expect(catalog.lower).toHaveBeenCalledWith("price", 500);
-  expect(catalog.search).toHaveBeenCalledWith("and(or(name.ilike.%kettle%,description.ilike.%kettle%))");
+  expect(catalog.search).toHaveBeenCalledWith("and(or(name.ilike.%kettle%,description.ilike.%kettle%),or(sale_price.gte.500,and(sale_price.is.null,price.gte.500)))");
 
   fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), {
     target: { value: "price_desc" },
