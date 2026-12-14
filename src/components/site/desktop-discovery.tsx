@@ -1,3 +1,6 @@
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { CategoryObject, ObjectPaints } from "./category-object";
+import "./category-motion.css";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
@@ -10,6 +13,9 @@ import { ScrollRail } from "./scroll-rail";
 
 export function CategoryRail() {
   const { t, pick } = useApp();
+  const showObjects = useMediaQuery(
+    "(min-width: 768px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
+  );
   const cats = useQuery(categoriesQuery);
   const top = cats.data?.filter((c) => !c.parent_id);
   if (cats.isError) return <ErrorBox onRetry={() => cats.refetch()} />;
@@ -23,21 +29,39 @@ export function CategoryRail() {
     );
   if (!top?.length) return null;
   return (
-    <ScrollRail restorationId="home-categories" className="items-center gap-5 py-1 lg:gap-8">
-      {top.map((c) => (
-        <Link
-          key={c.id}
-          to="/c/$slug"
-          params={{ slug: c.slug }}
-          className="flex shrink-0 snap-start items-center gap-2 rounded-full text-sm font-semibold hover:text-primary focus-visible:ring-2 focus-visible:ring-inset lg:text-base"
-        >
-          <span className="grid size-12 place-items-center overflow-hidden rounded-full bg-card text-primary lg:size-14">
-            <CategoryArtwork slug={c.slug} icon={c.icon} customPath={c.image_url} />
-          </span>
-          <span className="max-w-32 wrap-anywhere leading-snug">{pick(c.name_my, c.name_en)}</span>
-        </Link>
-      ))}
-    </ScrollRail>
+    <>
+      {showObjects && <ObjectPaints />}
+      <ScrollRail restorationId="home-categories" className="items-center gap-5 py-1 lg:gap-8">
+        {top.map((c) => {
+          const original = <CategoryArtwork slug={c.slug} icon={c.icon} customPath={c.image_url} />;
+          return (
+            <Link
+              key={c.id}
+              onPointerEnter={(e) => {
+                if (showObjects && e.pointerType === "mouse")
+                  e.currentTarget.dataset["playing"] = "true";
+              }}
+              onPointerLeave={(e) => {
+                delete e.currentTarget.dataset["playing"];
+              }}
+              onPointerCancel={(e) => {
+                delete e.currentTarget.dataset["playing"];
+              }}
+              to="/c/$slug"
+              params={{ slug: c.slug }}
+              className="flex shrink-0 snap-start items-center gap-2 rounded-full text-sm font-semibold hover:text-primary focus-visible:ring-2 focus-visible:ring-inset lg:text-base"
+            >
+              <span className="grid size-12 place-items-center overflow-hidden rounded-full bg-card text-primary lg:size-14">
+                {showObjects ? <CategoryObject slug={c.slug}>{original}</CategoryObject> : original}
+              </span>
+              <span className="max-w-32 wrap-anywhere leading-snug">
+                {pick(c.name_my, c.name_en)}
+              </span>
+            </Link>
+          );
+        })}
+      </ScrollRail>
+    </>
   );
 }
 export function DirectoryHeading({ following }: { following: boolean }) {
