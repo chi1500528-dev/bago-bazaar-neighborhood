@@ -1,3 +1,6 @@
+import { feedSearch } from "@/lib/domain/mobile-home";
+import { MobileHome } from "@/components/site/mobile-home";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -21,6 +24,7 @@ import { ScrollRail } from "@/components/site/scroll-rail";
 import type { TKey } from "@/lib/i18n/dict";
 
 export const Route = createFileRoute("/")({
+  validateSearch: feedSearch,
   head: () => ({
     meta: [
       { property: "og:url", content: siteUrl("/") },
@@ -61,13 +65,19 @@ function SeeAll({ to }: { to: "/categories" | "/search" }) {
 }
 
 function Home() {
-  const { t, pick, roles } = useApp();
+  const { roles } = useApp();
   const navigate = useNavigate();
   useEffect(() => {
     if (!roles.includes("merchant") || sessionStorage.getItem("bm-owner-landed")) return;
     sessionStorage.setItem("bm-owner-landed", "1");
     navigate({ to: "/merchant", search: {}, replace: true });
   }, [roles, navigate]);
+  const mobile = useMediaQuery("(max-width: 767px)");
+  const search = Route.useSearch();
+  return mobile ? <MobileHome {...search} /> : <DesktopHome />;
+}
+function DesktopHome() {
+  const { t, pick } = useApp();
   const { add, dialog } = useAddToCart();
   const cats = useQuery(categoriesQuery);
   const top = (cats.data ?? []).filter((c) => !c.parent_id);
@@ -81,7 +91,7 @@ function Home() {
   const arrivals = uniqueArrivals(products.data ?? []);
 
   return (
-    <div className="home-content relative isolate min-w-0">
+    <div className="home-content max-md:hidden relative isolate min-w-0">
       {dialog}
       <section className="pb-1">
         <div className="homepage-hero overflow-hidden rounded-2xl border border-hairline shadow-marketplace">

@@ -75,12 +75,29 @@ async function compressImage(file: File, maxSide = 1400, quality = 0.82): Promis
   }
 }
 
-export async function uploadMedia(userId: string, file: File) {
+export async function uploadMedia(userId: string, file: File, banner = false) {
+  if (banner) {
+    if (
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+      file.size > 15 * 1024 * 1024
+    )
+      throw new Error("invalid-banner");
+    try {
+      const bitmap = await createImageBitmap(file);
+      bitmap.close();
+    } catch {
+      throw new Error("invalid-banner");
+    }
+  }
   if (file.size > 15 * 1024 * 1024) throw new Error("File too large (max 15MB)");
   const out = await compressImage(file);
   const isWebp = out !== file;
-  const ext = isWebp ? "webp" : file.name.split(".").pop()?.toLowerCase() || "jpg";
-  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+  const ext = banner
+    ? out.type.slice(6)
+    : isWebp
+      ? "webp"
+      : file.name.split(".").pop()?.toLowerCase() || "jpg";
+  const path = `${banner ? "home-banners/" : ""}${userId}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage.from("media").upload(path, out, {
     contentType: isWebp ? "image/webp" : file.type,
     cacheControl: "31536000",

@@ -377,8 +377,12 @@ try {
     "Refusing to write to a cluster not created by this run",
   );
   await bootstrap(sql);
-  await testAdminCancellation(sql);
-  if (!process.argv.includes("--admin-cancellation")) {
+  const home = process.argv.includes("--home-feed");
+  if (home) {
+    const { testMobileHome } = await import("./mobile-home.mjs");
+    await testMobileHome(sql, await fixture(sql));
+  } else await testAdminCancellation(sql);
+  if (!home && !process.argv.includes("--admin-cancellation")) {
     await testLastUnit(sql, "pos");
     await testLastUnit(sql, "online");
     await testStockReceiptReplay(sql);

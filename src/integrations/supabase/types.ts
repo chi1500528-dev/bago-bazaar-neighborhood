@@ -789,6 +789,7 @@ export type Database = {
           id: string
           image_url: string | null
           is_active: boolean
+          is_home_banner: boolean
           link: string | null
           sort: number
           starts_at: string
@@ -805,6 +806,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_active?: boolean
+          is_home_banner?: boolean
           link?: string | null
           sort?: number
           starts_at?: string
@@ -820,6 +822,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_active?: boolean
+          is_home_banner?: boolean
           link?: string | null
           sort?: number
           starts_at?: string
@@ -869,6 +872,19 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      shop_follows: {
+        Row: { user_id: string; shop_id: string }
+        Insert: { user_id: string; shop_id: string }
+        Update: never
+        ComputedFields: never
+        Relationships: [{
+          foreignKeyName: "shop_follows_shop_id_fkey"
+          columns: ["shop_id"]
+          isOneToOne: false
+          referencedRelation: "shops"
+          referencedColumns: ["id"]
+        }]
       }
       shop_categories: {
         Row: {

@@ -76,9 +76,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 export function LangSwitch({
+  compact = false,
   className,
   onDark = false,
 }: {
+  compact?: boolean;
   className?: string;
   onDark?: boolean;
 }) {
@@ -95,8 +97,13 @@ export function LangSwitch({
             className,
           )}
         >
-          <Languages aria-hidden className="size-4" />
-          <span>{t(lang === "my" ? "language.my" : "language.en")}</span>
+          {compact && (
+            <span className="text-sm font-semibold text-heading md:hidden">{t("feed.short")}</span>
+          )}
+          <Languages aria-hidden className={cn("size-4", compact && "max-md:hidden")} />
+          <span className={compact ? "max-md:hidden" : undefined}>
+            {t(lang === "my" ? "language.my" : "language.en")}
+          </span>
           <ChevronDown aria-hidden className="size-3" />
         </Button>
       </DropdownMenuTrigger>
@@ -451,7 +458,7 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
           </Link>
           <WorkspaceSwitcher active="market" />
           <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
-          <LangSwitch />
+          <LangSwitch compact={mobileHome} />
           <Link
             to="/wishlist"
             aria-label={
@@ -459,7 +466,10 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
                 ? `${t("wish.title")}: ${t("wish.count", { n: savedCount })}`
                 : t("wish.title")
             }
-            className="relative inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent"
+            className={cn(
+              "relative inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent",
+              mobileHome && "max-md:hidden",
+            )}
           >
             <Heart className={cn("size-4", savedCount > 0 && "fill-current text-primary")} />
             <span className="hidden lg:inline">{t("wish.title")}</span>
