@@ -5,7 +5,7 @@ import { it, expect, afterEach, vi } from "vitest";
 import { translate, type TKey } from "@/lib/i18n/dict";
 import { authReturnPath } from "@/lib/domain/auth-return";
 import { feedSearch } from "@/lib/domain/mobile-home";
-import { MobileHome } from "@/components/site/mobile-home";
+import { DesktopHome, MobileHome } from "@/components/site/mobile-home";
 import { Promotions } from "@/components/site/admin-content";
 
 const state = vi.hoisted(() => ({
@@ -59,9 +59,22 @@ it("restricts Home return paths and paired product and shop identifiers", () => 
   expect(authReturnPath("/?tab=following&redirect=evil")).toBeUndefined();
   expect(feedSearch({ view: "bogus", tab: "invalid" })).toEqual({});
 });
-it.each(["my", "en"] as const)(
-  "persists follows per account and separates the heart from Quick View in %s",
-  async (lang) => {
+it.each([
+  ["my", "mobile"],
+  ["en", "mobile"],
+  ["my", "desktop"],
+  ["en", "desktop"],
+] as const)(
+  "persists follows per account and separates the heart from Quick View in %s on %s",
+  async (lang, layout) => {
+    const Home = layout === "desktop" ? DesktopHome : MobileHome;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
     state.lang = lang;
     state.uid = "a";
     const t = (key: TKey) => translate(lang, key);
@@ -128,7 +141,11 @@ it.each(["my", "en"] as const)(
       return b;
     });
     const button = (key: TKey) => screen.findByRole("button", { name: t(key) });
-    let page = mount(<MobileHome tab="shops" />);
+    let page = mount(<Home tab="shops" />);
+    if (layout === "desktop") {
+      expect(screen.getByText(t("feed.all"))).toBeVisible();
+      expect(screen.queryByText(t("feed.discover"))).toBeNull();
+    }
     fireEvent.click(await button("feed.follow"));
     await waitFor(() => expect(fail).toBe(false));
     await waitFor(() =>
@@ -147,16 +164,16 @@ it.each(["my", "en"] as const)(
       }),
     );
     page.unmount();
-    page = mount(<MobileHome tab="saved" />);
+    page = mount(<Home tab="saved" />);
     await screen.findByText("Tea");
     page.unmount();
     state.uid = "b";
-    page = mount(<MobileHome tab="following" />);
+    page = mount(<Home tab="following" />);
     await screen.findByText(t("feed.empty"));
     state.uid = "a";
     page.rerender(
       <QueryClientProvider client={new QueryClient()}>
-        <MobileHome tab="following" />
+        <Home tab="following" />
       </QueryClientProvider>,
     );
     fireEvent.click(await button("feed.following"));

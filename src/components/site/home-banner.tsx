@@ -9,9 +9,11 @@ import { MediaImg } from "./bits";
 export function HomeBanner({
   banner,
   preview = false,
+  desktop = false,
 }: {
   banner: Partial<Banner>;
   preview?: boolean;
+  desktop?: boolean;
 }) {
   const { t, pick, lang } = useApp();
   const target = promotionDestination(banner.link ?? "");
@@ -24,12 +26,15 @@ export function HomeBanner({
   const style =
     "inline-flex min-h-10 max-w-full items-center gap-1 rounded-full bg-primary px-3 max-[370px]:px-2 py-1 text-xs font-bold text-primary-foreground";
   return (
-    <div className="isolate grid w-full min-w-0 grid-cols-1 overflow-hidden rounded-2xl bg-[#f1f8e7]">
+    <div
+      data-desktop-banner={desktop || undefined}
+      className="isolate grid w-full min-w-0 grid-cols-1 overflow-hidden rounded-2xl bg-[#f1f8e7]"
+    >
       {banner.image_url === desktopArt ? (
         <img
           src={brandingAssets.hero.desktop[0].src}
           srcSet={artworkSources(brandingAssets.hero.desktop)}
-          sizes="(max-width: 400px) 100vw, 480px"
+          sizes={desktop ? "820px" : "(max-width: 400px) 100vw, 480px"}
           width="1280"
           height="480"
           alt=""
@@ -44,7 +49,10 @@ export function HomeBanner({
           className="col-start-1 row-start-1 h-auto w-full self-center object-contain"
         />
       )}
-      <div className="z-10 col-start-1 row-start-1 flex flex-col items-start justify-center gap-1 bg-linear-to-r from-[#f1f8e7]/85 via-[#f1f8e7]/40 to-transparent to-65% py-2 pr-[47%] pl-4 max-[370px]:pr-[44%] max-[370px]:pl-2 wrap-anywhere text-[#074119]">
+      <div
+        data-banner-copy=""
+        className="z-10 col-start-1 row-start-1 flex flex-col items-start justify-center gap-1 bg-linear-to-r from-[#f1f8e7]/85 via-[#f1f8e7]/40 to-transparent to-65% py-2 pr-[47%] pl-4 max-[370px]:pr-[44%] max-[370px]:pl-2 wrap-anywhere text-[#074119]"
+      >
         <h2
           className={
             lang === "en"

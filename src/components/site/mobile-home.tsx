@@ -15,78 +15,13 @@ import { RequireAuth } from "./shell";
 import { HomeBanner } from "./home-banner";
 
 import { tabs, type Search, type Tab } from "@/lib/domain/mobile-home";
-function BannerSlot() {
-  const q = useQuery({
-    queryKey: ["promos", "home"],
-    queryFn: async ({ signal }) => {
-      const now = new Date().toISOString();
-      const { data, error } = await supabase
-        .from("promotions")
-        .select("*")
-        .eq("is_home_banner", true)
-        .eq("is_active", true)
-        .lte("starts_at", now)
-        .or("ends_at.is.null,ends_at.gt." + now)
-        .order("sort")
-        .order("id")
-        .limit(1)
-        .abortSignal(signal)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
-  });
-  return q.data ? <HomeBanner banner={q.data} /> : null;
+import { feedBatch, bannerQuery, shopFeedQuery, type Open, type Shop } from "@/lib/home-feed";
+import { DirectoryHeading, DesktopPromotions, CategoryRail } from "./desktop-discovery";
+import { ScrollRail } from "./scroll-rail";
+function BannerSlot({ desktop }: { desktop: boolean }) {
+  const q = useQuery(bannerQuery);
+  return q.data ? <HomeBanner desktop={desktop} banner={q.data} /> : null;
 }
-
-type Tile = {
-  id: string;
-  shop_id: string;
-  name: string;
-  images: string[];
-  price: number;
-  sale_price: number | null;
-  stock: number;
-};
-type Shop = {
-  id: string;
-  slug: string;
-  name: string;
-  logo_url: string | null;
-  products: Tile[];
-  shop_follows?: { shop_id: string }[];
-};
-type Open = (item: Pick<Tile, "id" | "shop_id">) => void;
-const batch = 6;
-async function fetchShops(tab: Tab, user: string | undefined, start: number, signal: AbortSignal) {
-  const follows = user
-    ? tab === "following"
-      ? ",shop_follows!inner(shop_id)"
-      : ",shop_follows(shop_id)"
-    : "";
-  const query = supabase
-    .from("shops")
-    .select(
-      "id,slug,name,logo_url,products(id,shop_id,name,images,price,sale_price,stock)" + follows,
-    )
-    .eq("status", "approved")
-    .eq("is_active", true)
-    .eq("products.is_active", true)
-    .order("created_at", { referencedTable: "products", ascending: false })
-    .order("id", { referencedTable: "products" })
-    .limit(6, { referencedTable: "products" });
-  if (user) query.eq("shop_follows.user_id", user);
-  if (tab === "discover")
-    query.order("is_featured", { ascending: false }).order("created_at", { ascending: false });
-  else query.order("name");
-  const { data, error } = await query
-    .order("id")
-    .range(start, start + batch)
-    .abortSignal(signal);
-  if (error) throw error;
-  return (data ?? []) as unknown as Shop[];
-}
-
 function Follow({ shop, user, tab }: { shop: Shop; user: string | undefined; tab: Tab }) {
   const { t } = useApp();
   const qc = useQueryClient();
@@ -126,15 +61,36 @@ function Follow({ shop, user, tab }: { shop: Shop; user: string | undefined; tab
   );
 }
 
-function ShopList({ tab, open }: { tab: Tab; open: Open }) {
+function ProductStrip({
+  desktop,
+  id,
+  children,
+}: {
+  desktop: boolean;
+  id: string;
+  children: React.ReactNode;
+}) {
+  if (desktop)
+    return (
+      <ScrollRail restorationId={id} className="gap-3 pb-2">
+        {children}
+      </ScrollRail>
+    );
+  return (
+    <div
+      className="storefront-scroll flex snap-x gap-1.5 overflow-x-auto overscroll-x-contain pb-1.5"
+      data-scroll-restoration-id={id}
+    >
+      {children}
+    </div>
+  );
+}
+function ShopList({ tab, open, desktop }: { tab: Tab; open: Open; desktop: boolean }) {
   const { session, lang, t, authReady } = useApp();
   const user = session?.user.id;
   const q = useInfiniteQuery({
-    queryKey: ["feed", user, tab],
+    ...shopFeedQuery(tab, user),
     enabled: authReady && (tab !== "following" || !!user),
-    initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) => fetchShops(tab, user, pageParam, signal),
-    getNextPageParam: (last, _, offset) => (last.length > batch ? offset + batch : undefined),
   });
   if (q.isPending)
     return (
@@ -143,67 +99,69 @@ function ShopList({ tab, open }: { tab: Tab; open: Open }) {
       </p>
     );
   if (q.isError && !q.isFetchNextPageError) return <ErrorBox onRetry={() => q.refetch()} />;
-  const shops = q.data?.pages.flatMap((rows) => rows.slice(0, batch)) ?? [];
+  const shops = q.data?.pages.flatMap((rows) => rows.slice(0, feedBatch)) ?? [];
   if (!shops.length)
     return <EmptyState text={t(tab === "following" ? "feed.empty" : "common.none_yet")} />;
+  const cards = shops.map((shop) => (
+    <article
+      key={shop.id}
+      className="min-w-0 rounded-2xl border border-hairline bg-card px-2.5 md:px-5 md:py-1 shadow-marketplace"
+    >
+      <div className="flex items-center gap-2 py-2.5">
+        <MediaImg
+          path={shop.logo_url}
+          alt=""
+          className="size-11 md:size-14 shrink-0 rounded-full object-contain shadow-soft"
+          fallback={<Store className="size-10 shrink-0 text-primary" />}
+        />
+        <h2 className="min-w-0 flex-1 wrap-anywhere text-base md:text-xl font-bold leading-snug text-heading">
+          {shop.name}
+        </h2>
+        <Follow user={user} shop={shop} tab={tab} />
+      </div>
+      {shop.products.length > 0 && (
+        <ProductStrip desktop={desktop} id={"strip-" + tab + "-" + shop.id}>
+          {shop.products.map((p) => (
+            <div
+              key={p.id}
+              className="relative md:w-[calc((100%-1.5rem)/3)] md:min-w-0 md:max-w-none w-[36%] min-w-28 max-w-44 shrink-0 snap-start rounded-xl bg-muted/40"
+            >
+              <button
+                className="block w-full rounded-xl pb-1 text-center text-[13px] md:text-base font-bold text-price"
+                aria-label={p.name + " · " + formatMMK(effectivePrice(p), lang)}
+                onClick={() => open(p)}
+              >
+                <MediaImg
+                  path={p.images[0]}
+                  alt={p.name}
+                  className="mb-1 aspect-[1.42] md:aspect-[1.6] w-full rounded-xl object-cover"
+                />
+                {formatMMK(effectivePrice(p), lang)}
+              </button>
+              <HeartButton productId={p.id} className="absolute top-0 right-0 size-9" />
+            </div>
+          ))}
+        </ProductStrip>
+      )}
+      <Link
+        className="flex min-h-11 items-center justify-between border-t border-hairline py-1.5 pl-1 md:text-lg font-bold text-heading"
+        to="/shops/$slug"
+        params={{ slug: shop.slug }}
+      >
+        {t("feed.visit")}
+        <span className="grid size-7 place-items-center rounded-full bg-primary-soft">
+          <ArrowRight className="size-5" />
+        </span>
+      </Link>
+    </article>
+  ));
   return (
     <>
-      {shops.map((shop) => (
-        <article
-          key={shop.id}
-          className="min-w-0 rounded-2xl border border-hairline bg-card px-2.5 shadow-marketplace"
-        >
-          <div className="flex items-center gap-2 py-2.5">
-            <MediaImg
-              path={shop.logo_url}
-              alt=""
-              className="size-11 shrink-0 rounded-full object-contain shadow-soft"
-              fallback={<Store className="size-10 shrink-0 text-primary" />}
-            />
-            <h2 className="min-w-0 flex-1 wrap-anywhere text-base font-bold leading-snug text-heading">
-              {shop.name}
-            </h2>
-            <Follow user={user} shop={shop} tab={tab} />
-          </div>
-          {shop.products.length > 0 && (
-            <div
-              className="storefront-scroll flex snap-x gap-1.5 overflow-x-auto overscroll-x-contain pb-1.5"
-              data-scroll-restoration-id={"strip-" + tab + "-" + shop.id}
-            >
-              {shop.products.map((p) => (
-                <div
-                  key={p.id}
-                  className="relative w-[36%] min-w-28 max-w-44 shrink-0 snap-start rounded-xl bg-muted/40"
-                >
-                  <button
-                    className="block w-full rounded-xl pb-1 text-center text-[13px] font-bold text-price"
-                    aria-label={p.name + " · " + formatMMK(effectivePrice(p), lang)}
-                    onClick={() => open(p)}
-                  >
-                    <MediaImg
-                      path={p.images[0]}
-                      alt={p.name}
-                      className="mb-1 aspect-[1.42] w-full rounded-xl object-cover"
-                    />
-                    {formatMMK(effectivePrice(p), lang)}
-                  </button>
-                  <HeartButton productId={p.id} className="absolute top-0 right-0 size-9" />
-                </div>
-              ))}
-            </div>
-          )}
-          <Link
-            className="flex min-h-11 items-center justify-between border-t border-hairline py-1.5 pl-1 font-bold text-heading"
-            to="/shops/$slug"
-            params={{ slug: shop.slug }}
-          >
-            {t("feed.visit")}
-            <span className="grid size-7 place-items-center rounded-full bg-primary-soft">
-              <ArrowRight className="size-5" />
-            </span>
-          </Link>
-        </article>
-      ))}
+      {desktop ? (
+        <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">{cards}</div>
+      ) : (
+        cards
+      )}
       {q.isFetchNextPageError ? (
         <ErrorBox onRetry={() => q.fetchNextPage()} />
       ) : (
@@ -216,8 +174,13 @@ function ShopList({ tab, open }: { tab: Tab; open: Open }) {
     </>
   );
 }
-
-export function MobileHome({ tab = "discover", view, shop }: Search) {
+export function MobileHome(props: Search) {
+  return <HomeFeed {...props} desktop={false} />;
+}
+export function DesktopHome(props: Search) {
+  return <HomeFeed {...props} desktop />;
+}
+function HomeFeed({ tab = "discover", view, shop, desktop }: Search & { desktop: boolean }) {
   const { t, session } = useApp();
   const navigate = useNavigate();
   const router = useRouter();
@@ -228,6 +191,7 @@ export function MobileHome({ tab = "discover", view, shop }: Search) {
   // The router can have an older restored offset after a reload. Preserve the
   // actual viewport and strips from this tap, including a zero scroll position.
   const feed = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
   const position = useRef<{
     tab: Tab;
     user?: string | undefined;
@@ -242,13 +206,16 @@ export function MobileHome({ tab = "discover", view, shop }: Search) {
       return;
     }
     const frame = requestAnimationFrame(() => {
+      if (desktop) trigger.current?.focus({ preventScroll: true });
       window.scrollTo({ top: snapshot.y, behavior: "instant" });
       for (const [el, x] of snapshot.strips) if (el.isConnected) el.scrollLeft = x;
       position.current = null;
     });
     return () => cancelAnimationFrame(frame);
-  }, [view, tab, session?.user.id]);
+  }, [view, tab, session?.user.id, desktop]);
   const open: Open = (p) => {
+    if (desktop && document.activeElement instanceof HTMLElement)
+      trigger.current = document.activeElement;
     position.current = {
       tab,
       user: session?.user.id,
@@ -266,29 +233,49 @@ export function MobileHome({ tab = "discover", view, shop }: Search) {
     });
   };
   const content =
-    tab === "saved" ? <WishlistContent onOpen={open} /> : <ShopList tab={tab} open={open} />;
+    tab === "saved" ? (
+      <WishlistContent onOpen={open} />
+    ) : (
+      <ShopList desktop={desktop} tab={tab} open={open} />
+    );
   return (
-    <div ref={feed} className="grid min-w-0 grid-cols-1 gap-2.5 pb-4 md:hidden">
-      <nav className="home-feed-tabs flex items-center justify-between gap-0.5">
-        {tabs.map((key) => (
-          <Link
-            key={key}
-            to="/"
-            search={key === "discover" ? {} : { tab: key }}
-            activeOptions={{ exact: true }}
-            aria-current={key === tab ? "page" : undefined}
-            className="flex min-h-10 flex-auto items-center justify-center rounded-full px-1 text-center text-sm font-semibold aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary"
-          >
-            {t(`feed.${key}`)}
-          </Link>
-        ))}
-      </nav>
-      {tab === "discover" && <BannerSlot />}
+    <div
+      ref={feed}
+      className={
+        desktop
+          ? "hidden min-w-0 grid-cols-1 gap-5 md:grid"
+          : "grid min-w-0 grid-cols-1 gap-2.5 pb-4 md:hidden"
+      }
+    >
+      {desktop ? (
+        tab === "discover" ? (
+          <CategoryRail />
+        ) : tab === "saved" ? null : (
+          <DirectoryHeading following={tab === "following"} />
+        )
+      ) : (
+        <nav className="home-feed-tabs flex items-center justify-between gap-0.5">
+          {tabs.map((key) => (
+            <Link
+              key={key}
+              to="/"
+              search={key === "discover" ? {} : { tab: key }}
+              activeOptions={{ exact: true }}
+              aria-current={key === tab ? "page" : undefined}
+              className="flex min-h-10 flex-auto items-center justify-center rounded-full px-1 text-center text-sm font-semibold aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary"
+            >
+              {t(`feed.${key}`)}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {tab === "discover" && <BannerSlot desktop={desktop} />}
       <div key={session?.user.id ?? "guest"} className="grid min-w-0 grid-cols-1 gap-3">
         {tab === "following" || tab === "saved" ? <RequireAuth>{content}</RequireAuth> : content}
       </div>
+      {desktop && tab === "discover" && <DesktopPromotions />}
       <ProductQuickView
-        home
+        home={!desktop}
         id={view}
         shopId={shop ?? ""}
         onClose={() =>

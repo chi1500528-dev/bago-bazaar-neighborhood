@@ -845,3 +845,89 @@ html:lang(en) .homepage-hero-copy h1 {
     }
   }
 }
+
+@media (width >= 768px) {
+  .mobile-home-shell .site-header {
+    background: var(--card);
+  }
+  .mobile-home-shell .page-main {
+    padding-top: 0.75rem;
+  }
+  .market-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.875rem;
+    height: 2.875rem;
+    border-radius: 50%;
+    color: var(--muted-foreground);
+  }
+  .market-icon:is(:hover, :focus-visible, [data-state="open"]) {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .market-icon:focus-visible {
+    outline: 2px solid var(--ring);
+  }
+  .market-icon:not([data-state="open"]):is(:hover, :focus-visible)::after {
+    content: attr(data-hint);
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    z-index: 1;
+    padding: 0.375rem 0.75rem;
+    color: var(--background);
+    background: var(--foreground);
+    border-radius: 0.625rem;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    pointer-events: none;
+  }
+  .market-icon:last-child::after {
+    right: 0;
+  }
+  [data-desktop-banner] {
+    background: linear-gradient(115deg, #e1f4d3, #f1f8e7 45%);
+    border-radius: 1.5rem;
+  }
+  [data-desktop-banner] > img {
+    width: 61%;
+    justify-self: end;
+    mask-image: linear-gradient(to right, transparent, black 20%);
+  }
+  [data-desktop-banner] [data-banner-copy] {
+    background: none;
+    padding: 1rem 57% 1rem 6%;
+    gap: 1rem;
+  }
+  [data-desktop-banner] h2 {
+    color: #074119;
+    font-size: clamp(2rem, 4vw, 3.5rem);
+  }
+  [data-desktop-banner]:lang(my) h2 {
+    font-size: clamp(1.5rem, 3.2vw, 2.65rem);
+  }
+  [data-desktop-banner] a {
+    color: #fff;
+    background: #006b2d;
+    font-size: 1rem;
+    min-height: 2.875rem;
+    padding-inline: 1.5rem;
+    gap: 1rem;
+  }
+  [data-desktop-banner] a svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+@media (768px <= width < 1024px) {
+  .customer-topbar {
+    gap: 0.5rem;
+  }
+  .customer-topbar > div:first-child {
+    max-width: 8.5rem;
+  }
+  .market-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
