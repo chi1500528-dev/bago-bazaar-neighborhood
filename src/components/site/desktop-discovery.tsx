@@ -1,3 +1,4 @@
+import { CategoryTurn } from "./category-turn";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { CategoryObject, ObjectPaints } from "./category-object";
 import "./category-motion.css";
@@ -33,6 +34,7 @@ export function CategoryRail() {
       {showObjects && <ObjectPaints />}
       <ScrollRail restorationId="home-categories" className="items-center gap-5 py-1 lg:gap-8">
         {top.map((c) => {
+          const pilot = c.slug === "food" || c.slug === "baby" || c.slug === "beauty";
           const original = <CategoryArtwork slug={c.slug} icon={c.icon} customPath={c.image_url} />;
           return (
             <Link
@@ -51,9 +53,19 @@ export function CategoryRail() {
               params={{ slug: c.slug }}
               className="flex shrink-0 snap-start items-center gap-2 rounded-full text-sm font-semibold hover:text-primary focus-visible:ring-2 focus-visible:ring-inset lg:text-base"
             >
-              <span className="grid size-12 place-items-center overflow-hidden rounded-full bg-card text-primary lg:size-14">
-                {showObjects ? <CategoryObject slug={c.slug}>{original}</CategoryObject> : original}
-              </span>
+              {pilot ? (
+                <span className="block size-12 lg:size-14">
+                  <CategoryTurn slug={c.slug} motion={showObjects} />
+                </span>
+              ) : (
+                <span className="grid size-12 place-items-center overflow-hidden rounded-full bg-card text-primary lg:size-14">
+                  {showObjects ? (
+                    <CategoryObject slug={c.slug}>{original}</CategoryObject>
+                  ) : (
+                    original
+                  )}
+                </span>
+              )}
               <span className="max-w-32 wrap-anywhere leading-snug">
                 {pick(c.name_my, c.name_en)}
               </span>

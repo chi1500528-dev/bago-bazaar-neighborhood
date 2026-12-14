@@ -19,10 +19,6 @@
     transform-origin: 20px 39px;
     animation: lid-lift 1.85s ease-in-out infinite;
   }
-  [data-playing="true"]:hover .category-object .wave {
-    transform-origin: 71px 59px;
-    animation: bear-wave 0.925s ease-in-out infinite;
-  }
   [data-playing="true"]:hover .category-object .clock {
     transform-origin: 50px 50px;
     animation: watch-hand 3.7s linear infinite;
@@ -62,11 +58,6 @@
   40%,
   55% {
     transform: rotate(-9deg);
-  }
-}
-@keyframes bear-wave {
-  50% {
-    transform: rotate(27deg);
   }
 }
 @keyframes watch-hand {

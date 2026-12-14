@@ -66,21 +66,6 @@ const handle = line(steel, 5, "M38 31V20Q38 15 44 15H56Q62 15 62 20V31");
 
 // Keys bind artwork only. Ordering, visibility, names and destinations come from categoriesQuery.
 const art: Record<string, ReactNode> = {
-  food: (
-    <>
-      {line(cocoa, 4, "M50 52L76 15M55 55L87 25")}
-      {oval("caramel", 50, 49, 36, 13)}
-      {oval("gold", 50, 48, 32, 10)}
-      {line("#fff2b1", 3, "M23 48q5 -10 10 0t10 0t10 0t10 0t10 0")}
-      {oval(porcelain, 41, 42, 12, 10)}
-      {oval("coral", 41, 42, 6)}
-      {shape("leaf", "M30 49Q10 44 19 29Q37 26 30 49M59 49Q51 28 67 34L68 45Z")}
-      {box("mint", 35, 73, 30, 8)}
-      {shape("mint", "M14 49Q50 67 86 49Q81 80 50 79Q19 80 14 49")}
-      {line(sheen, 4, "M24 59Q28 67 36 70")}
-      <g className="rise">{line("#a27245", 3, "M32 29q-5 -5 1 -11M48 27q-6 -6 2 -14")}</g>
-    </>
-  ),
   groceries: (
     <>
       {line(stem, 6, "M30 48Q50 -10 70 48")}
@@ -105,19 +90,6 @@ const art: Record<string, ReactNode> = {
       {shape("ivory", "M51 43H65V54L58 58L51 54Z")}
       {line("#dd8d1a", 2, "M32 77Q50 80 68 77")}
     </>
-  ),
-  beauty: (
-    <g transform="rotate(14 50 50)">
-      <g className="rise">
-        {shape("rose", "M39 51V20Q39 6 49 13L60 24V51Z")}
-        {oval("#ff9eab", 50, 19, 11, 4)}
-        {line(sheen, 3, "M43 26V42")}
-      </g>
-      {box("gold", 35, 39, 30, 26, 4)}
-      {box("ink", 31, 55, 38, 33, 6)}
-      {box("gold", 30, 55, 40, 7, 2)}
-      {line(sheen, 3, "M39 64V81M40 44V52")}
-    </g>
   ),
   electronics: (
     <>
@@ -174,31 +146,6 @@ const art: Record<string, ReactNode> = {
         {box(porcelain, 44, 37, 12, 34)}
         {box(porcelain, 33, 48, 34, 12)}
       </g>
-    </>
-  ),
-  baby: (
-    <>
-      {oval("caramel", 50, 63, 23, 23)}
-      {oval("ivory", 50, 66, 13, 15)}
-      {oval("caramel", 26, 58, 9, 13)}
-      <g className="wave">
-        {oval("caramel", 76, 49, 10, 15)}
-        {oval("ivory", 76, 46, 6, 8)}
-      </g>
-      {oval("caramel", 29, 76, 12)}
-      {oval("caramel", 71, 76, 12)}
-      {oval("ivory", 29, 77, 7)}
-      {oval("ivory", 71, 77, 7)}
-      {oval("caramel", 28, 23, 12)}
-      {oval("caramel", 72, 23, 12)}
-      {oval("#ab5728", 28, 23, 6)}
-      {oval("#ab5728", 72, 23, 6)}
-      {oval("caramel", 50, 34, 26, 23)}
-      {oval(cocoa, 40, 31, 3)}
-      {oval(cocoa, 60, 31, 3)}
-      {oval("ivory", 50, 42, 13, 10)}
-      {oval(cocoa, 50, 39, 5, 4)}
-      {line(cocoa, 2, "M46 45Q50 50 54 45")}
     </>
   ),
   stationery: (
