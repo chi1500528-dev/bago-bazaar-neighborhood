@@ -34,7 +34,7 @@ export function HomeBanner({
         <img
           src={brandingAssets.hero.desktop[0].src}
           srcSet={artworkSources(brandingAssets.hero.desktop)}
-          sizes={desktop ? "820px" : "(max-width: 400px) 100vw, 480px"}
+          sizes={desktop ? "(min-width: 1280px) 1232px, 100vw" : "(max-width: 400px) 100vw, 480px"}
           width="1280"
           height="480"
           alt=""

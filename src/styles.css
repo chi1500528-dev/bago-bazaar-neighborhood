@@ -886,16 +886,15 @@ html:lang(en) .homepage-hero-copy h1 {
     right: 0;
   }
   [data-desktop-banner] {
-    background: linear-gradient(115deg, #e1f4d3, #f1f8e7 45%);
     border-radius: 1.5rem;
   }
-  [data-desktop-banner] > img {
-    width: 61%;
-    justify-self: end;
-    mask-image: linear-gradient(to right, transparent, black 20%);
-  }
   [data-desktop-banner] [data-banner-copy] {
-    background: none;
+    background: linear-gradient(
+      90deg,
+      rgb(247 253 239 / 72%),
+      rgb(247 253 239 / 45%) 30%,
+      transparent 53%
+    );
     padding: 1rem 57% 1rem 6%;
     gap: 1rem;
   }
