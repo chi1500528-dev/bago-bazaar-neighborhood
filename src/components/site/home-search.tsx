@@ -29,7 +29,7 @@ export function MobileHomeSearch() {
         className="rounded-full text-primary [&_svg]:size-5"
         aria-label={t("hero.search_go")}
       >
-        <Search aria-hidden />
+        <Search strokeWidth={1.8} aria-hidden />
       </Button>
       <input
         type="search"
@@ -50,7 +50,7 @@ export function MobileHomeSearch() {
             className="rounded-full text-primary [&_svg]:size-5"
             aria-label={t("filter.title")}
           >
-            <SlidersHorizontal aria-hidden />
+            <SlidersHorizontal strokeWidth={1.8} aria-hidden />
           </Button>
         }
       />

@@ -1,16 +1,14 @@
-import { DesktopPreferences, DesktopUtilities } from "./desktop-tools";
+import { DesktopPreferences, DesktopUtilities, MobileAppearance } from "./desktop-tools";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   ChevronDown,
+  Globe,
   Languages,
   Heart,
-  Home,
-  LayoutGrid,
   MapPin,
-  Receipt,
   Search,
   ShieldCheck,
   ShoppingBag,
@@ -20,6 +18,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { ShoppingIcon } from "./shopping-icon";
 import { ErrorBox, Logo } from "./bits";
 import { HomeCatalogFilter, MobileHomeSearch } from "./home-search";
 import { useApp } from "@/lib/app-state";
@@ -95,17 +94,19 @@ export function LangSwitch({
           className={cn(
             "h-11 shrink-0 gap-1 rounded-xl px-2 text-xs",
             onDark && "text-primary-foreground",
+            compact && "size-11 p-0 text-foreground [&_svg]:size-6",
             className,
           )}
         >
-          {compact && (
-            <span className="text-sm font-semibold text-heading md:hidden">{t("feed.short")}</span>
+          {compact ? (
+            <Globe aria-hidden strokeWidth={1.8} />
+          ) : (
+            <>
+              <Languages aria-hidden className="size-4" />
+              <span>{t(lang === "my" ? "language.my" : "language.en")}</span>
+              <ChevronDown aria-hidden className="size-3" />
+            </>
           )}
-          <Languages aria-hidden className={cn("size-4", compact && "max-md:hidden")} />
-          <span className={compact ? "max-md:hidden" : undefined}>
-            {t(lang === "my" ? "language.my" : "language.en")}
-          </span>
-          <ChevronDown aria-hidden className="size-3" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -167,7 +168,11 @@ function SearchBox({
       }}
       role="search"
     >
-      <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Search
+        aria-hidden
+        strokeWidth={1.8}
+        className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+      />
       <Input
         type="search"
         autoFocus={autoFocus}
@@ -176,8 +181,8 @@ function SearchBox({
         placeholder={t("nav.search_placeholder")}
         aria-label={t("common.search")}
         className={cn(
-          "h-11 min-w-0 w-full rounded-xl border border-hairline bg-surface pl-10 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15",
-          homeFilters ? "pr-12" : "pr-3",
+          "h-11 min-w-0 w-full rounded-xl border border-hairline bg-surface pl-11 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15",
+          homeFilters ? "pr-12 text-ellipsis" : "pr-3",
         )}
       />
       {homeFilters && (
@@ -189,9 +194,10 @@ function SearchBox({
               variant="ghost"
               size="icon"
               aria-label={t("filter.title")}
-              className="absolute inset-y-1 end-1 h-auto w-10 rounded-s-none rounded-e-lg border-s border-hairline text-primary"
+              data-hint={t("filter.title")}
+              className="market-filter [&_svg]:size-5 absolute inset-y-1 end-1 h-auto w-10 rounded-s-none rounded-e-lg border-s border-hairline text-primary"
             >
-              <SlidersHorizontal className="size-5" aria-hidden />
+              <SlidersHorizontal strokeWidth={1.8} className="size-5" aria-hidden />
             </Button>
           }
         />
@@ -233,7 +239,7 @@ function AccountMenu({
           data-hint={t("nav.account")}
           className="market-icon rounded-full border border-hairline bg-card shadow-marketplace"
         >
-          <User aria-hidden />
+          <ShoppingIcon name="account" />
         </DropdownMenuTrigger>
       ) : (
         <DropdownMenuTrigger className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent">
@@ -520,9 +526,14 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
               <Search />
             </Button>
           )}
-          <WorkspaceSwitcher active="market" />
-          <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
+          {!mobileHome && (
+            <>
+              <WorkspaceSwitcher active="market" />
+              <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
+            </>
+          )}
           <LangSwitch compact={mobileHome} />
+          {mobileHome && <MobileAppearance />}
           <Link
             to="/wishlist"
             aria-label={
@@ -568,36 +579,36 @@ export function BottomNav({ mobileHome = false }: { mobileHome?: boolean } = {})
   const c = useUnreadCounts();
   const alerts = c.messages + c.shopMessages + c.newOrders;
   const items = [
-    { to: "/", label: t("nav.home"), icon: Home, active: path === "/" },
+    { to: "/", label: t("nav.home"), icon: "home", active: path === "/" },
     {
       to: "/categories",
       label: t("nav.categories_compact"),
-      icon: LayoutGrid,
+      icon: "categories",
       active: path.startsWith("/categories") || path.startsWith("/c/"),
     },
     {
       to: "/orders",
       label: t("nav.orders"),
-      icon: Receipt,
+      icon: "orders",
       active: path.startsWith("/orders"),
       badge: 0,
     },
     {
       to: "/cart",
       label: t("nav.cart"),
-      icon: ShoppingCart,
+      icon: "cart",
       active: path === "/cart" || path === "/checkout",
       badge: n,
     },
     {
       to: "/account",
       label: t("nav.account"),
-      icon: User,
+      icon: "account",
       active: path.startsWith("/account") || path === "/auth",
       // Shop alerts show on the workspace switcher for accounts with a shop.
       badge: isOwner ? c.messages : alerts,
     },
-  ];
+  ] as const;
   return (
     <nav
       className={cn(
@@ -614,12 +625,12 @@ export function BottomNav({ mobileHome = false }: { mobileHome?: boolean } = {})
               className={cn(
                 "relative flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 py-0.5 text-xs leading-[18px]",
                 "floating-nav-tab rounded-[1.65rem]",
-                it.active && "bg-primary-soft",
+
                 it.active ? "font-semibold text-primary" : "font-medium text-foreground/70",
               )}
             >
               <span className="grid h-7 w-11 place-items-center rounded-full">
-                <it.icon className="size-5" strokeWidth={it.active ? 2.4 : 2} />
+                <ShoppingIcon name={it.icon} active={it.active} />
               </span>
               <span className="max-w-full whitespace-nowrap px-0.5 text-center">{it.label}</span>
               {"badge" in it && (it.badge ?? 0) > 0 && (
