@@ -782,6 +782,13 @@ html:lang(en) .homepage-hero-copy h1 {
   }
 }
 
+.home-sticky-row {
+  position: sticky;
+  top: var(--home-header-height, var(--shell-header-height));
+  z-index: 20;
+  background: var(--page-canvas);
+}
+
 @media (width < 768px) {
   .home-feed-tabs a {
     white-space: nowrap;

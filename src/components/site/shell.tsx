@@ -1,7 +1,7 @@
 import { isDirectoryTab } from "@/lib/domain/mobile-home";
 import { AccountPreferences, DesktopUtilities, CustomerUpdates } from "./desktop-tools";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -470,11 +470,28 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
       state.location.pathname === "/" &&
       isDirectoryTab((state.location.search as { tab?: string }).tab),
   });
+  const header = useRef<HTMLElement>(null);
+  // Measure the whole Home header, including the mobile search row and device inset.
+  useEffect(() => {
+    const bar = header.current;
+    const shell = bar?.parentElement;
+    if (!mobileHome || !bar || !shell) return;
+    const update = () =>
+      shell.style.setProperty("--home-header-height", bar.getBoundingClientRect().height + "px");
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(bar, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      shell.style.removeProperty("--home-header-height");
+    };
+  }, [mobileHome]);
   const wishlist = useWishlistIds();
   const savedCount = session ? (wishlist.data?.size ?? 0) : 0;
   const [searchOpen, setSearchOpen] = useState(false);
   return (
     <header
+      ref={header}
       className="site-header sticky top-0 z-40 border-b border-border/70 bg-surface"
       style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
     >

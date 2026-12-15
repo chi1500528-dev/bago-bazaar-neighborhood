@@ -264,7 +264,7 @@ function HomeFeed({ tab = "discover", view, shop, desktop }: Search & { desktop:
           <CategoryRail />
         ) : null
       ) : (
-        <nav className="home-feed-tabs flex items-center justify-between gap-0.5">
+        <nav className="home-sticky-row home-feed-tabs flex items-center justify-between gap-0.5">
           {(["discover", "shops", "categories", "saved"] as const).map((key) => (
             <Link
               key={key}

@@ -32,7 +32,7 @@ export function CategoryRail() {
   const tileClass =
     "flex shrink-0 snap-start items-center gap-2 rounded-full text-sm font-semibold hover:text-primary focus-visible:ring-2 focus-visible:ring-inset lg:text-base";
   return (
-    <ScrollRail restorationId="home-categories" className="items-center gap-5 py-1 lg:gap-8">
+    <div className="home-sticky-row flex min-w-0 items-center gap-5 lg:gap-8">
       <Link to="/categories" className={tileClass}>
         <span className="block size-12 lg:size-14">
           <CategoryTurn
@@ -43,25 +43,27 @@ export function CategoryRail() {
         </span>
         <span className="max-w-32 wrap-anywhere leading-snug">{t("nav.all_categories")}</span>
       </Link>
-      {top.map((c) => {
-        const original = <CategoryArtwork slug={c.slug} icon={c.icon} customPath={c.image_url} />;
-        return (
-          <Link
-            key={c.id}
-            to="/c/$slug"
-            params={{ slug: c.slug }}
-            className={tileClass}
-          >
-            <span className="block size-12 lg:size-14">
-              <CategoryTurn key={c.slug} slug={c.slug} motion={showObjects} fallback={original} />
-            </span>
-            <span className="max-w-32 wrap-anywhere leading-snug">
-              {pick(c.name_my, c.name_en)}
-            </span>
-          </Link>
-        );
-      })}
-    </ScrollRail>
+      <ScrollRail restorationId="home-categories" className="items-center gap-5 py-1 lg:gap-8">
+        {top.map((c) => {
+          const original = <CategoryArtwork slug={c.slug} icon={c.icon} customPath={c.image_url} />;
+          return (
+            <Link
+              key={c.id}
+              to="/c/$slug"
+              params={{ slug: c.slug }}
+              className={tileClass}
+            >
+              <span className="block size-12 lg:size-14">
+                <CategoryTurn key={c.slug} slug={c.slug} motion={showObjects} fallback={original} />
+              </span>
+              <span className="max-w-32 wrap-anywhere leading-snug">
+                {pick(c.name_my, c.name_en)}
+              </span>
+            </Link>
+          );
+        })}
+      </ScrollRail>
+    </div>
   );
 }
 export function DirectoryHeading({ selected }: { selected: DirectoryTab }) {
