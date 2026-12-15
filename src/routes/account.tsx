@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -16,6 +16,7 @@ import {
   Trash2,
   Lock,
   Pencil,
+  Store,
 } from "lucide-react";
 import { deleteOwnAccount } from "@/lib/account.functions";
 import {
@@ -137,6 +138,25 @@ function Account() {
       active = false;
     };
   }, [userId]);
+  // The shop application is the existing shop record; its real status decides the row below.
+  const shops = useQuery({
+    queryKey: ["my-shop-status", userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("shops").select("status").eq("owner_id", userId!);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const application = !shops.isSuccess
+    ? null
+    : shops.data.length === 0
+      ? ("none" as const)
+      : shops.data.some((shop) => shop.status === "approved")
+        ? null
+        : shops.data.some((shop) => shop.status === "pending")
+          ? ("pending" as const)
+          : null;
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState("");
@@ -293,15 +313,26 @@ function Account() {
               </div>
             )}
           </div>
+          {application === "none" && (
+            <Row to="/merchant" icon={Store} label={t("account.merchant_register")} />
+          )}
+          {application === "pending" && (
+            <div className="flex items-center gap-3 px-4 py-3.5">
+              <IconBox icon={Store} />
+              <span className="flex-1 text-sm font-medium text-muted-foreground">
+                {t("account.merchant_pending")}
+              </span>
+            </div>
+          )}
         </Group>
         <Group title={t("account.g_settings")}>
           <div className="flex items-center gap-3 px-4 py-3.5">
             <IconBox icon={Languages} />
-            <Label htmlFor="account-language" className="flex-1 text-sm font-medium">
+            <span id="account-language-label" className="flex-1 text-sm font-medium">
               {t("account.language")}
-            </Label>
+            </span>
             <select
-              id="account-language"
+              aria-labelledby="account-language-label"
               className="field-select w-auto max-w-40 px-2"
               value={lang}
               onChange={(event) => setLang(event.target.value === "en" ? "en" : "my")}
@@ -312,11 +343,11 @@ function Account() {
           </div>
           <div className="flex items-center gap-3 px-4 py-3.5">
             <IconBox icon={SunMoon} />
-            <Label htmlFor="account-appearance" className="flex-1 text-sm font-medium">
+            <span id="account-appearance-label" className="flex-1 text-sm font-medium">
               {t("account.appearance")}
-            </Label>
+            </span>
             <select
-              id="account-appearance"
+              aria-labelledby="account-appearance-label"
               className="field-select w-auto max-w-40 px-2"
               value={preference}
               onChange={(event) => setPreference(normalizeThemePreference(event.target.value))}
@@ -326,10 +357,15 @@ function Account() {
               <option value="system">{t("theme.system")}</option>
             </select>
           </div>
-          <label className="flex cursor-pointer items-center gap-3 px-4 py-3.5">
+          <div className="flex items-center gap-3 px-4 py-3.5">
             <IconBox icon={Bell} />
-            <span className="flex-1 text-sm font-medium">{t("account.sound")}</span>
+            <span id="account-sound-label" className="flex-1 text-sm font-medium">
+              {t("account.sound")}
+            </span>
             <Switch
+              aria-labelledby="account-sound-label"
+              // The switch alone takes the tap; the wider hit area belongs to the switch itself.
+              className="relative after:absolute after:-inset-3 after:content-['']"
               checked={sound}
               onCheckedChange={(v) => {
                 setSoundOn(v);
@@ -337,7 +373,7 @@ function Account() {
                 if (v) playChime();
               }}
             />
-          </label>
+          </div>
         </Group>
 
         <div className="lg:hidden">

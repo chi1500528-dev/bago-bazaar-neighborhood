@@ -16,7 +16,6 @@ import {
   SlidersHorizontal,
   Store,
   User,
-  X,
 } from "lucide-react";
 import { ShoppingIcon } from "./shopping-icon";
 import { ErrorBox, Logo } from "./bits";
@@ -366,25 +365,16 @@ function WorkspaceHeader({ workspace }: { workspace: "shop" | "admin" | "pending
 
 export function Header({
   mobileHome = false,
-  mobileShortcuts = true,
   workspace = "market",
 }: {
   mobileHome?: boolean;
-  /** Phone-only Search and Saved shortcuts; separate from `mobileHome`, which adds the search row. */
-  mobileShortcuts?: boolean;
   workspace?: Workspace | "pending";
 } = {}) {
   if (workspace !== "market") return <WorkspaceHeader workspace={workspace} />;
-  return <MarketHeader mobileHome={mobileHome} mobileShortcuts={mobileShortcuts} />;
+  return <MarketHeader mobileHome={mobileHome} />;
 }
 
-function MarketHeader({
-  mobileHome,
-  mobileShortcuts,
-}: {
-  mobileHome: boolean;
-  mobileShortcuts: boolean;
-}) {
+function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
   const { t, session } = useApp();
   const directory = useRouterState({
     select: (state) =>
@@ -409,7 +399,6 @@ function MarketHeader({
   }, [mobileHome]);
   const wishlist = useWishlistIds();
   const savedCount = session ? (wishlist.data?.size ?? 0) : 0;
-  const [searchOpen, setSearchOpen] = useState(false);
   return (
     <header
       ref={header}
@@ -417,9 +406,7 @@ function MarketHeader({
       style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
     >
       <div className="customer-topbar home-logo-row container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3 md:gap-5">
-        <div
-          className={cn("min-w-0 flex-1 sm:flex-none sm:shrink-0", searchOpen && "hidden md:block")}
-        >
+        <div className="min-w-0 flex-1 sm:flex-none sm:shrink-0">
           <Logo />
         </div>
         <Link
@@ -437,62 +424,7 @@ function MarketHeader({
           {t("feed.shops")}
         </Link>
         <SearchBox className="hidden min-w-0 flex-1 md:block [&_input]:rounded-full" homeFilters />
-        {searchOpen && (
-          <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
-            <SearchBox className="min-w-0 flex-1" autoFocus />
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setSearchOpen(false)}
-              aria-label={t("common.cancel")}
-            >
-              <X />
-            </Button>
-          </div>
-        )}
-        <nav
-          className={cn(
-            "ml-auto flex shrink-0 items-center gap-1 md:hidden",
-            searchOpen && "hidden",
-          )}
-        >
-          {!mobileHome && mobileShortcuts && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="md:hidden"
-              title={t("common.search")}
-              aria-label={t("common.search")}
-              aria-expanded={searchOpen}
-              onClick={() => setSearchOpen(true)}
-            >
-              <Search />
-            </Button>
-          )}
-          {!mobileHome && mobileShortcuts && (
-            <Link
-              to="/wishlist"
-              aria-label={
-                savedCount > 0
-                  ? `${t("wish.title")}: ${t("wish.count", { n: savedCount })}`
-                  : t("wish.title")
-              }
-              className="relative inline-flex size-11 items-center justify-center rounded-xl hover:bg-accent"
-            >
-              <span className={savedCount ? "text-primary" : undefined}>
-                <ShoppingIcon name="saved" />
-              </span>
-              <span className="hidden lg:inline">{t("wish.title")}</span>
-              {savedCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground"
-                >
-                  {savedCount > 99 ? "99+" : savedCount}
-                </span>
-              )}
-            </Link>
-          )}
+        <nav className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
           <WorkspaceSwitcher active="market" customer />
           <AccountMenu customer />
         </nav>
@@ -629,8 +561,6 @@ export function PageShell({ children }: { children: ReactNode }) {
   // Each workspace has its own navigation; shopping navigation stays on shopping pages.
   const workspace: Workspace | "pending" = unresolved ? "pending" : workspaceForPath(path, roles);
   const market = workspace === "market";
-  // These pages have their own search or need none, so the phone header drops the shortcuts.
-  const mobileShortcuts = !["/messages", "/cart", "/orders", "/account"].includes(path);
   return (
     <div
       className={cn(
@@ -643,7 +573,6 @@ export function PageShell({ children }: { children: ReactNode }) {
       <Header
         key={market ? (mobileHome ? "home" : "shared") : workspace}
         mobileHome={mobileHome || path === "/categories"}
-        mobileShortcuts={mobileShortcuts}
         workspace={workspace}
       />
       <main className="page-main container-page min-w-0 flex-1 pb-8">

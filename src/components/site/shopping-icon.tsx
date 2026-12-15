@@ -22,7 +22,13 @@ export function ShoppingIcon({ name }: { name: keyof typeof paths | "categories"
   if (name === "categories") return <LayoutGrid {...props} strokeWidth={1} />;
   if (name === "saved") return <Heart {...props} strokeWidth={1} />;
   return (
-    <svg {...props} viewBox="0 0 24 24">
+    <svg
+      {...props}
+      viewBox="0 0 24 24"
+      // Phones: the stack is drawn wider and higher than the Account figure, so only the glyph
+      // is eased down and in; the button box and desktop stay as they are.
+      className={name === "workspace" ? "max-md:translate-y-[0.5px] max-md:scale-90" : undefined}
+    >
       <path fillRule="evenodd" d={paths[name]} />
     </svg>
   );

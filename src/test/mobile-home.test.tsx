@@ -155,6 +155,9 @@ it.each([
       t("feed.all") + t("feed.featured") + t("feed.following"),
     );
     fireEvent.click(await button("feed.follow"));
+    // The tap shows straight away, with no dots, and rolls back when the save fails.
+    expect(screen.getByRole("button", { name: t("feed.following") })).toBeEnabled();
+    expect(screen.queryByText("…")).toBeNull();
     await waitFor(() => expect(fail).toBe(false));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: t("feed.follow") })).toBeEnabled(),
