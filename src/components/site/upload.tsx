@@ -9,12 +9,14 @@ export function ImageField({
   value,
   onChange,
   multiple,
+  banner = false,
   label,
   disabled,
   onBusyChange,
 }: {
   value: string[];
   onChange: (v: string[]) => void;
+  banner?: boolean;
   multiple?: boolean;
   label: string;
   disabled?: boolean;
@@ -25,17 +27,21 @@ export function ImageField({
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const pick = async (files: FileList | File[] | null) => {
-    const list = Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
+    const list = Array.from(files ?? []).filter((f) => banner || f.type.startsWith("image/"));
     if (!list.length || !session || busy || disabled) return;
     setBusy(true);
     onBusyChange?.(true);
     try {
       const paths: string[] = [];
       for (const f of list.slice(0, multiple ? 6 : 1))
-        paths.push(await uploadMedia(session.user.id, f));
+        paths.push(await uploadMedia(session.user.id, f, banner));
       onChange(multiple ? [...value, ...paths].slice(0, 6) : paths);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(
+        banner
+          ? t((e as Error).message === "invalid-banner" ? "feed.invalid" : "err.generic")
+          : (e as Error).message,
+      );
     } finally {
       setBusy(false);
       onBusyChange?.(false);

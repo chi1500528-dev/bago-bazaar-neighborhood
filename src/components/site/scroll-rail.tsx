@@ -4,17 +4,26 @@ import { useApp } from "@/lib/app-state";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export function ScrollRail({ children, className }: { children: ReactNode; className?: string }) {
+export function ScrollRail({
+  children,
+  className,
+  restorationId,
+}: {
+  restorationId?: string;
+  children: ReactNode;
+  className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ previous: false, next: false });
   const { t } = useApp();
   useEffect(() => {
     const track = ref.current;
     if (!track) return;
-    const update = () => setEdges({
-      previous: track.scrollLeft > 1,
-      next: track.scrollLeft + track.clientWidth < track.scrollWidth - 1,
-    });
+    const update = () =>
+      setEdges({
+        previous: track.scrollLeft > 1,
+        next: track.scrollLeft + track.clientWidth < track.scrollWidth - 1,
+      });
     const observer = new ResizeObserver(update);
     observer.observe(track);
     for (const child of track.children) observer.observe(child);
@@ -43,7 +52,11 @@ export function ScrollRail({ children, className }: { children: ReactNode; class
         <Button
           variant="outline"
           size="icon"
-          className="pointer-events-auto border-hairline bg-surface shadow-lift"
+          className={cn(
+            "pointer-events-auto border-hairline bg-surface shadow-lift",
+            restorationId &&
+              "size-10 rounded-full bg-primary-soft text-primary shadow-soft first:-translate-x-4 last:translate-x-4",
+          )}
           aria-label={t("carousel.previous")}
           title={t("carousel.previous")}
           style={{ visibility: edges.previous ? "visible" : "hidden" }}
@@ -54,7 +67,11 @@ export function ScrollRail({ children, className }: { children: ReactNode; class
         <Button
           variant="outline"
           size="icon"
-          className="pointer-events-auto border-hairline bg-surface shadow-lift"
+          className={cn(
+            "pointer-events-auto border-hairline bg-surface shadow-lift",
+            restorationId &&
+              "size-10 rounded-full bg-primary-soft text-primary shadow-soft first:-translate-x-4 last:translate-x-4",
+          )}
           aria-label={t("carousel.next")}
           title={t("carousel.next")}
           style={{ visibility: edges.next ? "visible" : "hidden" }}
@@ -65,6 +82,7 @@ export function ScrollRail({ children, className }: { children: ReactNode; class
       </div>
       <div
         ref={ref}
+        data-scroll-restoration-id={restorationId}
         tabIndex={0}
         role="region"
         aria-label={t("carousel.next")}

@@ -125,6 +125,7 @@ export const promosQuery = queryOptions({
     const { data, error } = await supabase
       .from("promotions")
       .select("*")
+      .eq("is_home_banner", false)
       .eq("is_active", true)
       .lte("starts_at", now)
       .or(`ends_at.is.null,ends_at.gt.${now}`)

@@ -1,3 +1,6 @@
+import { HomeBanner } from "./home-banner";
+import { desktopArt, shopTarget, currentBanner } from "@/lib/domain/mobile-home";
+import { brandingAssets } from "@/lib/branding-assets";
 import { useState, useRef, type ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -309,6 +312,11 @@ export function Promotions(scope: AdminScope) {
     setIssue(null);
     setRemove(null);
   };
+  const live = currentBanner(q.data ?? [], Date.now());
+  const replacement = (id: string) => {
+    const next = currentBanner(q.data ?? [], Date.now(), id);
+    return next ? t("feed.next") + " · " + pick(next.title_my, next.title_en) : t("feed.none");
+  };
   const save = async () => {
     if (!edit || inFlight.current || uploading) return;
     const titleMy = edit.title_my?.trim();
@@ -328,7 +336,21 @@ export function Promotions(scope: AdminScope) {
       setIssue("admin.promo_dates");
       return;
     }
+    const original = q.data?.find((row) => row.id === edit.id);
+    if (original?.is_home_banner && original.is_active) {
+      const leaving =
+        live?.id === original.id &&
+        (!edit.is_active ||
+          Date.parse(starts) > Date.now() ||
+          (ends && Date.parse(ends) <= Date.now()));
+      if (
+        (!edit.is_active || leaving) &&
+        !window.confirm(t("feed.disable") + (leaving ? "\n" + replacement(original.id) : ""))
+      )
+        return;
+    }
     const payload = {
+      ...(edit.is_home_banner ? { is_home_banner: true } : {}),
       title_my: titleMy,
       title_en: titleEn,
       subtitle_my: edit.subtitle_my?.trim() || null,
@@ -383,6 +405,25 @@ export function Promotions(scope: AdminScope) {
       >
         {t("common.add")}
       </Button>
+      <Button
+        variant="outline"
+        className="mb-3 ml-2"
+        onClick={() =>
+          open({
+            is_home_banner: true,
+            image_url: desktopArt,
+            link: shopTarget,
+            is_active: false,
+            starts_at: promotionDayBoundary(yangonToday())!,
+          })
+        }
+      >
+        + {t("feed.banner")}
+      </Button>
+      <section className="mb-4 w-full max-w-[358px] space-y-2">
+        <h2 className="font-semibold">{t(live ? "feed.live" : "feed.none")}</h2>
+        {live && <HomeBanner banner={live} preview />}
+      </section>
       {!q.data?.length ? (
         <EmptyState text={t("common.none_yet")} />
       ) : (
@@ -397,11 +438,15 @@ export function Promotions(scope: AdminScope) {
                   : "admin.promo_public";
             return (
               <li key={promotion.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
-                <MediaImg
-                  path={promotion.image_url}
-                  alt=""
-                  className="h-12 w-20 shrink-0 rounded-lg sm:w-24"
-                />
+                {promotion.is_home_banner && promotion.image_url === desktopArt ? (
+                  <img alt="" src={brandingAssets.hero.desktop[0].src} className="w-24" />
+                ) : (
+                  <MediaImg
+                    path={promotion.image_url}
+                    alt=""
+                    className="h-12 w-20 shrink-0 rounded-lg sm:w-24"
+                  />
+                )}
                 <div className="min-w-0 flex-1 basis-40 wrap-anywhere text-sm">
                   <p className="font-semibold text-heading">
                     {pick(promotion.title_my, promotion.title_en)}
@@ -410,7 +455,16 @@ export function Promotions(scope: AdminScope) {
                     {promotionDay(promotion.starts_at)} →{" "}
                     {promotionDay(promotion.ends_at, true) || "∞"}
                   </p>
-                  <p className="text-xs text-muted-foreground">{t(state)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {promotion.is_home_banner && t("feed.banner") + " · "}
+                    {t(
+                      promotion.id === live?.id
+                        ? "feed.live"
+                        : promotion.is_home_banner && state === "admin.promo_public"
+                          ? "feed.standby"
+                          : state,
+                    )}
+                  </p>
                 </div>
                 <div className="ml-auto flex shrink-0 gap-1">
                   <Button size="sm" variant="outline" onClick={() => open(promotion)}>
@@ -440,7 +494,9 @@ export function Promotions(scope: AdminScope) {
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{t("admin.promotions")}</DialogTitle>
+            <DialogTitle>
+              {t(edit?.is_home_banner ? "feed.banner" : "admin.promotions")}
+            </DialogTitle>
           </DialogHeader>
           {edit && (
             <form
@@ -451,8 +507,9 @@ export function Promotions(scope: AdminScope) {
             >
               <fieldset className="min-w-0 space-y-3" disabled={busy || uploading}>
                 <ImageField
+                  banner={!!edit.is_home_banner}
                   label={t("admin.image")}
-                  value={edit.image_url ? [edit.image_url] : []}
+                  value={edit.image_url && !edit.is_home_banner ? [edit.image_url] : []}
                   disabled={busy}
                   onBusyChange={setUploading}
                   onChange={(paths) =>
@@ -470,12 +527,12 @@ export function Promotions(scope: AdminScope) {
                   onChange={(event) => setEdit({ ...edit, title_en: event.target.value })}
                 />
                 <AdminField
-                  text={t("admin.subtitle_my")}
+                  text={t(edit.is_home_banner ? "feed.ctaMy" : "admin.subtitle_my")}
                   value={edit.subtitle_my ?? ""}
                   onChange={(event) => setEdit({ ...edit, subtitle_my: event.target.value })}
                 />
                 <AdminField
-                  text={t("admin.subtitle_en")}
+                  text={t(edit.is_home_banner ? "feed.ctaEn" : "admin.subtitle_en")}
                   value={edit.subtitle_en ?? ""}
                   onChange={(event) => setEdit({ ...edit, subtitle_en: event.target.value })}
                 />
@@ -523,17 +580,25 @@ export function Promotions(scope: AdminScope) {
                     aria-label={t("admin.promo_preview")}
                   >
                     <h2 className="text-sm font-semibold">{t("admin.promo_preview")}</h2>
-                    {edit.image_url && (
-                      <MediaImg
-                        path={edit.image_url}
-                        alt={pick(edit.title_my, edit.title_en)}
-                        className="aspect-[2.2/1] w-full object-contain"
-                      />
+                    {edit.is_home_banner ? (
+                      <div className="max-w-[358px]">
+                        <HomeBanner banner={edit} preview />
+                      </div>
+                    ) : (
+                      <>
+                        {edit.image_url && (
+                          <MediaImg
+                            path={edit.image_url}
+                            alt={pick(edit.title_my, edit.title_en)}
+                            className="aspect-[2.2/1] w-full object-contain"
+                          />
+                        )}
+                        <p className="font-medium">{pick(edit.title_my, edit.title_en)}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {pick(edit.subtitle_my, edit.subtitle_en)}
+                        </p>
+                      </>
                     )}
-                    <p className="font-medium">{pick(edit.title_my, edit.title_en)}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {pick(edit.subtitle_my, edit.subtitle_en)}
-                    </p>
                   </section>
                 )}
                 {issue && (
@@ -563,6 +628,9 @@ export function Promotions(scope: AdminScope) {
             <AlertDialogTitle>{t("common.delete")}</AlertDialogTitle>
             <AlertDialogDescription>
               {remove && t("admin.promo_delete", { name: pick(remove.title_my, remove.title_en) })}
+              {remove && remove.id === live?.id && (
+                <strong className="mt-2 block">{replacement(remove.id)}</strong>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {issue && (

@@ -15,11 +15,6 @@
   &:is(.dark *) {
     @slot;
   }
-  @media (prefers-color-scheme: dark) {
-    &:is(:root:not(.light) *) {
-      @slot;
-    }
-  }
 }
 
 @theme inline {
@@ -405,7 +400,7 @@ select {
 /* Shared physical bar dimensions: POS never covers the phone navigation. */
 :root {
   --floating-nav-gap: 0.625rem;
-  --floating-nav-padded-height: 4rem;
+  --floating-nav-padded-height: max(52px, 3.25rem);
   --floating-nav-inner-inset: 0.25rem;
   --floating-nav-bottom: calc(
     var(--floating-nav-gap) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
@@ -560,11 +555,6 @@ select {
 .dark {
   @apply dark-theme;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    @apply dark-theme;
-  }
-}
 /* Solid gold badges use dark ink in both palettes. Soft gold notices inherit their theme ink. */
 .bg-gold {
   --gold-foreground: #202820;
@@ -701,9 +691,14 @@ html:lang(en) .homepage-hero-copy h1 {
     display: none;
   }
   .floating-bottom-nav {
-    inset-inline-start: max(var(--floating-nav-gap), env(safe-area-inset-left, 0px));
+    /* Compensate for a classic scrollbar when moving between long and short pages. */
+    inset-inline-start: calc(
+      100vw - 100% + max(var(--floating-nav-gap), env(safe-area-inset-left, 0px))
+    );
     inset-inline-end: max(var(--floating-nav-gap), env(safe-area-inset-right, 0px));
     bottom: var(--floating-nav-bottom);
+    max-width: clamp(14rem, 60vw, 16rem);
+    margin-inline: auto;
     background: transparent;
   }
   .floating-bottom-nav::before {
@@ -728,17 +723,7 @@ html:lang(en) .homepage-hero-copy h1 {
   }
   .floating-nav-tab {
     height: calc(var(--floating-nav-padded-height) - 2 * var(--floating-nav-inner-inset));
-    font-size: 0.6875rem;
-    line-height: 1rem;
-  }
-  .floating-nav-tab[data-selected]::after {
-    content: "";
-    position: absolute;
-    bottom: 0.25rem;
-    inline-size: 1.5rem;
-    block-size: 2px;
-    border-radius: 1px;
-    background: currentColor;
+    min-height: 44px;
   }
 }
 .homepage-shop {
@@ -794,5 +779,118 @@ html:lang(en) .homepage-hero-copy h1 {
   }
   .homepage-hero-copy h1 {
     font-size: 1.875rem;
+  }
+}
+
+.home-sticky-row {
+  position: sticky;
+  top: var(--home-header-height, var(--shell-header-height));
+  z-index: 20;
+  background: var(--page-canvas);
+}
+
+@media (width < 768px) {
+  .home-feed-tabs a {
+    white-space: nowrap;
+  }
+  .home-feed-tabs:lang(my) a {
+    font-size: 0.8125rem;
+  }
+  @media (width < 380px) {
+    .home-feed-tabs {
+      flex-wrap: wrap;
+    }
+    .home-feed-tabs:lang(my) a {
+      white-space: normal;
+      flex-basis: 22%;
+    }
+  }
+}
+
+@media (width >= 768px) {
+  .mobile-home-shell .site-header {
+    background: var(--card);
+  }
+  .mobile-home-shell .page-main {
+    padding-top: 0.75rem;
+  }
+  .market-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.875rem;
+    height: 2.875rem;
+    border-radius: 50%;
+    color: var(--muted-foreground);
+  }
+  .market-icon:is(:hover, :focus-visible, [data-state="open"]) {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .market-icon:focus-visible {
+    outline: 2px solid var(--ring);
+  }
+  :is(.market-icon, .market-filter):not([data-state="open"]):is(:hover, :focus-visible)::after {
+    content: attr(data-hint);
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    z-index: 1;
+    padding: 0.375rem 0.75rem;
+    color: var(--background);
+    background: var(--foreground);
+    border-radius: 0.625rem;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    pointer-events: none;
+  }
+  .customer-topbar:has([data-hint]:hover) [data-hint]:focus-visible:not(:hover)::after {
+    display: none;
+  }
+  .market-icon:last-child::after {
+    right: 0;
+  }
+  [data-desktop-banner] {
+    border-radius: 1.5rem;
+  }
+  [data-desktop-banner] [data-banner-copy] {
+    background: linear-gradient(
+      90deg,
+      rgb(247 253 239 / 72%),
+      rgb(247 253 239 / 45%) 30%,
+      transparent 53%
+    );
+    padding: 1rem 57% 1rem 6%;
+    gap: 1rem;
+  }
+  [data-desktop-banner] h2 {
+    color: #074119;
+    font-size: clamp(2rem, 4vw, 3.5rem);
+  }
+  [data-desktop-banner]:lang(my) h2 {
+    font-size: clamp(1.5rem, 3.2vw, 2.65rem);
+  }
+  [data-desktop-banner] a {
+    color: #fff;
+    background: #006b2d;
+    font-size: 1rem;
+    min-height: 2.875rem;
+    padding-inline: 1.5rem;
+    gap: 1rem;
+  }
+  [data-desktop-banner] a svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+@media (768px <= width < 1024px) {
+  .customer-topbar {
+    gap: 0.5rem;
+  }
+  .customer-topbar > div:first-child {
+    max-width: 8.5rem;
+  }
+  .market-icon {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }

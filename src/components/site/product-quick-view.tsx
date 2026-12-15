@@ -18,11 +18,13 @@ import { useAddToCart } from "./cards";
 export function ProductQuickView({
   id,
   shopId,
+  home = false,
   preview,
   onClose,
 }: {
   id: string | undefined;
   shopId: string;
+  home?: boolean;
   /** The card that was tapped, shown at once while the current product is re-read. */
   preview?: Product | null;
   onClose: () => void;
@@ -31,10 +33,12 @@ export function ProductQuickView({
     <Dialog open={Boolean(id)} onOpenChange={(open) => !open && onClose()}>
       {id && (
         <DialogContent
+          onCloseAutoFocus={home ? (e) => e.preventDefault() : undefined}
           aria-describedby={undefined}
           className="bottom-0 left-0 top-auto flex max-h-[88dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-b-none p-0 max-md:data-[state=closed]:zoom-out-100 max-md:data-[state=closed]:slide-out-to-bottom max-md:data-[state=open]:zoom-in-100 max-md:data-[state=open]:slide-in-from-bottom md:bottom-auto md:left-[50%] md:top-[50%] md:max-h-[85dvh] md:w-[calc(100%-2rem)] md:max-w-3xl md:translate-x-[-50%] md:translate-y-[-50%] md:rounded-2xl"
         >
           <QuickViewBody
+            home={home}
             key={id}
             id={id}
             shopId={shopId}
@@ -49,10 +53,12 @@ export function ProductQuickView({
 function QuickViewBody({
   id,
   shopId,
+  home = false,
   preview,
 }: {
   id: string;
   shopId: string;
+  home?: boolean;
   preview: Product | null;
 }) {
   const { t, lang } = useApp();
@@ -85,13 +91,26 @@ function QuickViewBody({
   return (
     <>
       {dialog}
+      {home && <div className="mx-auto my-3 h-1.5 w-12 rounded-full bg-muted-foreground/50" />}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-5">
-        <DialogTitle className="mb-3 break-words pr-10 text-lg font-bold text-heading md:text-xl">
-          {p.name}
-        </DialogTitle>
-        <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] md:gap-6">
+        {!home && (
+          <DialogTitle className="mb-3 break-words pr-10 text-lg font-bold text-heading md:text-xl">
+            {p.name}
+          </DialogTitle>
+        )}
+        <div
+          className={cn(
+            home && "grid-cols-[42%_minmax(0,1fr)]",
+            "grid min-w-0 gap-4 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] md:gap-6",
+          )}
+        >
           <div className="min-w-0 space-y-2">
-            <div className="h-44 w-full overflow-hidden rounded-2xl border border-hairline bg-surface p-2 md:aspect-square md:h-auto">
+            <div
+              className={cn(
+                home ? "aspect-square" : "h-44",
+                "w-full overflow-hidden rounded-2xl border border-hairline bg-surface p-2 md:aspect-square md:h-auto",
+              )}
+            >
               <MediaImg
                 path={p.images[img]}
                 alt={p.name}
@@ -120,6 +139,12 @@ function QuickViewBody({
             )}
           </div>
           <div className="min-w-0 space-y-3">
+            {home && (
+              <>
+                <DialogTitle className="wrap-anywhere text-lg leading-snug">{p.name}</DialogTitle>
+                <p className="wrap-anywhere text-sm text-muted-foreground">{p.shops.name}</p>
+              </>
+            )}
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-2xl font-bold tabular-nums text-price">
                 {formatMMK(effectivePrice(p), lang)}
@@ -147,7 +172,7 @@ function QuickViewBody({
               />
               {out ? t("product.out_of_stock") : t("product.in_stock")}
             </p>
-            {p.description && (
+            {!home && p.description && (
               <p className="line-clamp-4 whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
                 {p.description}
               </p>
@@ -182,14 +207,16 @@ function QuickViewBody({
                 </div>
               </div>
             )}
-            <Link
-              to="/p/$id"
-              params={{ id: p.id }}
-              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline"
-            >
-              {t("product.full_details")}
-              <ChevronRight aria-hidden className="size-4 shrink-0" />
-            </Link>
+            {!home && (
+              <Link
+                to="/p/$id"
+                params={{ id: p.id }}
+                className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline"
+              >
+                {t("product.full_details")}
+                <ChevronRight aria-hidden className="size-4 shrink-0" />
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -197,13 +224,24 @@ function QuickViewBody({
         <Button
           size="lg"
           variant={out ? "secondary" : "default"}
-          className="min-h-12 w-full"
+          className={cn("min-h-12 w-full", home && "rounded-full")}
           disabled={out}
           onClick={() => add(p, count)}
         >
           {!out && <ShoppingCart aria-hidden className="size-5" />}
           {out ? t("product.out_of_stock") : t("product.add_to_cart")}
         </Button>
+        {home && (
+          <Button
+            variant="outline"
+            asChild
+            className="mt-2 min-h-11 w-full rounded-full border-primary text-primary"
+          >
+            <Link to="/p/$id" params={{ id: p.id }}>
+              {t("product.full_details")}
+            </Link>
+          </Button>
+        )}
       </div>
     </>
   );
