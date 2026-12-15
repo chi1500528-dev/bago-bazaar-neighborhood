@@ -108,7 +108,8 @@ These are future follow-ups, not work authorized during documentation cleanup:
 
 - [ ] Owner-provided support contact; preserve Help/Contact entry points. **Waiting for owner-approved content.**
 - [x] Privacy section 6 rewritten for the Google Cloud deployment; app-owned Lovable error forwarding and privacy link removed. Account opens inside My Shop and Admin (`/merchant/account`, `/admin/account`).
-- [ ] Homepage banner upload: not reproduced with a valid small WebP against stubbed storage; errors now name the step. **Waiting for the owner's retry message or an isolated storage environment** — no policy change made.
+- [x] Homepage banner upload policy correction: owner approved removing the insert-time metadata check; applied to the shared database with admin role, own banner folder, private bucket and 5 MiB limit preserved. Read-only regression checks kept in `supabase/tests/banner-upload-policy.sql`.
+- [ ] Homepage banner real upload verification: waiting for owner retry or an isolated Storage environment. No production upload performed; current banner unchanged. Earlier matching-size PNG tests used a reconstructed file, not the original PNG, and do not verify that original file.
 - [ ] Shipping addresses and Help/Legal rows opened from a workspace Account still open Marketplace pages. **Waiting for owner decision.**
 - [ ] Owner-approved Terms and Privacy content; preserve current Account links. **Waiting for owner-approved content.**
 - [ ] Starter catalog/template content review by local Burmese-speaking shop owners; do not fabricate or seed unapproved content.
