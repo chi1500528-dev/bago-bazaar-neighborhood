@@ -1,7 +1,5 @@
 import { CategoryTurn } from "./category-turn";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { CategoryObject, ObjectPaints } from "./category-object";
-import "./category-motion.css";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
@@ -30,50 +28,26 @@ export function CategoryRail() {
     );
   if (!top?.length) return null;
   return (
-    <>
-      {showObjects && <ObjectPaints />}
-      <ScrollRail restorationId="home-categories" className="items-center gap-5 py-1 lg:gap-8">
-        {top.map((c) => {
-          const pilot = c.slug === "food" || c.slug === "baby" || c.slug === "beauty";
-          const original = <CategoryArtwork slug={c.slug} icon={c.icon} customPath={c.image_url} />;
-          return (
-            <Link
-              key={c.id}
-              onPointerEnter={(e) => {
-                if (showObjects && e.pointerType === "mouse")
-                  e.currentTarget.dataset["playing"] = "true";
-              }}
-              onPointerLeave={(e) => {
-                delete e.currentTarget.dataset["playing"];
-              }}
-              onPointerCancel={(e) => {
-                delete e.currentTarget.dataset["playing"];
-              }}
-              to="/c/$slug"
-              params={{ slug: c.slug }}
-              className="flex shrink-0 snap-start items-center gap-2 rounded-full text-sm font-semibold hover:text-primary focus-visible:ring-2 focus-visible:ring-inset lg:text-base"
-            >
-              {pilot ? (
-                <span className="block size-12 lg:size-14">
-                  <CategoryTurn slug={c.slug} motion={showObjects} />
-                </span>
-              ) : (
-                <span className="grid size-12 place-items-center overflow-hidden rounded-full bg-card text-primary lg:size-14">
-                  {showObjects ? (
-                    <CategoryObject slug={c.slug}>{original}</CategoryObject>
-                  ) : (
-                    original
-                  )}
-                </span>
-              )}
-              <span className="max-w-32 wrap-anywhere leading-snug">
-                {pick(c.name_my, c.name_en)}
-              </span>
-            </Link>
-          );
-        })}
-      </ScrollRail>
-    </>
+    <ScrollRail restorationId="home-categories" className="items-center gap-5 py-1 lg:gap-8">
+      {top.map((c) => {
+        const original = <CategoryArtwork slug={c.slug} icon={c.icon} customPath={c.image_url} />;
+        return (
+          <Link
+            key={c.id}
+            to="/c/$slug"
+            params={{ slug: c.slug }}
+            className="flex shrink-0 snap-start items-center gap-2 rounded-full text-sm font-semibold hover:text-primary focus-visible:ring-2 focus-visible:ring-inset lg:text-base"
+          >
+            <span className="block size-12 lg:size-14">
+              <CategoryTurn key={c.slug} slug={c.slug} motion={showObjects} fallback={original} />
+            </span>
+            <span className="max-w-32 wrap-anywhere leading-snug">
+              {pick(c.name_my, c.name_en)}
+            </span>
+          </Link>
+        );
+      })}
+    </ScrollRail>
   );
 }
 export function DirectoryHeading({ following }: { following: boolean }) {

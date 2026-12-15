@@ -6,6 +6,10 @@
   pointer-events: none;
   --disc: #d9dfc3;
 }
+.category-turn[data-object="food"],
+.category-turn[data-object="baby"] {
+  --turn-scale: 1.115;
+}
 .category-turn[data-object="baby"] {
   --disc: #efdbbf;
 }
@@ -48,6 +52,6 @@
     transform: scale(0);
   }
   [data-playing="true"]:hover .turn-product {
-    transform: scale(1.115);
+    transform: scale(var(--turn-scale, 1.17));
   }
 }
