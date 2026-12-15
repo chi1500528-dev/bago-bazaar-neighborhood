@@ -24,3 +24,12 @@ export function workspaceForPath(path: string, roles: readonly string[]): Worksp
   if (isAdminPath(path) && allowed.includes("admin")) return "admin";
   return "market";
 }
+
+/** Account stays inside the workspace it was opened from; only the switcher changes workspace. */
+export function accountPath(workspace: Workspace) {
+  return workspace === "shop"
+    ? ("/merchant/account" as const)
+    : workspace === "admin"
+      ? ("/admin/account" as const)
+      : ("/account" as const);
+}

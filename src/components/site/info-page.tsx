@@ -84,11 +84,6 @@ export function LegalPage({
             </p>
           )}
           {section.email && <SupportEmailLink />}
-          {section.lovablePrivacy && (
-            <a href="https://lovable.dev/privacy" className="inline-flex min-h-11 items-center text-primary underline">
-              {t("legal.lovable_privacy")}
-            </a>
-          )}
         </section>
       ))}
     </article>

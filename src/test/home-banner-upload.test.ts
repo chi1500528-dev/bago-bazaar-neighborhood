@@ -30,3 +30,11 @@ it("accepts a 5 MiB banner and rejects oversized or empty images before upload",
   expect(upload).toHaveBeenCalledTimes(1);
   expect(upload.mock.calls[0]?.[1]).toBe(image);
 });
+
+it("reports a storage failure as an upload failure without the server's wording", async () => {
+  vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue({ close: vi.fn() }));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  upload.mockResolvedValueOnce({ error: { message: "new row violates row-level security policy" } });
+  const image = new File([new Uint8Array(2500)], "ad.webp", { type: "image/webp" });
+  await expect(uploadMedia("admin", image, true)).rejects.toThrow(/^upload-failed$/);
+});

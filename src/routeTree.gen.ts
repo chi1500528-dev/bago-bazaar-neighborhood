@@ -28,7 +28,9 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WishlistRouteImport } from './routes/wishlist'
+import { Route as AdminAccountRouteImport } from './routes/admin_.account'
 import { Route as CSlugRouteImport } from './routes/c.$slug'
+import { Route as MerchantAccountRouteImport } from './routes/merchant_.account'
 import { Route as OrdersIndexRouteImport } from './routes/orders.index'
 import { Route as OrdersIdRouteImport } from './routes/orders.$id'
 import { Route as PIdRouteImport } from './routes/p.$id'
@@ -131,9 +133,19 @@ const WishlistRoute = WishlistRouteImport.update({
   path: '/wishlist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminAccountRoute = AdminAccountRouteImport.update({
+  id: '/admin_/account',
+  path: '/admin/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CSlugRoute = CSlugRouteImport.update({
   id: '/c/$slug',
   path: '/c/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MerchantAccountRoute = MerchantAccountRouteImport.update({
+  id: '/merchant_/account',
+  path: '/merchant/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrdersIndexRoute = OrdersIndexRouteImport.update({
@@ -187,7 +199,9 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
+  '/admin/account': typeof AdminAccountRoute
   '/c/$slug': typeof CSlugRoute
+  '/merchant/account': typeof MerchantAccountRoute
   '/orders/$id': typeof OrdersIdRoute
   '/p/$id': typeof PIdRoute
   '/receipt/$id': typeof ReceiptIdRoute
@@ -215,7 +229,9 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
+  '/admin/account': typeof AdminAccountRoute
   '/c/$slug': typeof CSlugRoute
+  '/merchant/account': typeof MerchantAccountRoute
   '/orders/$id': typeof OrdersIdRoute
   '/p/$id': typeof PIdRoute
   '/receipt/$id': typeof ReceiptIdRoute
@@ -244,7 +260,9 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
+  '/admin_/account': typeof AdminAccountRoute
   '/c/$slug': typeof CSlugRoute
+  '/merchant_/account': typeof MerchantAccountRoute
   '/orders/$id': typeof OrdersIdRoute
   '/p/$id': typeof PIdRoute
   '/receipt/$id': typeof ReceiptIdRoute
@@ -274,7 +292,9 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/wishlist'
+    | '/admin/account'
     | '/c/$slug'
+    | '/merchant/account'
     | '/orders/$id'
     | '/p/$id'
     | '/receipt/$id'
@@ -302,7 +322,9 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/wishlist'
+    | '/admin/account'
     | '/c/$slug'
+    | '/merchant/account'
     | '/orders/$id'
     | '/p/$id'
     | '/receipt/$id'
@@ -330,7 +352,9 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/wishlist'
+    | '/admin_/account'
     | '/c/$slug'
+    | '/merchant_/account'
     | '/orders/$id'
     | '/p/$id'
     | '/receipt/$id'
@@ -359,7 +383,9 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   WishlistRoute: typeof WishlistRoute
+  AdminAccountRoute: typeof AdminAccountRoute
   CSlugRoute: typeof CSlugRoute
+  MerchantAccountRoute: typeof MerchantAccountRoute
   OrdersIdRoute: typeof OrdersIdRoute
   PIdRoute: typeof PIdRoute
   ReceiptIdRoute: typeof ReceiptIdRoute
@@ -503,11 +529,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WishlistRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/account': {
+      id: '/admin_/account'
+      path: '/admin/account'
+      fullPath: '/admin/account'
+      preLoaderRoute: typeof AdminAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/c/$slug': {
       id: '/c/$slug'
       path: '/c/$slug'
       fullPath: '/c/$slug'
       preLoaderRoute: typeof CSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/merchant_/account': {
+      id: '/merchant_/account'
+      path: '/merchant/account'
+      fullPath: '/merchant/account'
+      preLoaderRoute: typeof MerchantAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/orders/': {
@@ -575,7 +615,9 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   WishlistRoute: WishlistRoute,
+  AdminAccountRoute: AdminAccountRoute,
   CSlugRoute: CSlugRoute,
+  MerchantAccountRoute: MerchantAccountRoute,
   OrdersIdRoute: OrdersIdRoute,
   PIdRoute: PIdRoute,
   ReceiptIdRoute: ReceiptIdRoute,

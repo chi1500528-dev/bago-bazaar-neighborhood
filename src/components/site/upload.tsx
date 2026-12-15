@@ -39,7 +39,7 @@ export function ImageField({
     } catch (e) {
       toast.error(
         banner
-          ? t((e as Error).message === "invalid-banner" ? "feed.invalid" : "err.generic")
+          ? t((e as Error).message === "invalid-banner" ? "feed.invalid" : "feed.upload_failed")
           : (e as Error).message,
       );
     } finally {

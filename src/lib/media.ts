@@ -81,12 +81,15 @@ export async function uploadMedia(userId: string, file: File, banner = false) {
       !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
       file.size === 0 ||
       file.size > 5 * 1024 * 1024
-    )
+    ) {
+      console.warn("[banner] file rejected before upload", { type: file.type, size: file.size });
       throw new Error("invalid-banner");
+    }
     try {
       const bitmap = await createImageBitmap(file);
       bitmap.close();
-    } catch {
+    } catch (cause) {
+      console.warn("[banner] image could not be read", { type: file.type, size: file.size, cause });
       throw new Error("invalid-banner");
     }
   }
@@ -103,6 +106,13 @@ export async function uploadMedia(userId: string, file: File, banner = false) {
     contentType: isWebp ? "image/webp" : file.type,
     cacheControl: "31536000",
   });
-  if (error) throw error;
+  if (error) {
+    // Banner uploads report the step, never the server's wording; details stay in the console.
+    if (banner) {
+      console.error("[banner] storage upload failed", error);
+      throw new Error("upload-failed");
+    }
+    throw error;
+  }
   return path;
 }

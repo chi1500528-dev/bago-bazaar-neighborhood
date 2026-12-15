@@ -30,6 +30,7 @@ import {
   isAdminPath,
   isShopPath,
   workspaceForPath,
+  accountPath,
   type Workspace,
 } from "@/lib/domain/workspace";
 import { Button } from "@/components/ui/button";
@@ -180,7 +181,13 @@ function SearchBox({
  * Signed-in accounts go straight to the Account page. Guests keep the sign-in link, with the
  * language and appearance choices on the shopping header.
  */
-function AccountMenu({ customer = false }: { customer?: boolean }) {
+function AccountMenu({
+  customer = false,
+  workspace = "market",
+}: {
+  customer?: boolean;
+  workspace?: Workspace;
+}) {
   const { session, t } = useApp();
   const iconClass =
     "market-icon grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring md:border md:border-hairline md:bg-card md:shadow-marketplace";
@@ -197,7 +204,7 @@ function AccountMenu({ customer = false }: { customer?: boolean }) {
         <ShoppingIcon name="account" />
       </Link>
     ) : (
-      <Link to="/account" aria-label={t("nav.account")} className={plainClass}>
+      <Link to={accountPath(workspace)} aria-label={t("nav.account")} className={plainClass}>
         <User className="size-4" /> <span className="hidden sm:inline">{t("nav.account")}</span>
       </Link>
     );
@@ -356,7 +363,7 @@ function WorkspaceHeader({ workspace }: { workspace: "shop" | "admin" | "pending
         </div>
         <nav className="ml-auto flex shrink-0 items-center gap-1">
           {workspace !== "pending" && <WorkspaceSwitcher active={workspace} />}
-          {workspace !== "pending" && <AccountMenu />}
+          {workspace !== "pending" && <AccountMenu workspace={workspace} />}
         </nav>
       </div>
     </header>
@@ -494,7 +501,7 @@ export function BottomNav() {
   );
 }
 
-export function Footer() {
+export function Footer({ workspace = "market" }: { workspace?: Workspace } = {}) {
   const { t } = useApp();
   return (
     <footer className="relative z-10 mt-5 hidden bg-forest text-forest-foreground md:block [&_a:hover]:text-gold">
@@ -505,7 +512,7 @@ export function Footer() {
         </div>
         <ul className="space-y-2 text-sm">
           <li>
-            <Link to="/account" className="hover:text-primary">
+            <Link to={accountPath(workspace)} className="hover:text-primary">
               {t("footer.account")}
             </Link>
           </li>
@@ -579,7 +586,7 @@ export function PageShell({ children }: { children: ReactNode }) {
         {path === "/categories" && <MobileShortcuts selected="categories" />}
         {children}
       </main>
-      <Footer />
+      <Footer workspace={workspace === "pending" ? "market" : workspace} />
       {market && <BottomNav />}
     </div>
   );

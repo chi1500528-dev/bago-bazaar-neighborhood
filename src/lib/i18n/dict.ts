@@ -385,6 +385,7 @@ const my = {
   "feed.ctaEn": "ခလုတ်စာသား (အင်္ဂလိပ်)",
   "feed.explore": "ဆိုင်များကြည့်ရန်",
   "feed.invalid": "ပုံဖိုင် (JPEG၊ PNG၊ WebP) 5 MB အထိသာ တင်ပါ။",
+  "feed.upload_failed": "ပုံကို တင်၍ မရပါ။ မည်သည့်အရာမျှ မပြောင်းလဲပါ။ ထပ်ကြိုးစားပါ။",
   "feed.standby": "အရန်ဘန်နာ",
   "language.my": "မြန်မာ",
   "language.en": "English",
@@ -937,7 +938,6 @@ const my = {
   "guest.private_link": "သီးသန့်အော်ဒါလင့်ခ်ကို သိမ်းထားပါ။ ပျောက်သွားပါက ဆိုင်ကို ဆက်သွယ်ပါ။",
   "guest.link_pending":
     "သီးသန့်လင့်ခ်နှင့် အော်ဒါတင်ခြင်း မစတင်ရသေးပါ။ သီးခြား အတည်ပြုချက် လိုအပ်ပါသည်။",
-  "legal.lovable_privacy": "Lovable ၏ ကိုယ်ရေးအချက်အလက်မူဝါဒ",
   "legal.draft_notice":
     "မူကြမ်း — ပိုင်ရှင် စစ်ဆေးအတည်ပြုရန် စောင့်ဆိုင်းနေသည်။ အပြီးသတ် မူဝါဒ မဟုတ်သေးပါ။",
 };
@@ -1323,6 +1323,7 @@ const en: Record<TKey, string> = {
   "feed.ctaEn": "Button label (English)",
   "feed.explore": "Explore shops",
   "feed.invalid": "Upload a valid JPEG, PNG or WebP up to 5 MB.",
+  "feed.upload_failed": "The image could not be uploaded. Nothing was changed. Please try again.",
   "feed.standby": "Standby banner",
   "language.my": "မြန်မာ",
   "language.en": "English",
@@ -1874,7 +1875,6 @@ const en: Record<TKey, string> = {
   "guest.private_link": "Save your private order link. If you lose it, contact the shop.",
   "guest.link_pending":
     "Private links and order placement are not active yet. Separate approval is required.",
-  "legal.lovable_privacy": "Lovable’s privacy policy",
   "legal.draft_notice": "Draft — awaiting owner review. Not yet the final policy.",
 };
 
@@ -1898,7 +1898,6 @@ export type LegalSection = {
   pending?: string;
   /** Show the support email link under this section. */
   email?: boolean;
-  lovablePrivacy?: boolean;
 };
 export type LegalCopy = { title: string; sections: LegalSection[] };
 
@@ -2104,14 +2103,11 @@ export const privacy: Record<"my" | "en", LegalCopy> = {
         email: true,
       },
       {
-        heading: "6. Site visits and hosting",
+        heading: "6. Hosting and browser storage",
         body: [
-          "Lovable's visitor analytics uses no cookies, stores nothing on your device, does not keep IP addresses and does not identify visitors. Lovable collects this data for us. Lovable's privacy policy explains how it handles it.",
-          "It records pages visited, where visitors came from, country, browser, operating system and device type, time on page, page speed, errors and clicks. Detailed data is kept for 90 days and daily summaries for a year.",
-          "We record clicks for every visitor, unless your browser sends a Global Privacy Control signal. We count basic visit statistics for every visitor: pages visited, time on page, page speed and errors. This uses no cookies and doesn't identify you.",
-          "Our hosting provider sets one strictly necessary cookie. It makes sure every page you load comes from the same version of the site. It holds no information about you and expires within 7 days.",
+          "The public Bago Market site is hosted on Google Cloud.",
+          "Your browser's storage on this device remembers your sign-in, your language, your appearance setting and your cart, so they are still there the next time you open Bago Market.",
         ],
-        lovablePrivacy: true,
       },
       {
         heading: "7. Contact",
@@ -2168,14 +2164,11 @@ export const privacy: Record<"my" | "en", LegalCopy> = {
         email: true,
       },
       {
-        heading: "၆။ ဝက်ဘ်ဆိုက် အသုံးပြုမှုနှင့် hosting",
+        heading: "၆။ Hosting နှင့် ဘရောက်ဇာတွင် သိမ်းဆည်းမှု",
         body: [
-          "Lovable ၏ လာရောက်အသုံးပြုမှု စာရင်းကောက်ခြင်းသည် cookie မသုံးပါ။ သင့်စက်တွင် မည်သည့်အချက်အလက်မျှ မသိမ်းပါ။ IP လိပ်စာများကို မသိမ်းထားပါ၊ လာရောက်သူကို မည်သူဖြစ်ကြောင်း မသတ်မှတ်ပါ။ Lovable က ကျွန်ုပ်တို့အတွက် ဤအချက်အလက်များကို ကောက်ယူပါသည်။ ကိုင်တွယ်ပုံကို Lovable ၏ ကိုယ်ရေးအချက်အလက်မူဝါဒတွင် ရှင်းပြထားပါသည်။",
-          "ကြည့်ရှုသောစာမျက်နှာများ၊ လာရောက်ရာနေရာ၊ နိုင်ငံ၊ ဘရောက်ဇာ၊ လည်ပတ်စနစ်၊ စက်အမျိုးအစား၊ ကြာချိန်၊ စာမျက်နှာဖွင့်နှုန်း၊ အမှားများနှင့် နှိပ်မှုများကို မှတ်တမ်းတင်ပါသည်။ အသေးစိတ်အချက်အလက်ကို ရက် ၉၀၊ နေ့စဉ်အကျဉ်းချုပ်ကို တစ်နှစ် သိမ်းထားပါသည်။",
-          "ဘရောက်ဇာက Global Privacy Control အချက်ပြခြင်း မရှိပါက လာရောက်သူတိုင်း၏ နှိပ်မှုများကို မှတ်တမ်းတင်ပါသည်။ အခြေခံစာရင်းများဖြစ်သော ကြည့်ရှုသောစာမျက်နှာ၊ ကြာချိန်၊ ဖွင့်နှုန်းနှင့် အမှားများကို လူတိုင်းအတွက် ကောက်ယူပါသည်။ Cookie မသုံးဘဲ သင့်ကို မည်သူဖြစ်ကြောင်း မသတ်မှတ်ပါ။",
-          "Hosting ပေးသူက လိုအပ်သော cookie တစ်ခုကို သတ်မှတ်ပါသည်။ သင်ဖွင့်သော စာမျက်နှာတိုင်းသည် ဝက်ဘ်ဆိုက်၏ မူတစ်ခုတည်းမှ ဖြစ်စေရန် အသုံးပြုပါသည်။ သင့်အကြောင်း မည်သည့်အချက်အလက်မျှ မပါဘဲ ၇ ရက်အတွင်း သက်တမ်းကုန်ပါသည်။",
+          "ပဲခူးဈေး အများသုံးဝက်ဘ်ဆိုက်ကို Google Cloud ပေါ်တွင် တင်ထားပါသည်။",
+          "ဤစက်ရှိ သင့်ဘရောက်ဇာ၏ သိမ်းဆည်းရာနေရာသည် သင့်အကောင့်ဝင်ထားမှု၊ ဘာသာစကား၊ အမြင်အပြင် ရွေးချယ်မှုနှင့် ခြင်းတို့ကို မှတ်ထားပေးသဖြင့် ပဲခူးဈေးကို နောက်တစ်ကြိမ်ဖွင့်သည့်အခါ ဆက်လက်ရှိနေပါမည်။",
         ],
-        lovablePrivacy: true,
       },
       {
         heading: "၇။ ဆက်သွယ်ရန်",

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { availableWorkspaces, workspaceForPath } from "@/lib/domain/workspace";
+import { accountPath, availableWorkspaces, workspaceForPath } from "@/lib/domain/workspace";
 import { catalogFiltersFromSearch, catalogSortFromSearch } from "@/lib/catalog";
 
 it("offers My Shop only to merchant accounts and Admin only to admin accounts", () => {
@@ -35,4 +35,15 @@ it("restores shop filters from the address and ignores anything unexpected", () 
   expect(catalogSortFromSearch("price_asc")).toBe("price_asc");
   expect(catalogSortFromSearch("relevance")).toBeUndefined();
   expect(catalogSortFromSearch("drop table")).toBeUndefined();
+});
+
+it("keeps Account inside the workspace it was opened from, with the same role rule", () => {
+  expect(accountPath("market")).toBe("/account");
+  expect(accountPath("shop")).toBe("/merchant/account");
+  expect(accountPath("admin")).toBe("/admin/account");
+  expect(workspaceForPath("/merchant/account", ["merchant"])).toBe("shop");
+  expect(workspaceForPath("/admin/account", ["admin"])).toBe("admin");
+  expect(workspaceForPath("/merchant/account", ["customer"])).toBe("market");
+  expect(workspaceForPath("/admin/account", ["merchant"])).toBe("market");
+  expect(workspaceForPath("/account", ["merchant", "admin"])).toBe("market");
 });
