@@ -144,10 +144,16 @@ it.each([
     });
     const button = (key: TKey) => screen.findByRole("button", { name: t(key) });
     let page = mount(<Home tab="shops" />);
-    expect(screen.getByRole("navigation").textContent).toBe(
+    const rows = screen.getAllByRole("navigation");
+    expect(rows).toHaveLength(layout === "mobile" ? 2 : 1);
+    if (layout === "mobile") {
+      expect(rows[0].textContent).toBe(
+        t("feed.discover") + t("feed.shops") + t("nav.categories") + t("feed.saved"),
+      );
+    }
+    expect(rows[rows.length - 1].textContent).toBe(
       t("feed.all") + t("feed.featured") + t("feed.following"),
     );
-    expect(screen.queryByText(t("feed.discover"))).toBeNull();
     fireEvent.click(await button("feed.follow"));
     await waitFor(() => expect(fail).toBe(false));
     await waitFor(() =>

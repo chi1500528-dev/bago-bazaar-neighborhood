@@ -1,3 +1,4 @@
+import { MobileShortcuts } from "./mobile-shortcuts";
 import { isDirectoryTab } from "@/lib/domain/mobile-home";
 import { AccountPreferences, DesktopUtilities, CustomerUpdates } from "./desktop-tools";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -716,10 +717,13 @@ export function PageShell({ children }: { children: ReactNode }) {
     >
       <Header
         key={market ? (mobileHome ? "home" : "shared") : workspace}
-        mobileHome={mobileHome}
+        mobileHome={mobileHome || path === "/categories"}
         workspace={workspace}
       />
-      <main className="page-main container-page min-w-0 flex-1 pb-8">{children}</main>
+      <main className="page-main container-page min-w-0 flex-1 pb-8">
+        {path === "/categories" && <MobileShortcuts selected="categories" />}
+        {children}
+      </main>
       <Footer />
       {market && <BottomNav />}
     </div>
