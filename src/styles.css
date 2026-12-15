@@ -894,3 +894,12 @@ html:lang(en) .homepage-hero-copy h1 {
     height: 2.75rem;
   }
 }
+
+/* Phones: stop the page from rubber-banding past its top and bottom in Marketplace and My Shop.
+   The document is the scroll container, so the rule sits on the root; scrolling itself, sticky
+   rows and horizontal swipes are untouched. */
+@media (width < 768px) {
+  html:has(.shell-contain-y) {
+    overscroll-behavior-y: none;
+  }
+}

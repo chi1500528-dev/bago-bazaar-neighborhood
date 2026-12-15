@@ -19,7 +19,14 @@ import { useApp } from "@/lib/app-state";
 import { PRODUCT_FIELDS, type Product } from "@/lib/queries";
 import { EmptyState } from "@/components/site/bits";
 import { ProductCard, useAddToCart } from "@/components/site/cards";
-export function WishlistContent({ onOpen }: { onOpen?: (p: Product) => void }) {
+export function WishlistContent({
+  onOpen,
+  plainHeading = false,
+}: {
+  onOpen?: (p: Product) => void;
+  /** The phone Home Saved tab already names itself, so the title and heart stay for readers only. */
+  plainHeading?: boolean;
+}) {
   const { t, session } = useApp();
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState(false);
@@ -59,12 +66,12 @@ export function WishlistContent({ onOpen }: { onOpen?: (p: Product) => void }) {
       {dialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <Heart className="size-6 text-primary" />
+          <h1 className={plainHeading ? "sr-only" : "flex items-center gap-2 text-2xl font-bold"}>
+            {!plainHeading && <Heart className="size-6 text-primary" />}
             {t("wish.title")}
           </h1>
           {q.data && (
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className={plainHeading ? "text-sm text-muted-foreground" : "mt-1 text-sm text-muted-foreground"}>
               {t("wish.count", { n: q.data.length })}
             </p>
           )}

@@ -147,11 +147,11 @@ it.each([
     const rows = screen.getAllByRole("navigation");
     expect(rows).toHaveLength(layout === "mobile" ? 2 : 1);
     if (layout === "mobile") {
-      expect(rows[0].textContent).toBe(
+      expect(rows[0]?.textContent).toBe(
         t("feed.discover") + t("feed.shops") + t("nav.categories") + t("feed.saved"),
       );
     }
-    expect(rows[rows.length - 1].textContent).toBe(
+    expect(rows.at(-1)?.textContent).toBe(
       t("feed.all") + t("feed.featured") + t("feed.following"),
     );
     fireEvent.click(await button("feed.follow"));

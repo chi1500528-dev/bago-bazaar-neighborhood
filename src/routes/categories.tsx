@@ -75,7 +75,7 @@ function Categories() {
   return (
     <div className="py-3 md:py-4">
       {dialog}
-      <h1 className="mb-3 text-xl font-bold text-heading md:text-2xl">{t("nav.categories")}</h1>
+      <h1 className="mb-3 text-xl font-bold text-heading max-md:sr-only md:text-2xl">{t("nav.categories")}</h1>
       {q.isLoading && (
         <div
           className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4"

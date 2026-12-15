@@ -1,9 +1,9 @@
 import { MobileShortcuts } from "./mobile-shortcuts";
 import { isDirectoryTab } from "@/lib/domain/mobile-home";
-import { AccountPreferences, DesktopUtilities, CustomerUpdates } from "./desktop-tools";
+import { AccountPreferences, DesktopUtilities } from "./desktop-tools";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   Check,
   ChevronDown,
@@ -24,7 +24,6 @@ import { HomeCatalogFilter, MobileHomeSearch } from "./home-search";
 import { useApp } from "@/lib/app-state";
 import { rolesQuery } from "@/lib/roles";
 import { townshipsQuery } from "@/lib/queries";
-import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { authReturnPath } from "@/lib/domain/auth-return";
 import {
@@ -36,7 +35,7 @@ import {
 } from "@/lib/domain/workspace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { playChime, setSoundOn, soundOn, useUnreadCounts } from "@/lib/notify";
+import { useUnreadCounts } from "@/lib/notify";
 import { useWishlistIds } from "@/lib/wishlist";
 
 function Dot({ n }: { n: number }) {
@@ -48,35 +47,12 @@ function Dot({ n }: { n: number }) {
   );
 }
 
-function SoundToggle() {
-  const { t } = useApp();
-  const [on, setOn] = useState(true);
-  return (
-    <DropdownMenuItem
-      onSelect={(e) => {
-        e.preventDefault();
-        const v = !soundOn();
-        setSoundOn(v);
-        setOn(v);
-        if (v) playChime();
-      }}
-      onFocus={() => setOn(soundOn())}
-    >
-      {on ? "🔔 " + t("notify.sound_on") : "🔕 " + t("notify.sound_off")}
-    </DropdownMenuItem>
-  );
-}
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
-  DropdownMenuPortal,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
 
 export function LangSwitch({
@@ -201,136 +177,61 @@ function SearchBox({
   );
 }
 
-function AccountMenu({
-  workspace = false,
-  customer = false,
-}: {
-  workspace?: boolean;
-  customer?: boolean;
-}) {
-  const { session, roles, t } = useApp();
-  const qc = useQueryClient();
-  const navigate = useNavigate();
-  const counts = useUnreadCounts();
-  const isMerchant = roles.includes("merchant");
-  // Shop alerts belong to the workspace switcher once the account has a shop.
-  const total = workspace
-    ? 0
-    : counts.messages + (isMerchant ? 0 : counts.shopMessages + counts.newOrders);
-  if (!session && !customer)
-    return (
+/**
+ * Signed-in accounts go straight to the Account page. Guests keep the sign-in link, with the
+ * language and appearance choices on the shopping header.
+ */
+function AccountMenu({ customer = false }: { customer?: boolean }) {
+  const { session, t } = useApp();
+  const iconClass =
+    "market-icon grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring md:border md:border-hairline md:bg-card md:shadow-marketplace";
+  const plainClass =
+    "inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent";
+  if (session)
+    return customer ? (
       <Link
-        to="/auth"
-        className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent"
+        to="/account"
+        aria-label={t("nav.account")}
+        data-hint={t("nav.account")}
+        className={iconClass}
       >
+        <ShoppingIcon name="account" />
+      </Link>
+    ) : (
+      <Link to="/account" aria-label={t("nav.account")} className={plainClass}>
+        <User className="size-4" /> <span className="hidden sm:inline">{t("nav.account")}</span>
+      </Link>
+    );
+  if (!customer)
+    return (
+      <Link to="/auth" className={plainClass}>
         <User className="size-4" /> <span className="hidden sm:inline">{t("nav.signin")}</span>
       </Link>
     );
   return (
     <DropdownMenu>
-      {customer ? (
-        <DropdownMenuTrigger
-          aria-label={t("nav.account")}
-          data-hint={t("nav.account")}
-          className="market-icon grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring md:border md:border-hairline md:bg-card md:shadow-marketplace"
-        >
-          <ShoppingIcon name="account" />
-        </DropdownMenuTrigger>
-      ) : (
-        <DropdownMenuTrigger className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent">
-          <User className="size-4" /> <span className="hidden sm:inline">{t("nav.account")}</span>
-          {total > 0 && (
-            <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
-              {total}
-            </span>
-          )}
-        </DropdownMenuTrigger>
-      )}
+      <DropdownMenuTrigger
+        aria-label={t("nav.account")}
+        data-hint={t("nav.account")}
+        className={iconClass}
+      >
+        <ShoppingIcon name="account" />
+      </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        sideOffset={customer ? 10 : 4}
-        className={
-          customer
-            ? "max-h-[min(80dvh,var(--radix-dropdown-menu-content-available-height))] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border-hairline bg-card p-4 shadow-lift"
-            : "w-52"
-        }
+        sideOffset={10}
+        className="max-h-[min(80dvh,var(--radix-dropdown-menu-content-available-height))] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border-hairline bg-card p-4 shadow-lift"
       >
-        {customer && (
-          <DropdownMenuLabel className="text-xl font-bold text-heading">
-            {t("nav.account")}
-          </DropdownMenuLabel>
-        )}
-        {!session ? (
-          <DropdownMenuItem asChild className="min-h-11 justify-between text-base">
-            <Link to="/auth">
-              {t("nav.signin")}
-              <ChevronDown className="size-4 -rotate-90" />
-            </Link>
-          </DropdownMenuItem>
-        ) : (
-          <>
-            <DropdownMenuItem asChild>
-              <Link to="/account">{t("account.title")}</Link>
-            </DropdownMenuItem>
-            {!workspace && (
-              <>
-                <DropdownMenuItem asChild>
-                  <Link to="/orders">{t("orders.title")}</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/messages">
-                    {t("chat.title")}
-                    <Dot n={counts.messages} />
-                  </Link>
-                </DropdownMenuItem>
-                {!isMerchant && (
-                  <DropdownMenuItem asChild>
-                    <Link to="/merchant" search={{}}>
-                      {t("nav.merchant")}
-                      <Dot n={counts.shopMessages + counts.newOrders} />
-                    </Link>
-                  </DropdownMenuItem>
-                )}
-              </>
-            )}
-            {customer && isMerchant && (
-              <DropdownMenuItem asChild>
-                <Link to="/merchant" search={{}}>
-                  {t("nav.my_shop")}
-                  <Dot n={counts.shopMessages + counts.newOrders} />
-                </Link>
-              </DropdownMenuItem>
-            )}
-            {customer && roles.includes("admin") && (
-              <DropdownMenuItem asChild>
-                <Link to="/admin">{t("nav.admin")}</Link>
-              </DropdownMenuItem>
-            )}
-            {customer && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>{t("feed.alerts")}</DropdownMenuSubTrigger>
-                <DropdownMenuPortal>
-                  <DropdownMenuSubContent className="w-72 max-w-[90vw] p-3">
-                    <CustomerUpdates messages={counts.messages} />
-                  </DropdownMenuSubContent>
-                </DropdownMenuPortal>
-              </DropdownMenuSub>
-            )}
-            <SoundToggle />
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={async () => {
-                await qc.cancelQueries();
-                qc.clear();
-                await supabase.auth.signOut();
-                navigate({ to: "/auth", replace: true });
-              }}
-            >
-              {t("nav.signout")}
-            </DropdownMenuItem>
-          </>
-        )}
-        {customer && <AccountPreferences />}
+        <DropdownMenuLabel className="text-xl font-bold text-heading">
+          {t("nav.account")}
+        </DropdownMenuLabel>
+        <DropdownMenuItem asChild className="min-h-11 justify-between text-base">
+          <Link to="/auth">
+            {t("nav.signin")}
+            <ChevronDown className="size-4 -rotate-90" />
+          </Link>
+        </DropdownMenuItem>
+        <AccountPreferences />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -360,7 +261,13 @@ export function CartLink() {
  * One switcher for Marketplace, My Shop and Admin. It only lists the workspaces this account
  * may open; the pages themselves and the database still check access on their own.
  */
-function WorkspaceSwitcher({ active }: { active: Workspace }) {
+function WorkspaceSwitcher({
+  active,
+  customer = false,
+}: {
+  active: Workspace;
+  customer?: boolean;
+}) {
   const { roles, t } = useApp();
   const c = useUnreadCounts();
   const offered = availableWorkspaces(roles);
@@ -369,7 +276,6 @@ function WorkspaceSwitcher({ active }: { active: Workspace }) {
   if (offered.length < 2) return null;
   const shopAlerts = merchant ? c.shopMessages + c.newOrders : 0;
   const label = { market: t("workspace.market"), shop: t("nav.my_shop"), admin: t("nav.admin") };
-  const Icon = { market: ShoppingBag, shop: Store, admin: ShieldCheck }[active];
   const row = (id: Workspace, n = 0) => {
     const RowIcon = { market: ShoppingBag, shop: Store, admin: ShieldCheck }[id];
     return (
@@ -388,15 +294,18 @@ function WorkspaceSwitcher({ active }: { active: Workspace }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`${t("workspace.switch")}: ${label[active]}`}
-        className="relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-hairline bg-surface px-2.5 text-sm font-semibold text-primary hover:bg-accent"
+        data-hint={t("workspace.title")}
+        className={
+          customer
+            ? "market-icon relative grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring md:border md:border-hairline md:bg-card md:shadow-marketplace"
+            : "relative grid size-11 shrink-0 place-items-center rounded-xl text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+        }
       >
-        <Icon aria-hidden className="size-4" />
-        <span className="hidden sm:inline">{label[active]}</span>
-        <ChevronDown aria-hidden className="size-3.5" />
+        <ShoppingIcon name="workspace" />
         {active !== "shop" && shopAlerts > 0 && (
           <span
             aria-hidden
-            className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-background bg-gold"
+            className="absolute right-0.5 top-0.5 size-3 rounded-full border-2 border-background bg-gold"
           />
         )}
       </DropdownMenuTrigger>
@@ -448,8 +357,7 @@ function WorkspaceHeader({ workspace }: { workspace: "shop" | "admin" | "pending
         </div>
         <nav className="ml-auto flex shrink-0 items-center gap-1">
           {workspace !== "pending" && <WorkspaceSwitcher active={workspace} />}
-          <LangSwitch />
-          {workspace !== "pending" && <AccountMenu workspace />}
+          {workspace !== "pending" && <AccountMenu />}
         </nav>
       </div>
     </header>
@@ -458,13 +366,25 @@ function WorkspaceHeader({ workspace }: { workspace: "shop" | "admin" | "pending
 
 export function Header({
   mobileHome = false,
+  mobileShortcuts = true,
   workspace = "market",
-}: { mobileHome?: boolean; workspace?: Workspace | "pending" } = {}) {
+}: {
+  mobileHome?: boolean;
+  /** Phone-only Search and Saved shortcuts; separate from `mobileHome`, which adds the search row. */
+  mobileShortcuts?: boolean;
+  workspace?: Workspace | "pending";
+} = {}) {
   if (workspace !== "market") return <WorkspaceHeader workspace={workspace} />;
-  return <MarketHeader mobileHome={mobileHome} />;
+  return <MarketHeader mobileHome={mobileHome} mobileShortcuts={mobileShortcuts} />;
 }
 
-function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
+function MarketHeader({
+  mobileHome,
+  mobileShortcuts,
+}: {
+  mobileHome: boolean;
+  mobileShortcuts: boolean;
+}) {
   const { t, session } = useApp();
   const directory = useRouterState({
     select: (state) =>
@@ -536,7 +456,7 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
             searchOpen && "hidden",
           )}
         >
-          {!mobileHome && (
+          {!mobileHome && mobileShortcuts && (
             <Button
               variant="ghost"
               size="icon"
@@ -549,7 +469,7 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
               <Search />
             </Button>
           )}
-          {!mobileHome && (
+          {!mobileHome && mobileShortcuts && (
             <Link
               to="/wishlist"
               aria-label={
@@ -573,9 +493,11 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
               )}
             </Link>
           )}
+          <WorkspaceSwitcher active="market" customer />
           <AccountMenu customer />
         </nav>
         <DesktopUtilities saved={savedCount}>
+          <WorkspaceSwitcher active="market" customer />
           <AccountMenu customer />
         </DesktopUtilities>
       </div>
@@ -707,17 +629,21 @@ export function PageShell({ children }: { children: ReactNode }) {
   // Each workspace has its own navigation; shopping navigation stays on shopping pages.
   const workspace: Workspace | "pending" = unresolved ? "pending" : workspaceForPath(path, roles);
   const market = workspace === "market";
+  // These pages have their own search or need none, so the phone header drops the shortcuts.
+  const mobileShortcuts = !["/messages", "/cart", "/orders", "/account"].includes(path);
   return (
     <div
       className={cn(
         "relative isolate flex min-h-screen min-w-0 flex-col bg-page-canvas print:bg-transparent",
         mobileHome && "mobile-home-shell",
         !market && "merchant-shell",
+        (market || isShopPath(path)) && "shell-contain-y",
       )}
     >
       <Header
         key={market ? (mobileHome ? "home" : "shared") : workspace}
         mobileHome={mobileHome || path === "/categories"}
+        mobileShortcuts={mobileShortcuts}
         workspace={workspace}
       />
       <main className="page-main container-page min-w-0 flex-1 pb-8">

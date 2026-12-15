@@ -245,7 +245,7 @@ function HomeFeed({ tab = "discover", view, shop, desktop }: Search & { desktop:
   };
   const content =
     tab === "saved" ? (
-      <WishlistContent onOpen={open} />
+      <WishlistContent onOpen={open} plainHeading={!desktop} />
     ) : (
       <ShopList desktop={desktop} tab={tab} open={open} />
     );

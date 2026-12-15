@@ -1,7 +1,11 @@
 # src/components/site rules
 
 - `PageShell` picks the workspace (Marketplace, My Shop, Admin) with `workspaceForPath` in `src/lib/domain/workspace.ts`: My Shop and Admin get their own header, no shopping bottom bar, and `.merchant-shell` zeroes `--bottom-nav-height` — shop/admin tools and shopping navigation never mix, and fixed shop bars stay on the screen edge. Until roles are known those paths render a neutral header, never shopping navigation.
-- `WorkspaceSwitcher` is the only cross-workspace link (header, all widths); it lists workspaces from `availableWorkspaces(roles)` and is not authorization — routes and RLS still decide access.
+- `WorkspaceSwitcher` is the only cross-workspace link: one icon control beside Account in all three headers, hidden when the account has a single workspace. It lists workspaces from `availableWorkspaces(roles)` and is not authorization — routes and RLS still decide access.
+- A signed-in Account control is a plain link to `/account` in every header; only guests on the shopping header get a menu (sign in, language, appearance). Language, appearance, sound and notifications for signed-in users live on the Account page, so My Shop and Admin headers carry no language button.
+- `Header` `mobileShortcuts` hides only the phone Search/Saved shortcuts and is separate from `mobileHome`, which also mounts the Home search row — hiding shortcuts must never add or remove that row.
+- The Account profile editor updates `full_name` only; recipient phone belongs to Shipping addresses and Checkout, so a profile save can never blank a stored phone.
+- Phone overscroll is contained on the root via `html:has(.shell-contain-y)` (Marketplace and My Shop); the document stays the scroll container — never lock body scroll or add an inner page scroller for this.
 - There is no shared Back row. Detail screens put `BackArrow` beside their title: `history` mode returns to the originating list (router restores scroll), with an in-app fallback for direct links. List state that Back must restore lives in the URL and changes with `replace` so filters never add Back steps.
 - Rows that stay reachable while a list scrolls use `.sticky-controls` (under the header via `--shell-header-height`); pin only the compact search/filter row, never covers, titles or secondary actions.
 - A dialog opened from inside the chat message form must stop its own submit from bubbling — React bubbles portal events to the form and would send a message.

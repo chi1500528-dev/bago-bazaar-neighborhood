@@ -4,18 +4,16 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   Bell,
+  ChevronDown,
   ChevronRight,
+  Languages,
   MapPin,
   FileText,
   Info,
   LogOut,
   MessageSquare,
-  Receipt,
-  ShieldCheck,
-  Store,
   SunMoon,
   Trash2,
-  UserRound,
   Lock,
   Pencil,
 } from "lucide-react";
@@ -35,6 +33,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { AccountLayout } from "@/components/site/account-layout";
 import { RequireAuth } from "@/components/site/shell";
+import { CustomerUpdates } from "@/components/site/desktop-tools";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -110,12 +109,13 @@ function Row({
 }
 
 function Account() {
-  const { t, session, roles } = useApp();
+  const { t, session, roles, lang, setLang } = useApp();
   const { preference, setPreference } = useTheme();
   const counts = useUnreadCounts();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [f, setF] = useState({ full_name: "", phone: "" });
+  const [fullName, setFullName] = useState("");
+  const [alerts, setAlerts] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [sound, setSound] = useState(true);
   useEffect(() => setSound(soundOn()), []);
@@ -125,12 +125,12 @@ function Account() {
     let active = true;
     supabase
       .from("profiles")
-      .select("full_name, phone")
+      .select("full_name")
       .eq("id", userId)
       .maybeSingle()
       .then(({ data }) => {
         if (!active) return;
-        if (data) setF({ full_name: data.full_name ?? "", phone: data.phone ?? "" });
+        if (data) setFullName(data.full_name ?? "");
         setLoaded(true);
       });
     return () => {
@@ -139,17 +139,21 @@ function Account() {
   }, [userId]);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [draft, setDraft] = useState(f);
+  const [draft, setDraft] = useState("");
+  // The profile editor changes the name only; the saved phone is never sent from here.
   const save = async () => {
     setSaving(true);
-    const next = { full_name: draft.full_name.trim(), phone: draft.phone.trim() };
-    const { error } = await supabase.from("profiles").update(next).eq("id", session!.user.id);
+    const full_name = draft.trim();
+    const { error } = await supabase
+      .from("profiles")
+      .update({ full_name })
+      .eq("id", session!.user.id);
     setSaving(false);
     if (error) {
       toast.error(t("err.generic"));
       return;
     }
-    setF(next);
+    setFullName(full_name);
     setEditing(false);
     toast.success(t("account.saved"));
   };
@@ -174,7 +178,7 @@ function Account() {
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   };
-  const name = f.full_name || session?.user.email?.split("@")[0] || "";
+  const name = fullName || session?.user.email?.split("@")[0] || "";
   const initials = name.trim().slice(0, 2).toUpperCase();
   const role = roles.includes("admin")
     ? t("account.role_admin")
@@ -185,121 +189,126 @@ function Account() {
   return (
     <AccountLayout>
       <div className="mx-auto w-full max-w-lg space-y-6">
-        <div className="surface flex items-center gap-4 p-5">
-          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
-            {loaded ? initials : ""}
-          </span>
-          <div className="min-w-0 flex-1">
-            {loaded ? (
-              <p className="truncate text-lg font-semibold">{name}</p>
-            ) : (
-              <p className="h-6 w-32 animate-pulse rounded bg-muted" />
-            )}
-            <p className="truncate text-sm text-muted-foreground">{session?.user.email}</p>
-            <span className="mt-1 inline-block rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-foreground">
-              {role}
+        <section aria-label={t("account.personal")} className="surface space-y-4 p-5">
+          <div className="flex items-center gap-4">
+            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
+              {loaded ? initials : ""}
             </span>
-          </div>
-        </div>
-
-        <div>
-          <Group title={t("account.g_activity")}>
-            <Row to="/orders" icon={Receipt} label={t("orders.title")} />
-            <Row to="/addresses" icon={MapPin} label={t("addr.title")} />
-            <Row
-              to="/messages"
-              icon={MessageSquare}
-              label={t("chat.title")}
-              badge={counts.messages}
-            />
-            <Row
-              to="/merchant"
-              icon={Store}
-              label={t("nav.merchant")}
-              badge={counts.shopMessages + counts.newOrders}
-            />
-            {roles.includes("admin") && (
-              <Row to="/admin" icon={ShieldCheck} label={t("nav.admin")} />
-            )}
-          </Group>
-        </div>
-        <Group title={t("account.g_settings")}>
-          <div className="space-y-4 px-4 py-4">
-            <div className="flex items-center gap-3">
-              <IconBox icon={UserRound} />
-              <span className="min-w-0 flex-1 text-sm font-medium">{t("account.personal")}</span>
-              {!editing && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0"
-                  disabled={!loaded}
-                  onClick={() => {
-                    setDraft(f);
-                    setEditing(true);
-                  }}
-                >
-                  <Pencil aria-hidden />
-                  {t("common.edit")}
-                </Button>
+            <div className="min-w-0 flex-1">
+              {loaded ? (
+                <p className="truncate text-lg font-semibold">{name}</p>
+              ) : (
+                <p className="h-6 w-32 animate-pulse rounded bg-muted" />
               )}
+              <p className="truncate text-sm text-muted-foreground">{session?.user.email}</p>
+              <span className="mt-1 inline-block rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                {role}
+              </span>
             </div>
-            {editing ? (
-              <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void save();
+            {!editing && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                disabled={!loaded}
+                onClick={() => {
+                  setDraft(fullName);
+                  setEditing(true);
                 }}
               >
-                <div className="space-y-1.5">
-                  <Label htmlFor="account-name">{t("auth.name")}</Label>
-                  <Input
-                    id="account-name"
-                    autoFocus
-                    value={draft.full_name}
-                    onChange={(e) => setDraft({ ...draft, full_name: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="account-phone">{t("checkout.phone")}</Label>
-                  <Input
-                    id="account-phone"
-                    type="tel"
-                    value={draft.phone}
-                    onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={saving}
-                    onClick={() => setEditing(false)}
-                  >
-                    {t("common.cancel")}
-                  </Button>
-                  <Button type="submit" disabled={saving}>
-                    {t("common.save")}
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <dl className="space-y-3 text-sm">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
-                  <dt className="text-muted-foreground">{t("auth.name")}</dt>
-                  <dd className="max-w-[60vw] truncate text-right font-medium sm:max-w-64">
-                    {f.full_name || "—"}
-                  </dd>
-                </div>
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
-                  <dt className="text-muted-foreground">{t("checkout.phone")}</dt>
-                  <dd className="max-w-[60vw] truncate text-right font-medium sm:max-w-64">
-                    {f.phone || "—"}
-                  </dd>
-                </div>
-              </dl>
+                <Pencil aria-hidden />
+                {t("common.edit")}
+              </Button>
             )}
+          </div>
+          {editing && (
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void save();
+              }}
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="account-name">{t("auth.name")}</Label>
+                <Input
+                  id="account-name"
+                  autoFocus
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="account-email">{t("auth.email")}</Label>
+                <Input
+                  id="account-email"
+                  type="email"
+                  readOnly
+                  value={session?.user.email ?? ""}
+                  className="bg-muted text-muted-foreground"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => setEditing(false)}
+                >
+                  {t("common.cancel")}
+                </Button>
+                <Button type="submit" disabled={saving}>
+                  {t("common.save")}
+                </Button>
+              </div>
+            </form>
+          )}
+        </section>
+
+        <Group title={t("account.g_activity")}>
+          <Row to="/addresses" icon={MapPin} label={t("addr.title")} />
+          <div>
+            <button
+              type="button"
+              aria-expanded={alerts}
+              aria-controls="account-alerts"
+              onClick={() => setAlerts((open) => !open)}
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-accent/60"
+            >
+              <IconBox icon={Bell} />
+              <span className="flex-1 text-sm font-medium">{t("feed.alerts")}</span>
+              {counts.messages > 0 && (
+                <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1.5 text-[11px] font-bold text-gold-foreground">
+                  {counts.messages}
+                </span>
+              )}
+              <ChevronDown
+                aria-hidden
+                className={"size-4 text-muted-foreground" + (alerts ? " rotate-180" : "")}
+              />
+            </button>
+            {alerts && (
+              <div id="account-alerts" className="px-4 pb-3 text-sm">
+                <CustomerUpdates messages={counts.messages} />
+              </div>
+            )}
+          </div>
+        </Group>
+        <Group title={t("account.g_settings")}>
+          <div className="flex items-center gap-3 px-4 py-3.5">
+            <IconBox icon={Languages} />
+            <Label htmlFor="account-language" className="flex-1 text-sm font-medium">
+              {t("account.language")}
+            </Label>
+            <select
+              id="account-language"
+              className="field-select w-auto max-w-40 px-2"
+              value={lang}
+              onChange={(event) => setLang(event.target.value === "en" ? "en" : "my")}
+            >
+              <option value="my">{t("language.my")}</option>
+              <option value="en">{t("language.en")}</option>
+            </select>
           </div>
           <div className="flex items-center gap-3 px-4 py-3.5">
             <IconBox icon={SunMoon} />

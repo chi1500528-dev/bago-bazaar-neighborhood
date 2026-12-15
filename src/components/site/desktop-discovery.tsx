@@ -73,8 +73,8 @@ export function DirectoryHeading({ selected }: { selected: DirectoryTab }) {
       <h1
         className={
           lang === "en"
-            ? "font-serif text-2xl md:text-4xl font-bold text-heading"
-            : "text-2xl font-bold leading-relaxed text-heading"
+            ? "max-md:sr-only font-serif text-2xl md:text-4xl font-bold text-heading"
+            : "max-md:sr-only text-2xl font-bold leading-relaxed text-heading"
         }
       >
         {t("feed.directory")}
