@@ -1,3 +1,4 @@
+import { MobileShortcuts } from "./mobile-shortcuts";
 import { useLayoutEffect, useRef } from "react";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useQueryClient, useMutation, useQuery } from "@tanstack/react-query";
@@ -191,7 +192,7 @@ export function DesktopHome(props: Search) {
   return <HomeFeed {...props} desktop />;
 }
 function HomeFeed({ tab = "discover", view, shop, desktop }: Search & { desktop: boolean }) {
-  const { t, session } = useApp();
+  const { session } = useApp();
   const navigate = useNavigate();
   const router = useRouter();
   const pushed = useRouterState({
@@ -257,29 +258,9 @@ function HomeFeed({ tab = "discover", view, shop, desktop }: Search & { desktop:
           : "grid min-w-0 grid-cols-1 gap-2.5 pb-4 md:hidden"
       }
     >
-      {isDirectoryTab(tab) ? (
-        <DirectoryHeading selected={tab} />
-      ) : desktop ? (
-        tab === "discover" ? (
-          <CategoryRail />
-        ) : null
-      ) : (
-        <nav className="home-sticky-row home-feed-tabs flex items-center justify-between gap-0.5">
-          {(["discover", "shops", "categories", "saved"] as const).map((key) => (
-            <Link
-              key={key}
-              {...(key === "categories"
-                ? { to: "/categories" as const }
-                : { to: "/" as const, search: key === "discover" ? {} : { tab: key } })}
-              activeOptions={{ exact: true }}
-              aria-current={key === tab ? "page" : undefined}
-              className="flex min-h-10 flex-auto items-center justify-center rounded-full px-1 text-center text-sm font-semibold aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary"
-            >
-              {key === "categories" ? t("nav.categories") : t(`feed.${key}`)}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {!desktop && <MobileShortcuts selected={isDirectoryTab(tab) ? "shops" : tab} />}
+      {isDirectoryTab(tab) && <DirectoryHeading selected={tab} />}
+      {desktop && tab === "discover" && <CategoryRail />}
       {tab === "discover" && <BannerSlot desktop={desktop} />}
       <div key={session?.user.id ?? "guest"} className="grid min-w-0 grid-cols-1 gap-3">
         {tab === "following" || tab === "saved" ? <RequireAuth>{content}</RequireAuth> : content}
