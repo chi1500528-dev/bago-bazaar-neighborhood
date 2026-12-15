@@ -1,3 +1,4 @@
+import { ShoppingIcon } from "./shopping-icon";
 import { directoryTabs, type DirectoryTab } from "@/lib/domain/mobile-home";
 import { CategoryTurn } from "./category-turn";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -28,8 +29,20 @@ export function CategoryRail() {
       />
     );
   if (!top?.length) return null;
+  const tileClass =
+    "flex shrink-0 snap-start items-center gap-2 rounded-full text-sm font-semibold hover:text-primary focus-visible:ring-2 focus-visible:ring-inset lg:text-base";
   return (
     <ScrollRail restorationId="home-categories" className="items-center gap-5 py-1 lg:gap-8">
+      <Link to="/categories" className={tileClass}>
+        <span className="block size-12 lg:size-14">
+          <CategoryTurn
+            slug="all-categories"
+            motion={showObjects}
+            fallback={<ShoppingIcon name="categories" />}
+          />
+        </span>
+        <span className="max-w-32 wrap-anywhere leading-snug">{t("nav.all_categories")}</span>
+      </Link>
       {top.map((c) => {
         const original = <CategoryArtwork slug={c.slug} icon={c.icon} customPath={c.image_url} />;
         return (
@@ -37,7 +50,7 @@ export function CategoryRail() {
             key={c.id}
             to="/c/$slug"
             params={{ slug: c.slug }}
-            className="flex shrink-0 snap-start items-center gap-2 rounded-full text-sm font-semibold hover:text-primary focus-visible:ring-2 focus-visible:ring-inset lg:text-base"
+            className={tileClass}
           >
             <span className="block size-12 lg:size-14">
               <CategoryTurn key={c.slug} slug={c.slug} motion={showObjects} fallback={original} />

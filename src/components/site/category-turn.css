@@ -48,6 +48,12 @@
   .turn-product {
     transition: transform 235ms ease-out;
   }
+  .category-turn[data-object="all-categories"]::before {
+    transition-property: transform, opacity;
+  }
+  [data-playing="true"]:hover .category-turn[data-object="all-categories"]::before {
+    opacity: 0;
+  }
   [data-playing="true"]:hover .category-turn::before {
     transform: scale(0);
   }

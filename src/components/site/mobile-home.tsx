@@ -14,7 +14,7 @@ import { WishlistContent } from "./wishlist-content";
 import { RequireAuth } from "./shell";
 import { HomeBanner } from "./home-banner";
 
-import { isDirectoryTab, tabs, type Search, type Tab } from "@/lib/domain/mobile-home";
+import { isDirectoryTab, type Search, type Tab } from "@/lib/domain/mobile-home";
 import { feedBatch, bannerQuery, shopFeedQuery, type Open, type Shop } from "@/lib/home-feed";
 import { DirectoryHeading, DesktopPromotions, CategoryRail } from "./desktop-discovery";
 import { ScrollRail } from "./scroll-rail";
@@ -265,16 +265,17 @@ function HomeFeed({ tab = "discover", view, shop, desktop }: Search & { desktop:
         ) : null
       ) : (
         <nav className="home-feed-tabs flex items-center justify-between gap-0.5">
-          {tabs.map((key) => (
+          {(["discover", "shops", "categories", "saved"] as const).map((key) => (
             <Link
               key={key}
-              to="/"
-              search={key === "discover" ? {} : { tab: key }}
+              {...(key === "categories"
+                ? { to: "/categories" as const }
+                : { to: "/" as const, search: key === "discover" ? {} : { tab: key } })}
               activeOptions={{ exact: true }}
               aria-current={key === tab ? "page" : undefined}
               className="flex min-h-10 flex-auto items-center justify-center rounded-full px-1 text-center text-sm font-semibold aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary"
             >
-              {t(`feed.${key}`)}
+              {key === "categories" ? t("nav.categories") : t(`feed.${key}`)}
             </Link>
           ))}
         </nav>

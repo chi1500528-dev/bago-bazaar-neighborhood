@@ -492,7 +492,7 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
             "hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 font-bold md:inline-flex",
             directory
               ? "bg-primary text-primary-foreground"
-              : "bg-primary-soft text-primary hover:underline",
+              : "bg-primary-soft text-primary",
           )}
         >
           <ShoppingIcon name="shop" />
@@ -579,12 +579,6 @@ export function BottomNav() {
   const items = [
     { to: "/", label: t("nav.home"), icon: "home", active: path === "/" },
     {
-      to: "/categories",
-      label: t("nav.categories_compact"),
-      icon: "categories",
-      active: path.startsWith("/categories") || path.startsWith("/c/"),
-    },
-    {
       to: "/messages",
       label: t("chat.short"),
       icon: "chat",
@@ -602,7 +596,7 @@ export function BottomNav() {
   ] as const;
   return (
     <nav className="marketplace-bottom-nav floating-bottom-nav fixed inset-x-0 bottom-0 z-40 md:hidden">
-      <ul className="grid grid-cols-5 rounded-[2rem] border border-hairline/80 bg-card shadow-marketplace">
+      <ul className="grid grid-cols-4 rounded-[2rem] border border-hairline/80 bg-card shadow-marketplace">
         {items.map((it) => (
           <li key={it.to}>
             <Link

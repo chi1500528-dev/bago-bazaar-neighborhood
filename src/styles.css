@@ -697,7 +697,7 @@ html:lang(en) .homepage-hero-copy h1 {
     );
     inset-inline-end: max(var(--floating-nav-gap), env(safe-area-inset-right, 0px));
     bottom: var(--floating-nav-bottom);
-    max-width: clamp(17rem, 72vw, 20rem);
+    max-width: clamp(14rem, 60vw, 16rem);
     margin-inline: auto;
     background: transparent;
   }
