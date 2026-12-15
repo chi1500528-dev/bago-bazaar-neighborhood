@@ -13,7 +13,7 @@ export type ThemePreference = "light" | "dark" | "system";
 const THEME_KEY = "bm.theme";
 
 export function normalizeThemePreference(value: string | null): ThemePreference {
-  return value === "light" || value === "dark" || value === "system" ? value : "system";
+  return value === "light" || value === "dark" || value === "system" ? value : "light";
 }
 
 export function resolvedTheme(preference: ThemePreference, systemDark: boolean) {
@@ -27,7 +27,7 @@ export function applyTheme(preference: ThemePreference, systemDark: boolean) {
 }
 
 // Runs before the app mounts so a saved override is applied before the first paint.
-export const themeBootstrapScript = `(function(){try{var p=localStorage.getItem('${THEME_KEY}');var d=p==='dark'||(p!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.classList.toggle('light',!d);}catch(e){}})();`;
+export const themeBootstrapScript = `(function(){try{var p=localStorage.getItem('${THEME_KEY}');var d=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.classList.toggle('light',!d);}catch(e){}})();`;
 
 interface ThemeState {
   preference: ThemePreference;
@@ -37,14 +37,14 @@ interface ThemeState {
 const ThemeContext = createContext<ThemeState | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [preference, setPreferenceState] = useState<ThemePreference>("system");
+  const [preference, setPreferenceState] = useState<ThemePreference>("light");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     try {
       setPreferenceState(normalizeThemePreference(localStorage.getItem(THEME_KEY)));
     } catch {
-      // System remains the default when local storage is unavailable.
+      // Light remains the default when local storage is unavailable.
     }
     setReady(true);
   }, []);

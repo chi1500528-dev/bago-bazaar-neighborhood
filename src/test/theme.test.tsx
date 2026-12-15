@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   ThemeProvider,
+  themeBootstrapScript,
   normalizeThemePreference,
   useTheme,
   type ThemePreference,
@@ -52,7 +53,31 @@ describe("appearance preference", () => {
     document.documentElement.classList.remove("light", "dark");
   });
 
-  it("defaults to System and follows device appearance changes", async () => {
+  it.each([
+    [null, "light"],
+    ["dark", "dark"],
+    ["system", "dark"],
+    ["light", "light"],
+  ] as const)(
+    "matches the initial paint and provider on a dark device with %s",
+    async (saved, expected) => {
+      mediaController(true);
+      if (saved) localStorage.setItem("bm.theme", saved);
+      new Function(themeBootstrapScript)();
+      expect(document.documentElement).toHaveClass(expected);
+      render(
+        <ThemeProvider>
+          <ThemeControl />
+        </ThemeProvider>,
+      );
+      await waitFor(() =>
+        expect(screen.getByLabelText("preference")).toHaveTextContent(saved ?? "light"),
+      );
+      expect(document.documentElement).toHaveClass(expected);
+    },
+  );
+  it("follows device appearance changes when System is saved", async () => {
+    localStorage.setItem("bm.theme", "system");
     const device = mediaController(false);
     render(<ThemeProvider>{null}</ThemeProvider>);
     await waitFor(() => expect(document.documentElement).toHaveClass("light"));
@@ -88,9 +113,9 @@ describe("appearance preference", () => {
     expect(document.documentElement).toHaveClass("dark");
   });
 
-  it("treats missing or invalid saved values as System", () => {
-    expect(normalizeThemePreference(null)).toBe("system");
-    expect(normalizeThemePreference("invalid")).toBe("system");
+  it("treats missing or invalid saved values as Light", () => {
+    expect(normalizeThemePreference(null)).toBe("light");
+    expect(normalizeThemePreference("invalid")).toBe("light");
     expect(normalizeThemePreference("light")).toBe("light");
     expect(normalizeThemePreference("dark")).toBe("dark");
   });

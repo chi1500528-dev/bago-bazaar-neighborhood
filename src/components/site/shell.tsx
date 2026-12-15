@@ -1,13 +1,11 @@
-import { DesktopPreferences, DesktopUtilities, MobileAppearance } from "./desktop-tools";
+import { AccountPreferences, DesktopUtilities, CustomerUpdates } from "./desktop-tools";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   ChevronDown,
-  Globe,
   Languages,
-  Heart,
   MapPin,
   Search,
   ShieldCheck,
@@ -73,14 +71,16 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
 
 export function LangSwitch({
-  compact = false,
   className,
   onDark = false,
 }: {
-  compact?: boolean;
   className?: string;
   onDark?: boolean;
 }) {
@@ -94,19 +94,12 @@ export function LangSwitch({
           className={cn(
             "h-11 shrink-0 gap-1 rounded-xl px-2 text-xs",
             onDark && "text-primary-foreground",
-            compact && "size-11 p-0 text-foreground [&_svg]:size-6",
             className,
           )}
         >
-          {compact ? (
-            <Globe aria-hidden strokeWidth={1.8} />
-          ) : (
-            <>
-              <Languages aria-hidden className="size-4" />
-              <span>{t(lang === "my" ? "language.my" : "language.en")}</span>
-              <ChevronDown aria-hidden className="size-3" />
-            </>
-          )}
+          <Languages aria-hidden className="size-4" />
+          <span>{t(lang === "my" ? "language.my" : "language.en")}</span>
+          <ChevronDown aria-hidden className="size-3" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -208,10 +201,10 @@ function SearchBox({
 
 function AccountMenu({
   workspace = false,
-  desktop = false,
+  customer = false,
 }: {
   workspace?: boolean;
-  desktop?: boolean;
+  customer?: boolean;
 }) {
   const { session, roles, t } = useApp();
   const qc = useQueryClient();
@@ -222,7 +215,7 @@ function AccountMenu({
   const total = workspace
     ? 0
     : counts.messages + (isMerchant ? 0 : counts.shopMessages + counts.newOrders);
-  if (!session && !desktop)
+  if (!session && !customer)
     return (
       <Link
         to="/auth"
@@ -233,11 +226,11 @@ function AccountMenu({
     );
   return (
     <DropdownMenu>
-      {desktop ? (
+      {customer ? (
         <DropdownMenuTrigger
           aria-label={t("nav.account")}
           data-hint={t("nav.account")}
-          className="market-icon rounded-full border border-hairline bg-card shadow-marketplace"
+          className="market-icon grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring md:border md:border-hairline md:bg-card md:shadow-marketplace"
         >
           <ShoppingIcon name="account" />
         </DropdownMenuTrigger>
@@ -253,14 +246,14 @@ function AccountMenu({
       )}
       <DropdownMenuContent
         align="end"
-        sideOffset={desktop ? 10 : 4}
+        sideOffset={customer ? 10 : 4}
         className={
-          desktop
-            ? "max-h-[80vh] w-80 overflow-y-auto rounded-2xl border-hairline bg-card p-4 shadow-lift"
+          customer
+            ? "max-h-[min(80dvh,var(--radix-dropdown-menu-content-available-height))] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border-hairline bg-card p-4 shadow-lift"
             : "w-52"
         }
       >
-        {desktop && (
+        {customer && (
           <DropdownMenuLabel className="text-xl font-bold text-heading">
             {t("nav.account")}
           </DropdownMenuLabel>
@@ -298,7 +291,7 @@ function AccountMenu({
                 )}
               </>
             )}
-            {desktop && isMerchant && (
+            {customer && isMerchant && (
               <DropdownMenuItem asChild>
                 <Link to="/merchant" search={{}}>
                   {t("nav.my_shop")}
@@ -306,10 +299,20 @@ function AccountMenu({
                 </Link>
               </DropdownMenuItem>
             )}
-            {desktop && roles.includes("admin") && (
+            {customer && roles.includes("admin") && (
               <DropdownMenuItem asChild>
                 <Link to="/admin">{t("nav.admin")}</Link>
               </DropdownMenuItem>
+            )}
+            {customer && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>{t("feed.alerts")}</DropdownMenuSubTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuSubContent className="w-72 max-w-[90vw] p-3">
+                    <CustomerUpdates messages={counts.messages} />
+                  </DropdownMenuSubContent>
+                </DropdownMenuPortal>
+              </DropdownMenuSub>
             )}
             <SoundToggle />
             <DropdownMenuSeparator />
@@ -325,7 +328,7 @@ function AccountMenu({
             </DropdownMenuItem>
           </>
         )}
-        {desktop && <DesktopPreferences />}
+        {customer && <AccountPreferences />}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -485,12 +488,13 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
           search={{ tab: "shops" }}
           aria-current={directory ? "page" : undefined}
           className={cn(
-            "hidden min-h-10 shrink-0 items-center rounded-full px-4 font-bold md:inline-flex",
+            "hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 font-bold md:inline-flex",
             directory
               ? "bg-primary text-primary-foreground"
               : "bg-primary-soft text-primary hover:underline",
           )}
         >
+          <ShoppingIcon name="shop" />
           {t("feed.shops")}
         </Link>
         <SearchBox className="hidden min-w-0 flex-1 md:block [&_input]:rounded-full" homeFilters />
@@ -527,39 +531,33 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
             </Button>
           )}
           {!mobileHome && (
-            <>
-              <WorkspaceSwitcher active="market" />
-              <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
-            </>
-          )}
-          <LangSwitch compact={mobileHome} />
-          {mobileHome && <MobileAppearance />}
-          <Link
-            to="/wishlist"
-            aria-label={
-              savedCount > 0
-                ? `${t("wish.title")}: ${t("wish.count", { n: savedCount })}`
-                : t("wish.title")
-            }
-            className={cn(
-              "relative inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent",
-              mobileHome && "max-md:hidden",
-            )}
-          >
-            <Heart className={cn("size-4", savedCount > 0 && "fill-current text-primary")} />
-            <span className="hidden lg:inline">{t("wish.title")}</span>
-            {savedCount > 0 && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground"
-              >
-                {savedCount > 99 ? "99+" : savedCount}
+            <Link
+              to="/wishlist"
+              aria-label={
+                savedCount > 0
+                  ? `${t("wish.title")}: ${t("wish.count", { n: savedCount })}`
+                  : t("wish.title")
+              }
+              className="relative inline-flex size-11 items-center justify-center rounded-xl hover:bg-accent"
+            >
+              <span className={savedCount ? "text-primary" : undefined}>
+                <ShoppingIcon name="saved" />
               </span>
-            )}
-          </Link>
+              <span className="hidden lg:inline">{t("wish.title")}</span>
+              {savedCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground"
+                >
+                  {savedCount > 99 ? "99+" : savedCount}
+                </span>
+              )}
+            </Link>
+          )}
+          <AccountMenu customer />
         </nav>
         <DesktopUtilities saved={savedCount}>
-          <AccountMenu desktop />
+          <AccountMenu customer />
         </DesktopUtilities>
       </div>
       {mobileHome && (
@@ -571,13 +569,12 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
   );
 }
 
-export function BottomNav({ mobileHome = false }: { mobileHome?: boolean } = {}) {
-  const { t, cart, roles } = useApp();
-  const isOwner = roles.includes("merchant");
+export function BottomNav() {
+  const { t, cart } = useApp();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const n = cart.reduce((s, l) => s + l.quantity, 0);
   const c = useUnreadCounts();
-  const alerts = c.messages + c.shopMessages + c.newOrders;
+
   const items = [
     { to: "/", label: t("nav.home"), icon: "home", active: path === "/" },
     {
@@ -587,11 +584,11 @@ export function BottomNav({ mobileHome = false }: { mobileHome?: boolean } = {})
       active: path.startsWith("/categories") || path.startsWith("/c/"),
     },
     {
-      to: "/orders",
-      label: t("nav.orders"),
-      icon: "orders",
-      active: path.startsWith("/orders"),
-      badge: 0,
+      to: "/messages",
+      label: t("chat.short"),
+      icon: "chat",
+      active: path === "/messages",
+      badge: c.messages,
     },
     {
       to: "/cart",
@@ -600,42 +597,26 @@ export function BottomNav({ mobileHome = false }: { mobileHome?: boolean } = {})
       active: path === "/cart" || path === "/checkout",
       badge: n,
     },
-    {
-      to: "/account",
-      label: t("nav.account"),
-      icon: "account",
-      active: path.startsWith("/account") || path === "/auth",
-      // Shop alerts show on the workspace switcher for accounts with a shop.
-      badge: isOwner ? c.messages : alerts,
-    },
+    { to: "/orders", label: t("nav.orders"), icon: "orders", active: path.startsWith("/orders") },
   ] as const;
   return (
-    <nav
-      className={cn(
-        "marketplace-bottom-nav floating-bottom-nav fixed inset-x-0 bottom-0 z-40 md:hidden",
-        mobileHome && "home-bottom-nav",
-      )}
-    >
+    <nav className="marketplace-bottom-nav floating-bottom-nav fixed inset-x-0 bottom-0 z-40 md:hidden">
       <ul className="grid grid-cols-5 rounded-[2rem] border border-hairline/80 bg-card shadow-marketplace">
         {items.map((it) => (
           <li key={it.to}>
             <Link
               to={it.to}
-              data-selected={it.active || undefined}
+              aria-label={it.label + ("badge" in it && it.badge ? " · " + it.badge : "")}
+              aria-current={it.active ? "page" : undefined}
               className={cn(
-                "relative flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 py-0.5 text-xs leading-[18px]",
-                "floating-nav-tab rounded-[1.65rem]",
-
-                it.active ? "font-semibold text-primary" : "font-medium text-foreground/70",
+                "floating-nav-tab relative grid place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring",
+                it.active ? "text-primary" : "text-muted-foreground",
               )}
             >
-              <span className="grid h-7 w-11 place-items-center rounded-full">
-                <ShoppingIcon name={it.icon} active={it.active} />
-              </span>
-              <span className="max-w-full whitespace-nowrap px-0.5 text-center">{it.label}</span>
+              <ShoppingIcon name={it.icon} />
               {"badge" in it && (it.badge ?? 0) > 0 && (
-                <span className="absolute right-[22%] top-1 grid min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold tabular-nums text-gold-foreground">
-                  {it.badge}
+                <span className="absolute left-[55%] top-0 grid min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold tabular-nums text-gold-foreground">
+                  {it.badge > 99 ? "99+" : it.badge}
                 </span>
               )}
             </Link>
@@ -728,7 +709,7 @@ export function PageShell({ children }: { children: ReactNode }) {
       />
       <main className="page-main container-page min-w-0 flex-1 pb-8">{children}</main>
       <Footer />
-      {market && <BottomNav mobileHome={mobileHome} />}
+      {market && <BottomNav />}
     </div>
   );
 }

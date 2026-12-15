@@ -1,60 +1,21 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bell, Check, Globe, Heart, Monitor, Moon, Sun } from "lucide-react";
+import { Check, Globe, Monitor, Moon, Sun } from "lucide-react";
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useApp } from "@/lib/app-state";
 import { useNotifyFeed, useUnreadCounts } from "@/lib/notify";
 import { useTheme } from "@/lib/theme";
 
 import { ShoppingIcon } from "./shopping-icon";
-import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose } from "@/components/ui/sheet";
 
 const modes = ["light", "dark", "system"] as const;
 const modeIcons = { light: Sun, dark: Moon, system: Monitor };
 
-export function MobileAppearance() {
-  const { t } = useApp();
-  const { preference, setPreference } = useTheme();
-  return (
-    <Sheet>
-      <SheetTrigger
-        aria-label={t("account.appearance")}
-        className="grid size-11 place-items-center rounded-xl text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Sun strokeWidth={1.8} aria-hidden />
-      </SheetTrigger>
-      <SheetContent
-        side="bottom"
-        aria-describedby={undefined}
-        className="mx-auto max-h-[90dvh] max-w-md overflow-auto rounded-t-3xl bg-card px-4 pt-4 pb-[calc(1rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))]"
-      >
-        <SheetTitle className="mb-3 px-3 pe-10">{t("account.appearance")}</SheetTitle>
-        {modes.map((mode) => {
-          const Icon = modeIcons[mode];
-          return (
-            <SheetClose
-              key={mode}
-              aria-pressed={mode === preference}
-              onClick={() => setPreference(mode)}
-              className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start aria-pressed:bg-primary-soft aria-pressed:font-semibold aria-pressed:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Icon aria-hidden className="size-5" strokeWidth={1.8} />
-              {t(mode === "system" ? "feed.system" : `theme.${mode}`)}
-              {mode === preference && <Check aria-hidden className="ms-auto size-5" />}
-            </SheetClose>
-          );
-        })}
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-export function DesktopPreferences() {
+export function AccountPreferences() {
   const { t, lang, setLang } = useApp();
   const { preference, setPreference } = useTheme();
   return (
@@ -111,7 +72,7 @@ export function DesktopPreferences() {
   );
 }
 
-function CustomerUpdates({ messages }: { messages: number }) {
+export function CustomerUpdates({ messages }: { messages: number }) {
   const { t, session } = useApp();
   const feed = useNotifyFeed();
   if (!session)
@@ -180,11 +141,9 @@ export function DesktopUtilities({ children, saved }: { children: ReactNode; sav
           data-hint={t("feed.saved")}
           className="market-icon"
         >
-          <Heart
-            strokeWidth={1.8}
-            aria-hidden
-            className={saved ? "fill-current text-primary" : ""}
-          />
+          <span className={saved ? "text-primary" : undefined}>
+            <ShoppingIcon name="saved" />
+          </span>
         </Link>
         <Link
           to="/cart"
@@ -196,25 +155,15 @@ export function DesktopUtilities({ children, saved }: { children: ReactNode; sav
           <Badge n={count} />
         </Link>
       </div>
-      <Popover>
-        <PopoverTrigger
-          aria-label={t("feed.alerts")}
-          data-hint={t("feed.alerts")}
-          className="market-icon border border-hairline bg-card shadow-marketplace"
-        >
-          <Bell strokeWidth={1.8} aria-hidden />
-          <Badge n={messages} />
-        </PopoverTrigger>
-        <PopoverContent
-          aria-label={t("feed.alerts")}
-          align="end"
-          sideOffset={10}
-          className="w-80 rounded-2xl border-hairline bg-card text-card-foreground shadow-lift"
-        >
-          <h2 className="text-lg font-bold text-heading">{t("feed.alerts")}</h2>
-          <CustomerUpdates messages={messages} />
-        </PopoverContent>
-      </Popover>
+      <Link
+        to="/messages"
+        aria-label={t("chat.short") + (messages ? " · " + messages : "")}
+        data-hint={t("chat.short")}
+        className="market-icon border border-hairline bg-card shadow-marketplace"
+      >
+        <ShoppingIcon name="chat" />
+        <Badge n={messages} />
+      </Link>
       {children}
     </nav>
   );

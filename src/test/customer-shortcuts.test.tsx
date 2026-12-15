@@ -13,16 +13,18 @@ vi.mock("@/lib/app-state", () => ({
     t: (key: TKey) => translate("en", key),
   }),
 }));
-vi.mock("@/lib/notify", () => ({ useUnreadCounts: () => ({ messages: 105 }) }));
+vi.mock("@/lib/notify", () => ({
+  useUnreadCounts: () => ({ messages: 105, shopMessages: 7, newOrders: 10 }),
+}));
 
 it("keeps shopping counts on the correct desktop shortcuts", () => {
   render(<DesktopUtilities saved={1}>{null}</DesktopUtilities>);
   const cart = screen.getByRole("link", { name: "Cart · 5" });
   expect(cart.getAttribute("href")).toBe("/cart");
   expect(within(cart).getByText("5")).toBeTruthy();
-  const bell = screen.getByRole("button", { name: "Notifications" });
-  expect(within(bell).getByText("99+")).toBeTruthy();
-  expect(
-    screen.getByRole("link", { name: "Saved" }).querySelector("svg.fill-current"),
-  ).toBeTruthy();
+  const chat = screen.getByRole("link", { name: "Chat · 105" });
+  expect(chat.getAttribute("href")).toBe("/messages");
+  expect(within(chat).getByText("99+")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Notifications" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Saved" }).querySelector(".text-primary")).toBeTruthy();
 });

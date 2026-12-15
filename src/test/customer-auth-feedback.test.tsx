@@ -44,7 +44,7 @@ vi.mock("@/lib/app-state", () => ({
   }),
 }));
 
-function show() {
+function show(returnTo = "/checkout") {
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -53,10 +53,20 @@ function show() {
       disconnect() {}
     },
   );
-  vi.spyOn(Route, "useSearch").mockReturnValue({ returnTo: "/checkout" });
+  vi.spyOn(Route, "useSearch").mockReturnValue({ returnTo });
   const Page = Route.options.component!;
   return render(<Page />);
 }
+
+it.each(["/messages", "/orders"])("returns the customer to %s after sign-in", (returnTo) => {
+  const view = show(returnTo);
+  expect(mock.navigate).not.toHaveBeenCalled();
+  mock.session = { user: { id: "customer" } };
+  const Page = Route.options.component!;
+  view.rerender(<Page />);
+  expect(mock.navigate).toHaveBeenCalledWith({ href: returnTo, replace: true });
+  sessionStorage.removeItem("bm-owner-landed");
+});
 
 afterEach(() => {
   cleanup();
