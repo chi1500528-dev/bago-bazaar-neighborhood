@@ -1,8 +1,10 @@
--- Only after exporting shop_follows and the Home promotions for recovery.
--- Coordinate with a client rollback. No storage objects are removed.
+-- Non-destructive client rollback after stage 1. Record active banner IDs first.
+-- Pause banner edits. Run this BEFORE reverting the client, then check the old
+-- promotions list. Leave the schema, RLS, follows, promotion rows and files intact.
+-- To resume after redeployment, review and re-enable only the recorded IDs.
 begin;
-drop policy "admin home banner uploads" on storage.objects;
-delete from public.promotions where is_home_banner;
-alter table public.promotions drop constraint home_banner_image, drop column is_home_banner;
-drop table public.shop_follows;
+update public.promotions
+set is_active = false
+where is_home_banner and is_active
+returning id;
 commit;
