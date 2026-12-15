@@ -1,3 +1,4 @@
+import { isDirectoryTab } from "@/lib/domain/mobile-home";
 import { AccountPreferences, DesktopUtilities, CustomerUpdates } from "./desktop-tools";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
@@ -467,7 +468,7 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
   const directory = useRouterState({
     select: (state) =>
       state.location.pathname === "/" &&
-      ["shops", "following"].includes(String((state.location.search as { tab?: string }).tab)),
+      isDirectoryTab((state.location.search as { tab?: string }).tab),
   });
   const wishlist = useWishlistIds();
   const savedCount = session ? (wishlist.data?.size ?? 0) : 0;

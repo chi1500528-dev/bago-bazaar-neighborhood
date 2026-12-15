@@ -31,7 +31,7 @@ export function authReturnPath(value: unknown): string | undefined {
   const pathname = url.pathname.replace(/\/$/, "");
   if (url.origin !== origin) return undefined;
   // Only the exact Home tab destinations, never arbitrary query strings or actions.
-  if (/^\/\?tab=(shops|following|saved)$/.test(value)) return value;
+  if (/^\/\?tab=(shops|featured|following|saved)$/.test(value)) return value;
   // A shop or product page is allowed only as "reopen this shop's chat".
   if (shopOrProduct.test(pathname)) {
     return url.search === SHOP_CHAT_SEARCH && !url.hash ? pathname + url.search : undefined;

@@ -14,7 +14,7 @@ import { WishlistContent } from "./wishlist-content";
 import { RequireAuth } from "./shell";
 import { HomeBanner } from "./home-banner";
 
-import { tabs, type Search, type Tab } from "@/lib/domain/mobile-home";
+import { isDirectoryTab, tabs, type Search, type Tab } from "@/lib/domain/mobile-home";
 import { feedBatch, bannerQuery, shopFeedQuery, type Open, type Shop } from "@/lib/home-feed";
 import { DirectoryHeading, DesktopPromotions, CategoryRail } from "./desktop-discovery";
 import { ScrollRail } from "./scroll-rail";
@@ -101,7 +101,17 @@ function ShopList({ tab, open, desktop }: { tab: Tab; open: Open; desktop: boole
   if (q.isError && !q.isFetchNextPageError) return <ErrorBox onRetry={() => q.refetch()} />;
   const shops = q.data?.pages.flatMap((rows) => rows.slice(0, feedBatch)) ?? [];
   if (!shops.length)
-    return <EmptyState text={t(tab === "following" ? "feed.empty" : "common.none_yet")} />;
+    return (
+      <EmptyState
+        text={t(
+          tab === "featured"
+            ? "feed.no_featured"
+            : tab === "following"
+              ? "feed.empty"
+              : "common.none_yet",
+        )}
+      />
+    );
   const cards = shops.map((shop) => (
     <article
       key={shop.id}
@@ -247,12 +257,12 @@ function HomeFeed({ tab = "discover", view, shop, desktop }: Search & { desktop:
           : "grid min-w-0 grid-cols-1 gap-2.5 pb-4 md:hidden"
       }
     >
-      {desktop ? (
+      {isDirectoryTab(tab) ? (
+        <DirectoryHeading selected={tab} />
+      ) : desktop ? (
         tab === "discover" ? (
           <CategoryRail />
-        ) : tab === "saved" ? null : (
-          <DirectoryHeading following={tab === "following"} />
-        )
+        ) : null
       ) : (
         <nav className="home-feed-tabs flex items-center justify-between gap-0.5">
           {tabs.map((key) => (

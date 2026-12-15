@@ -15,13 +15,20 @@ export function currentBanner(rows: Banner[], now: number, exclude?: string) {
 }
 
 export const tabs = ["discover", "shops", "following", "saved"] as const;
-export type Tab = (typeof tabs)[number];
+export const directoryTabs = ["shops", "featured", "following"] as const;
+export type DirectoryTab = (typeof directoryTabs)[number];
+export function isDirectoryTab(tab: unknown): tab is DirectoryTab {
+  return directoryTabs.some((key) => key === tab);
+}
+export type Tab = (typeof tabs)[number] | DirectoryTab;
 export type Search = { tab?: Tab; view?: string; shop?: string };
 export function feedSearch(raw: Record<string, unknown>): Search {
   const uuid = (v: unknown) =>
     typeof v === "string" && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(v);
   return {
-    ...(tabs.includes(raw["tab"] as Tab) ? { tab: raw["tab"] as Tab } : {}),
+    ...(isDirectoryTab(raw["tab"]) || tabs.some((key) => key === raw["tab"])
+      ? { tab: raw["tab"] as Tab }
+      : {}),
     ...(uuid(raw["view"]) && uuid(raw["shop"])
       ? { view: String(raw["view"]), shop: String(raw["shop"]) }
       : {}),

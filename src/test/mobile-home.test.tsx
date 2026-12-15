@@ -55,6 +55,8 @@ function mount(child: ReactNode) {
   return render(<QueryClientProvider client={qc}>{child}</QueryClientProvider>);
 }
 it("restricts Home return paths and paired product and shop identifiers", () => {
+  expect(feedSearch({ tab: "featured" })).toEqual({ tab: "featured" });
+  expect(authReturnPath("/?tab=featured")).toBe("/?tab=featured");
   expect(authReturnPath("/?tab=saved")).toBe("/?tab=saved");
   expect(authReturnPath("/?tab=following&redirect=evil")).toBeUndefined();
   expect(feedSearch({ view: "bogus", tab: "invalid" })).toEqual({});
@@ -142,10 +144,10 @@ it.each([
     });
     const button = (key: TKey) => screen.findByRole("button", { name: t(key) });
     let page = mount(<Home tab="shops" />);
-    if (layout === "desktop") {
-      expect(screen.getByText(t("feed.all"))).toBeVisible();
-      expect(screen.queryByText(t("feed.discover"))).toBeNull();
-    }
+    expect(screen.getByRole("navigation").textContent).toBe(
+      t("feed.all") + t("feed.featured") + t("feed.following"),
+    );
+    expect(screen.queryByText(t("feed.discover"))).toBeNull();
     fireEvent.click(await button("feed.follow"));
     await waitFor(() => expect(fail).toBe(false));
     await waitFor(() =>
@@ -313,3 +315,46 @@ it("collapses an empty banner slot and loads bounded pages without duplicating t
   ]);
   expect(limits).toHaveBeenCalledWith(6, { referencedTable: "products" });
 });
+
+it.each(["my", "en"] as const)(
+  "filters Featured before pagination and keeps its empty state in %s",
+  async (lang) => {
+    state.lang = lang;
+    const t = (key: TKey) => translate(lang, key);
+    const rows = [
+      { name: "Selected", status: "approved", is_active: true, is_featured: true },
+      { name: "Regular", status: "approved", is_active: true, is_featured: false },
+      { name: "Inactive", status: "approved", is_active: false, is_featured: true },
+      { name: "Pending", status: "pending", is_active: true, is_featured: true },
+    ];
+    state.from.mockImplementation(() => {
+      let data = rows;
+      const query = {
+        select: () => query,
+        order: () => query,
+        limit: () => query,
+        eq: (key: string, value: unknown) => {
+          if (key in rows[0]!) data = data.filter((row) => row[key as keyof typeof row] === value);
+          return query;
+        },
+        range: () => {
+          expect(data.length).toBeLessThanOrEqual(1);
+          return query;
+        },
+        abortSignal: async () => ({
+          data: data.map((row) => ({ ...row, slug: "shop", id: "shop", products: [] })),
+        }),
+      };
+      return query;
+    });
+    const featured = mount(<DesktopHome tab="featured" />);
+    await screen.findByText("Selected");
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    featured.unmount();
+    rows.shift();
+    mount(<MobileHome tab="featured" />);
+    await screen.findByText(t("feed.no_featured"));
+    expect(screen.getByText(t("feed.featured"))).toBeVisible();
+    expect(screen.queryByRole("article")).toBeNull();
+  },
+);

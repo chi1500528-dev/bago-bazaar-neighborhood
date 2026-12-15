@@ -57,6 +57,7 @@ async function fetchShops(tab: Tab, user: string | undefined, start: number, sig
     .order("created_at", { referencedTable: "products", ascending: false })
     .order("id", { referencedTable: "products" })
     .limit(6, { referencedTable: "products" });
+  if (tab === "featured") query.eq("is_featured", true);
   if (user) query.eq("shop_follows.user_id", user);
   if (tab === "discover")
     query.order("is_featured", { ascending: false }).order("created_at", { ascending: false });

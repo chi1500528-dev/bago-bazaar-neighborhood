@@ -1,3 +1,4 @@
+import { directoryTabs, type DirectoryTab } from "@/lib/domain/mobile-home";
 import { CategoryTurn } from "./category-turn";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Link } from "@tanstack/react-router";
@@ -50,29 +51,32 @@ export function CategoryRail() {
     </ScrollRail>
   );
 }
-export function DirectoryHeading({ following }: { following: boolean }) {
+export function DirectoryHeading({ selected }: { selected: DirectoryTab }) {
   const { t, lang } = useApp();
   return (
-    <div className="flex flex-wrap items-center gap-4 py-2 lg:gap-10">
+    <div className="flex min-w-0 flex-col gap-2 py-2 md:flex-row md:flex-wrap md:items-center md:gap-4 lg:gap-10">
       <h1
         className={
           lang === "en"
-            ? "font-serif text-4xl font-bold text-heading"
+            ? "font-serif text-2xl md:text-4xl font-bold text-heading"
             : "text-2xl font-bold leading-relaxed text-heading"
         }
       >
         {t("feed.directory")}
       </h1>
-      <nav className="flex gap-2">
-        {(["shops", "following"] as const).map((tab) => (
+      <nav
+        aria-label={t("feed.directory")}
+        className="flex gap-1 overflow-x-auto md:gap-2 md:overflow-visible"
+      >
+        {directoryTabs.map((tab) => (
           <Link
             key={tab}
             to="/"
             search={{ tab }}
-            aria-current={following === (tab === "following") ? "page" : undefined}
-            className="inline-flex min-h-11 items-center rounded-full border border-hairline bg-card px-5 font-semibold shadow-soft aria-[current=page]:border-primary/30 aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary"
+            aria-current={selected === tab ? "page" : undefined}
+            className="inline-flex min-h-11 shrink-0 grow items-center justify-center whitespace-nowrap rounded-full border border-hairline bg-card px-1 text-[13px] font-semibold leading-relaxed md:grow-0 md:px-5 md:text-base shadow-soft aria-[current=page]:border-primary/30 aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary"
           >
-            {t(tab === "shops" ? "feed.all" : "feed.following")}
+            {t(tab === "shops" ? "feed.all" : `feed.${tab}`)}
           </Link>
         ))}
       </nav>
