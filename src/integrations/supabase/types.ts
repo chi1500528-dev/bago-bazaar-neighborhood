@@ -873,19 +873,6 @@ export type Database = {
           },
         ]
       }
-      shop_follows: {
-        Row: { user_id: string; shop_id: string }
-        Insert: { user_id: string; shop_id: string }
-        Update: never
-        ComputedFields: never
-        Relationships: [{
-          foreignKeyName: "shop_follows_shop_id_fkey"
-          columns: ["shop_id"]
-          isOneToOne: false
-          referencedRelation: "shops"
-          referencedColumns: ["id"]
-        }]
-      }
       shop_categories: {
         Row: {
           created_at: string
@@ -915,6 +902,30 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "shop_categories_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shop_follows: {
+        Row: {
+          shop_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          shop_id: string
+          user_id: string
+        }
+        Update: {
+          shop_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_follows_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
             referencedRelation: "shops"
