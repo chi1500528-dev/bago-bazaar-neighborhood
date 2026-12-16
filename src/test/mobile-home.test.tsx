@@ -307,6 +307,7 @@ it("collapses an empty banner slot and loads bounded pages without duplicating t
             })
           : b,
       maybeSingle: async () => ({ data: null }),
+      then: (resolve: (v: unknown) => void) => resolve({ data: [], error: null }),
     };
     return b;
   });
@@ -353,6 +354,7 @@ it.each(["my", "en"] as const)(
         abortSignal: async () => ({
           data: data.map((row) => ({ ...row, slug: "shop", id: "shop", products: [] })),
         }),
+        then: (resolve: (v: unknown) => void) => resolve({ data: [], error: null }),
       };
       return query;
     });

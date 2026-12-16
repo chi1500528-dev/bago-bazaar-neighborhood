@@ -63,3 +63,31 @@ it("requests the strip only on mouse entry and keeps the still and link on failu
   );
   expect(link.getAttribute("href")).toBe("/c/beauty");
 });
+
+it("reuses the same desktop hover animation on a Categories selection button", () => {
+  const frames: HTMLImageElement[] = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      constructor() {
+        const frame = document.createElement("img");
+        frames.push(frame);
+        return frame;
+      }
+    },
+  );
+  const { getByRole } = render(
+    <button type="button">
+      <CategoryTurn slug="food" motion fallback={<span>Original artwork</span>} />
+      Food &amp; Restaurants
+    </button>,
+  );
+  const button = getByRole("button", { name: "Food & Restaurants" });
+  fireEvent(button, Object.assign(new Event("pointerenter"), { pointerType: "mouse" }));
+  expect(button.dataset["playing"]).toBe("true");
+  expect(frames.map((frame) => frame.getAttribute("src")).filter(Boolean)).toEqual([
+    "/bago-assets/category-pilot/food-turn.webp",
+  ]);
+  fireEvent(button, Object.assign(new Event("pointerleave"), { pointerType: "mouse" }));
+  expect(button.dataset["playing"]).toBeUndefined();
+});

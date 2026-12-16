@@ -102,6 +102,11 @@ Preserve existing fee/payment behavior and in-progress orders until changes are 
 - [ ] Product Quick View on public shop pages (owner brief received Dec 14 2026). **Pending — waiting for the owner to authorize the build.**
 - [ ] Owner check with real merchant and customer accounts (fixture sign-in only so far). No database change, no order changed, not deployed.
 
+## Categories and shared shop cards (Dec 16, 2026, preview/main sync approved)
+
+- [x] Replace the Categories large-card grid with the existing Home thumbnail rail: vertical at left on phones, horizontal above results on desktop, with shop cards containing only products in the selected marketplace category.
+- [x] Add independent shop-specific public-category chips above the existing shared shop-card product strips; preserve Home, Follow, product taps, hearts, prices, three phone tiles, Visit shop and all transactional behavior.
+
 ## Support content and outstanding launch verification
 
 ### Android-only overscroll (Dec 16, 2026)

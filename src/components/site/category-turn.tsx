@@ -16,7 +16,7 @@ export function CategoryTurn({
   const src = "/bago-assets/category-pilot/" + encodeURIComponent(slug);
   useEffect(() => {
     const surface = ref.current;
-    const link = surface?.closest("a");
+    const link = surface?.closest<HTMLElement>("a, button");
     if (!motion || !surface || !link) return;
     let hovered = false,
       ready = false,
