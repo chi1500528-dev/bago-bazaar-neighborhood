@@ -104,6 +104,12 @@ Preserve existing fee/payment behavior and in-progress orders until changes are 
 
 ## Support content and outstanding launch verification
 
+### Android-only overscroll (Dec 16, 2026)
+
+- [x] Tracked WebView-only MainActivity override and clean-build copy after Capacitor sync; clean generation and repeated sync/copy checked in an isolated temporary workspace. No parent, touch-handler, web CSS, Saved or database changes.
+- [ ] Android APK compilation: attempted isolated `assembleDebug`; stopped because JAVA_HOME/Java is absent (Android SDK is also unavailable). GitHub Actions result must be checked after the approved main sync; no local APK produced.
+- [ ] Physical phone verification: top/bottom pulls on Home, empty Cart, Messages and My Shop, vertical scrolling, horizontal product swipes and floating bar; compare with unchanged Chrome. Owner needs the built debug APK. Not claimed fixed on-device.
+
 These are future follow-ups, not work authorized during documentation cleanup:
 
 - [ ] Owner-provided support contact; preserve Help/Contact entry points. **Waiting for owner-approved content.**

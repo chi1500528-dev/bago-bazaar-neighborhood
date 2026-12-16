@@ -18,8 +18,28 @@ the apps immediately — no store update needed. The no-VPN relay keeps working.
 npm install
 npx cap add android
 npx cap sync android
+cp android-custom/MainActivity.java android/app/src/main/java/com/bagomarket/app/MainActivity.java
 npx cap open android   # Build → Generate Signed Bundle (AAB) for Play Store
 ```
+
+## Native Android overscroll
+
+`android-custom/MainActivity.java` is tracked source for package `com.bagomarket.app`.
+After `BridgeActivity.onCreate` initializes Capacitor, it sets only the bridge's
+WebView to `View.OVER_SCROLL_NEVER`. It does not modify parent views, consume touch
+events, or change the website's scrolling CSS.
+
+The Android workflow copies this source **after `npx cap sync android` and before
+Gradle** on every clean build, and checks that the generated activity matches it.
+Changes under `android-custom/**` trigger the workflow on `main`. For local builds,
+repeat the copy command above after generating/syncing Android, then run
+`cd android && ./gradlew assembleDebug --no-daemon`.
+
+An APK build is not device verification. Test top and bottom pulls on Home, empty
+Cart, Messages and My Shop, normal vertical scroll, horizontal product swipes and
+the floating bottom bar on a physical Android phone. Compare with Chrome at
+`https://bagomarket.shop` as the unchanged baseline. No parent change is included;
+revisit it only if a phone test supplies evidence of a remaining parent effect.
 
 ## iOS (needs a Mac with Xcode, Apple Developer account $99/yr)
 

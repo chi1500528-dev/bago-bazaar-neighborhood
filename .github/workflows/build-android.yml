@@ -9,6 +9,7 @@ on:
         "capacitor.config.ts",
         "capacitor-www/**",
         "android-res/**",
+        "android-custom/**",
         ".github/workflows/build-android.yml",
       ]
 
@@ -30,6 +31,14 @@ jobs:
       - run: npm install --legacy-peer-deps --no-audit --no-fund
       - run: npx cap add android || true
       - run: npx cap sync android
+
+      - name: Apply Bago Market native WebView overscroll fix
+        run: |
+          set -eu
+          ACTIVITY=android/app/src/main/java/com/bagomarket/app/MainActivity.java
+          test -f "$ACTIVITY"
+          cp android-custom/MainActivity.java "$ACTIVITY"
+          cmp android-custom/MainActivity.java "$ACTIVITY"
 
       - name: Apply Bago Market app icons
         run: |
