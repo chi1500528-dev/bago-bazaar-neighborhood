@@ -107,6 +107,16 @@ Preserve existing fee/payment behavior and in-progress orders until changes are 
 - [x] Replace the Categories large-card grid with the existing Home thumbnail rail: vertical at left on phones, horizontal above results on desktop, with shop cards containing only products in the selected marketplace category.
 - [x] Add independent shop-specific public-category chips above the existing shared shop-card product strips; preserve Home, Follow, product taps, hearts, prices, three phone tiles, Visit shop and all transactional behavior.
 
+## Saved, shop cards, Categories links, workspace and phone Chat (Dec 17, 2026)
+
+- [x] "Saved" wording in both languages and a phone Saved tab count (signed-in, non-zero only).
+- [x] Shop Cards use the shop's own subcategory chips from its eligible catalog, independent per card and scoped on Categories.
+- [x] Old `/c/<slug>` screen retired: redirect to Categories with the category kept; Desktop Home tiles and in-app links updated.
+- [x] No Marketplace footer in My Shop and Admin; their Account control uses the Marketplace person icon.
+- [x] Follow (+) / Following (✓) at one width with a Chat button beside it on Shop Cards.
+- [x] Phone Marketplace Messages fills the screen; open conversation hides the bottom tabs and keeps bar and composer in view.
+- [ ] Real-phone check of the Chat keyboard behaviour (Android APK, Chrome, iPhone Safari) — waits on the owner's device; only simulated in preview.
+
 ## Support content and outstanding launch verification
 
 ### Android-only overscroll (Dec 16, 2026)

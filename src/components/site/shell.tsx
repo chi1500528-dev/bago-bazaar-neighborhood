@@ -204,8 +204,14 @@ function AccountMenu({
         <ShoppingIcon name="account" />
       </Link>
     ) : (
-      <Link to={accountPath(workspace)} aria-label={t("nav.account")} className={plainClass}>
-        <User className="size-4" /> <span className="hidden sm:inline">{t("nav.account")}</span>
+      // Phones: the same filled figure and 44px tap area as Marketplace, with no backing shape.
+      <Link
+        to={accountPath(workspace)}
+        aria-label={t("nav.account")}
+        className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring max-sm:w-11 sm:px-3 sm:hover:bg-accent"
+      >
+        <ShoppingIcon name="account" />
+        <span className="hidden sm:inline">{t("nav.account")}</span>
       </Link>
     );
   if (!customer)
@@ -501,7 +507,7 @@ export function BottomNav() {
   );
 }
 
-export function Footer({ workspace = "market" }: { workspace?: Workspace } = {}) {
+export function Footer() {
   const { t } = useApp();
   return (
     <footer className="relative z-10 mt-5 hidden bg-forest text-forest-foreground md:block [&_a:hover]:text-gold">
@@ -512,7 +518,7 @@ export function Footer({ workspace = "market" }: { workspace?: Workspace } = {})
         </div>
         <ul className="space-y-2 text-sm">
           <li>
-            <Link to={accountPath(workspace)} className="hover:text-primary">
+            <Link to="/account" className="hover:text-primary">
               {t("footer.account")}
             </Link>
           </li>
@@ -586,7 +592,8 @@ export function PageShell({ children }: { children: ReactNode }) {
         {path === "/categories" && <MobileShortcuts selected="categories" />}
         {children}
       </main>
-      <Footer workspace={workspace === "pending" ? "market" : workspace} />
+      {/* My Shop and Admin end with their own content: no Marketplace footer or shopping tabs. */}
+      {market && <Footer />}
       {market && <BottomNav />}
     </div>
   );

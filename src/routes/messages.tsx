@@ -24,8 +24,9 @@ export const Route = createFileRoute("/messages")({
 function Messages() {
   const { t } = useApp();
   return (
-    <div className="space-y-4 py-6">
-      <h1 className="text-xl font-bold">{t("chat.title")}</h1>
+    <div className="py-3 md:space-y-4 md:py-6">
+      {/* Phones: the inbox itself fills the screen, so the title stays for screen readers only. */}
+      <h1 className="text-xl font-bold max-md:sr-only">{t("chat.title")}</h1>
       <ChatInbox side="customer" />
     </div>
   );

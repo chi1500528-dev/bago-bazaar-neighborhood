@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import {
   categoryScopeIds,
   productsForShopCategory,
-  shopCategoryOptions,
+  shopCategoryChips,
 } from "@/lib/domain/shop-feed";
 
 const categories = [
@@ -19,25 +19,27 @@ it("scopes a main category to itself and every descendant, never an unrelated ca
   expect(categoryScopeIds("food", categories)).toEqual(["food"]);
 });
 
-it("uses only real category names represented by the card's eligible products", () => {
-  const products = [
-    { category_id: "men" },
-    { category_id: "men" },
-    { category_id: "women" },
-    { category_id: null },
+it("offers the shop's own categories and drops an empty or redundant row", () => {
+  const own = [
+    { id: "baby", name: "Baby care" },
+    { id: "toys", name: "Toys" },
   ];
-  expect(shopCategoryOptions(products, categories).map((category) => category.id)).toEqual([
-    "men",
-    "women",
-  ]);
-  expect(shopCategoryOptions([{ category_id: "men" }], categories)).toHaveLength(1);
+  const loaded = [{ shop_category_id: "baby" }, { shop_category_id: null }];
+  expect(shopCategoryChips(own, loaded, 6).map((chip) => chip.name)).toEqual(["Baby care", "Toys"]);
+  expect(shopCategoryChips([], loaded, 6)).toEqual([]);
+  expect(shopCategoryChips(undefined, loaded, 6)).toEqual([]);
+  // One chip that shows exactly what All shows is redundant.
+  expect(shopCategoryChips([own[0]!], [{ shop_category_id: "baby" }], 6)).toEqual([]);
+  // It stays useful when some products sit outside it, or more products exist than were loaded.
+  expect(shopCategoryChips([own[0]!], loaded, 6)).toHaveLength(1);
+  expect(shopCategoryChips([own[0]!], Array(6).fill({ shop_category_id: "baby" }), 6)).toHaveLength(1);
 });
 
-it("keeps local All inside the eligible scope and filters only the chosen category", () => {
+it("keeps local All inside the eligible scope and filters only the chosen shop category", () => {
   const eligible = [
-    { id: "shirt", category_id: "men" },
-    { id: "dress", category_id: "women" },
+    { id: "bottle", shop_category_id: "baby" },
+    { id: "ball", shop_category_id: "toys" },
   ];
-  expect(productsForShopCategory(eligible, "men").map((product) => product.id)).toEqual(["shirt"]);
+  expect(productsForShopCategory(eligible, "baby").map((product) => product.id)).toEqual(["bottle"]);
   expect(productsForShopCategory(eligible, null)).toEqual(eligible);
 });

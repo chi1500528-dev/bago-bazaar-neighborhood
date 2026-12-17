@@ -538,7 +538,7 @@ export function Promotions(scope: AdminScope) {
                 />
                 <AdminField
                   text={t("admin.link")}
-                  placeholder="/c/food"
+                  placeholder="/categories?category=food"
                   value={edit.link ?? ""}
                   onChange={(event) => setEdit({ ...edit, link: event.target.value })}
                 />

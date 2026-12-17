@@ -108,45 +108,32 @@ import { MobileHomeSearch } from "@/components/site/home-search";
 import { Route as CategoryRoute } from "@/routes/c.$slug";
 import { Route as SearchRoute } from "@/routes/search";
 
-it("browses a parent and its leaf, then offers Categories from an empty leaf", async () => {
-  catalog.range
-    .mockResolvedValueOnce({ data: [{ id: "1", name: "Kettle" }], error: null })
-    .mockResolvedValue({ data: [], error: null });
+it("sends old category links to the redesigned Categories page with the category kept", async () => {
   const root = createRootRoute();
-  const categories = createRoute({ getParentRoute: () => root, path: "/categories" });
+  const categories = createRoute({
+    getParentRoute: () => root,
+    path: "/categories",
+    validateSearch: (search: Record<string, unknown>) => search,
+    component: () => <p>Categories page</p>,
+  });
   const options = {
     ...CategoryRoute.options,
     id: "/c/$slug",
     path: "/c/$slug",
     getParentRoute: () => root,
   };
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({
     routeTree: root.addChildren([CategoryRoute.update(options), categories]),
     history: createMemoryHistory({ initialEntries: ["/c/kitchen"] }),
-    context: { queryClient: qc },
   });
-  qc.setQueryDefaults(["categories"], { staleTime: Infinity });
-  qc.setQueryData(
-    ["categories"],
-    [
-      { id: "parent", slug: "kitchen", name_en: "Kitchen", parent_id: null },
-      { id: "leaf", slug: "cookware", name_en: "Cookware", parent_id: "parent" },
-    ],
-  );
-  render(
-    <QueryClientProvider client={qc}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  expect(await screen.findByText("Kettle")).toBeVisible();
-  expect(catalog.included).toHaveBeenCalledWith("category_id", ["parent", "leaf"]);
+  render(<RouterProvider router={router} />);
+  // The old screen never renders, for a main category or a subcategory bookmark.
+  expect(await screen.findByText("Categories page")).toBeVisible();
+  expect(router.state.location.pathname).toBe("/categories");
+  expect(router.state.location.search).toEqual({ category: "kitchen" });
   await act(() => router.navigate({ to: "/c/$slug", params: { slug: "cookware" } }));
-  expect(await screen.findByText("There are no products in this category yet.")).toBeVisible();
-  expect(catalog.included).toHaveBeenCalledWith("category_id", ["leaf"]);
-  expect(screen.getByRole("link", { name: "Kitchen" })).toBeVisible();
-  expect(screen.getAllByRole("link", { name: "Categories" })).toHaveLength(2);
-  qc.clear();
+  expect(router.state.location.pathname).toBe("/categories");
+  expect(router.state.location.search).toEqual({ category: "cookware" });
 });
 
 it("restores the catalog sort, query and applied filter after Back", async () => {

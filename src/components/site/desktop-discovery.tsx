@@ -49,8 +49,8 @@ export function CategoryRail() {
           return (
             <Link
               key={c.id}
-              to="/c/$slug"
-              params={{ slug: c.slug }}
+              to="/categories"
+              search={{ category: c.slug }}
               className={tileClass}
             >
               <span className="block size-12 lg:size-14">

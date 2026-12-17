@@ -120,7 +120,7 @@ it.each([
         },
         abortSignal: async () => ({
           data:
-            fields.includes("!inner") && !followed.has(uid)
+            fields.includes("shop_follows!inner") && !followed.has(uid)
               ? []
               : [
                   {

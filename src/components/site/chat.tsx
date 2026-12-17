@@ -478,6 +478,8 @@ type ShopChatProps = {
   /** Open the chat once after sign-in sent the customer back here. */
   autoOpen?: boolean;
   onAutoOpened?: () => void;
+  /** Page whose chat reopens after sign-in when the button sits elsewhere, such as a shop card. */
+  returnPath?: string;
 };
 
 export function ChatWithShop(props: ShopChatProps) {
@@ -500,11 +502,12 @@ function ShopChat({
   compactOnPhone,
   autoOpen,
   onAutoOpened,
+  returnPath,
 }: ShopChatProps) {
   const { t, session } = useApp();
   const [open, setOpen] = useState(false);
   const here = useRouterState({ select: (state) => state.location.pathname });
-  const returnTo = shopChatReturn(here);
+  const returnTo = shopChatReturn(returnPath ?? here);
   const signedIn = !!session;
   useEffect(() => {
     if (!autoOpen || !signedIn) return;
@@ -606,6 +609,7 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef<string | null>(null);
   const listBox = useRef<HTMLUListElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const list = useChatPages(
     inboxKey(scope),
     conversationCursor,
@@ -645,6 +649,57 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
     }
     previous.current = selectedId;
   }, [selectedId]);
+
+  // Marketplace Messages on phones: the chat fills the space between the Bago Market header and
+  // either the bottom tabs (inbox) or the keyboard/screen edge (open conversation).
+  const market = scope.side === "customer";
+  const filled = market && all.length > 0;
+  useEffect(() => {
+    if (!market || !selectedId) return;
+    const root = document.documentElement;
+    root.dataset["chatOpen"] = "true";
+    return () => {
+      delete root.dataset["chatOpen"];
+    };
+  }, [market, selectedId]);
+  useLayoutEffect(() => {
+    const box = frame.current;
+    if (!filled || !box) return;
+    if (typeof window.matchMedia !== "function") return;
+    const phone = window.matchMedia("(max-width: 767.98px)");
+    const header = document.querySelector<HTMLElement>("header.site-header");
+    const tabs = document.querySelector<HTMLElement>(".marketplace-bottom-nav");
+    const view = window.visualViewport;
+    const fit = () => {
+      if (!phone.matches) {
+        box.style.removeProperty("--chat-top");
+        box.style.removeProperty("--chat-bottom");
+        return;
+      }
+      const height = document.documentElement.clientHeight;
+      // The keyboard shrinks only the visible area on most phones; stop above it.
+      const visibleEnd = view ? Math.min(height, view.offsetTop + view.height) : height;
+      const tabsTop = selectedId || !tabs ? height : tabs.getBoundingClientRect().top - 6;
+      const top = Math.max(0, header?.getBoundingClientRect().bottom ?? 0);
+      const end = Math.min(visibleEnd, tabsTop > top ? tabsTop : height);
+      box.style.setProperty("--chat-top", top + "px");
+      box.style.setProperty("--chat-bottom", Math.max(0, height - end) + "px");
+    };
+    fit();
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    if (header) sizes?.observe(header);
+    phone.addEventListener("change", fit);
+    window.addEventListener("resize", fit);
+    view?.addEventListener("resize", fit);
+    view?.addEventListener("scroll", fit);
+    return () => {
+      sizes?.disconnect();
+      phone.removeEventListener("change", fit);
+      window.removeEventListener("resize", fit);
+      view?.removeEventListener("resize", fit);
+      view?.removeEventListener("scroll", fit);
+    };
+  }, [filled, selectedId]);
 
   const title = (row: Conversation) =>
     scope.side === "shop"
@@ -779,7 +834,14 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
   ];
 
   return (
-    <div className="surface grid h-[74dvh] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden shadow-marketplace md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]">
+    <div
+      ref={frame}
+      data-open={selectedId ? "true" : undefined}
+      className={cn(
+        "surface grid h-[74dvh] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden shadow-marketplace md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]",
+        market && "market-chat",
+      )}
+    >
       <div
         className={cn(
           "min-h-0 min-w-0 flex-col border-hairline md:flex md:border-r",
@@ -793,8 +855,8 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              aria-label={t("chat.search")}
-              placeholder={t("chat.search")}
+              aria-label={t(market ? "chat.search_customer" : "chat.search")}
+              placeholder={t(market ? "chat.search_customer" : "chat.search")}
               className="h-11 w-full rounded-full border border-hairline bg-page-canvas pl-10 pr-4 text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
             />
           </div>

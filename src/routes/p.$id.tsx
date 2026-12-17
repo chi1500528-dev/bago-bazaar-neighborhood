@@ -80,8 +80,8 @@ function ProductPage() {
         <HistoryBackArrow to="/" fallback={returnToShop} showLabel />
         {category && (
           <Link
-            to="/c/$slug"
-            params={{ slug: category.slug }}
+            to="/categories"
+            search={{ category: category.slug }}
             className="flex min-h-11 min-w-0 items-center break-words text-sm text-muted-foreground"
           >
             {pick(category.name_my, category.name_en)}
@@ -132,8 +132,8 @@ function ProductPage() {
           {category && (
             <>
               <Link
-                to="/c/$slug"
-                params={{ slug: category.slug }}
+                to="/categories"
+                search={{ category: category.slug }}
                 className="inline-flex min-h-11 items-center hover:text-primary"
               >
                 {pick(category.name_my, category.name_en)}

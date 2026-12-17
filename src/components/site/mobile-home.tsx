@@ -12,7 +12,6 @@ import { HomeBanner } from "./home-banner";
 
 import { isDirectoryTab, type Search, type Tab } from "@/lib/domain/mobile-home";
 import { feedBatch, bannerQuery, shopFeedQuery, type Open } from "@/lib/home-feed";
-import { categoriesQuery } from "@/lib/queries";
 import { DirectoryHeading, DesktopPromotions, CategoryRail } from "./desktop-discovery";
 import { ShopFeedCard } from "./shop-feed-card";
 
@@ -28,8 +27,6 @@ function ShopList({ tab, open, desktop }: { tab: Tab; open: Open; desktop: boole
     ...shopFeedQuery(tab, user),
     enabled: authReady && (tab !== "following" || !!user),
   });
-  const categories = useQuery(categoriesQuery);
-  const categoryRows = Array.isArray(categories.data) ? categories.data : [];
   if (q.isPending)
     return (
       <p role="status" className="p-6 text-center">
@@ -54,7 +51,6 @@ function ShopList({ tab, open, desktop }: { tab: Tab; open: Open; desktop: boole
     <ShopFeedCard
       key={shop.id}
       shop={shop}
-      categories={categoryRows}
       desktop={desktop}
       open={open}
       user={user}

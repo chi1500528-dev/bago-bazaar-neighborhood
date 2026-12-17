@@ -1,6 +1,5 @@
 import { siteUrl } from "@/lib/site";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useApp } from "@/lib/app-state";
 import { categoriesQuery } from "@/lib/queries";
@@ -19,6 +18,13 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/categories")({
+  // `category` is a marketplace category slug; an old /c/<slug> link lands here with it.
+  validateSearch: (search: Record<string, unknown>): { category?: string } => {
+    const category = search["category"];
+    return typeof category === "string" && /^[a-z0-9][a-z0-9-]{0,199}$/i.test(category)
+      ? { category }
+      : {};
+  },
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -51,11 +57,16 @@ function Categories() {
     "(min-width: 768px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
   );
   const q = useQuery(categoriesQuery);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const { category: chosen } = Route.useSearch();
   const all = q.data ?? [];
   const top = all.filter((category) => !category.parent_id);
-  const selected = top.find((category) => category.id === chosen) ?? top[0];
-  const scopeIds = selected ? categoryScopeIds(selected.id, all) : [];
+  const linked = chosen ? all.find((category) => category.slug === chosen) : undefined;
+  const selected =
+    top.find((category) => category.id === (linked?.parent_id ?? linked?.id)) ?? top[0];
+  // A subcategory from an older link narrows the results inside its main category.
+  const sub = linked?.parent_id && linked.parent_id === selected?.id ? linked : undefined;
+  const scope = sub ?? selected;
+  const scopeIds = scope ? categoryScopeIds(scope.id, all) : [];
   const user = session?.user.id;
   const feed = useInfiniteQuery({
     ...categoryShopFeedQuery(scopeIds, user),
@@ -76,7 +87,14 @@ function Categories() {
         type="button"
         aria-pressed={on}
         aria-controls="category-results"
-        onClick={() => setChosen(category.id)}
+        onClick={() =>
+          void navigate({
+            to: ".",
+            search: { category: category.slug },
+            replace: true,
+            resetScroll: false,
+          })
+        }
         className={cn(
           "shrink-0 snap-start rounded-xl border text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring",
           mobile
@@ -107,14 +125,14 @@ function Categories() {
     );
   };
 
-  const results = selected && (
+  const results = selected && scope && (
     <section
       id="category-results"
-      aria-label={pick(selected.name_my, selected.name_en)}
+      aria-label={pick(scope.name_my, scope.name_en)}
       className="min-w-0 flex-1"
     >
       <h2 className="mb-2 min-w-0 break-words text-base font-bold leading-relaxed text-heading md:mb-3 md:text-xl">
-        {pick(selected.name_my, selected.name_en)}
+        {pick(scope.name_my, scope.name_en)}
       </h2>
       {feed.isPending ? (
         <p role="status" className="p-6 text-center text-sm text-muted-foreground">
@@ -128,14 +146,14 @@ function Categories() {
         <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-5">
           {shops.map((shop) => (
             <ShopFeedCard
-              key={selected.id + "-" + shop.id}
+              key={scope.id + "-" + shop.id}
               shop={shop}
-              categories={all}
+              categoryIds={scopeIds}
               desktop={desktop}
               open={open}
               user={user}
               returnTo="/categories"
-              stripId={"strip-categories-" + selected.id + "-" + shop.id}
+              stripId={"strip-categories-" + scope.id + "-" + shop.id}
             />
           ))}
         </div>

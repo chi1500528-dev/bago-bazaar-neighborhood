@@ -1,20 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Store } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Check, Plus, Store } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { effectivePrice, formatMMK } from "@/lib/domain/rules";
-import {
-  productsForShopCategory,
-  shopCategoryOptions,
-  type ShopFeedCategory,
-} from "@/lib/domain/shop-feed";
-import type { Open, Shop } from "@/lib/home-feed";
+import { productsForShopCategory, shopCategoryChips } from "@/lib/domain/shop-feed";
+import { SHOP_CARD_TILES, shopCardProductsQuery, type Open, type Shop } from "@/lib/home-feed";
 import { HeartButton } from "@/lib/wishlist";
 import { cn } from "@/lib/utils";
 import { MediaImg } from "./bits";
+import { ChatWithShop } from "./chat";
 import { ScrollRail } from "./scroll-rail";
 
 function Follow({
@@ -80,15 +77,23 @@ function Follow({
     }
   };
   const style =
-    "inline-grid min-h-11 shrink-0 place-items-center rounded-full border border-primary px-3 text-sm font-semibold text-primary aria-pressed:bg-primary-soft";
+    "inline-grid min-h-11 shrink-0 place-items-center rounded-full border border-primary px-2.5 text-sm font-semibold text-primary aria-pressed:bg-primary-soft";
   // Both labels share one cell, so the button keeps the wider label's width in either state.
   const labels = (on: boolean) =>
     ([true, false] as const).map((state) => (
       <span
         key={String(state)}
         aria-hidden={state !== on || undefined}
-        className={"col-start-1 row-start-1 whitespace-nowrap" + (state !== on ? " invisible" : "")}
+        className={
+          "col-start-1 row-start-1 inline-flex items-center justify-center gap-1 whitespace-nowrap" +
+          (state !== on ? " invisible" : "")
+        }
       >
+        {state ? (
+          <Check aria-hidden className="size-4 shrink-0" />
+        ) : (
+          <Plus aria-hidden className="size-4 shrink-0" />
+        )}
         {t(state ? "feed.following" : "feed.follow")}
       </span>
     ));
@@ -130,7 +135,7 @@ function ProductStrip({
 
 export function ShopFeedCard({
   shop,
-  categories,
+  categoryIds,
   desktop,
   open,
   user,
@@ -138,26 +143,31 @@ export function ShopFeedCard({
   stripId,
 }: {
   shop: Shop;
-  categories: readonly ShopFeedCategory[];
+  /** Marketplace category scope of the page (Categories); chips never leave it. */
+  categoryIds?: readonly string[];
   desktop: boolean;
   open: Open;
   user: string | undefined;
   returnTo: string;
   stripId: string;
 }) {
-  const { t, lang, pick } = useApp();
+  const { t, lang } = useApp();
   const [chosen, setChosen] = useState<string | null>(null);
-  const options = shopCategoryOptions(shop.products, categories);
+  // The shop's own categories that hold eligible products, not only the loaded tiles.
+  const options = shopCategoryChips(shop.shop_categories, shop.products, SHOP_CARD_TILES);
   // If a new main-category scope removes the old chip, this card safely returns to its local All.
   const selected = options.some((category) => category.id === chosen) ? chosen : null;
-  const products = productsForShopCategory(shop.products, selected);
+  const own = useQuery(shopCardProductsQuery(shop.id, selected, categoryIds));
+  // Matching tiles already on the card show at once; the shop's full list for the chip follows.
+  const products = (selected && own.data) || productsForShopCategory(shop.products, selected);
   return (
     <article className="min-w-0 rounded-2xl border border-hairline bg-card px-2.5 shadow-marketplace md:px-5 md:py-1">
-      <div className="flex items-center gap-2 py-2.5">
+      {/* On a narrow card the two buttons drop under the name instead of squeezing it. */}
+      <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 py-2.5">
         <Link
           to="/shops/$slug"
           params={{ slug: shop.slug }}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-w-0 flex-1 basis-32 items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
         >
           <MediaImg
             path={shop.logo_url}
@@ -169,11 +179,20 @@ export function ShopFeedCard({
             {shop.name}
           </h2>
         </Link>
-        <Follow user={user} shop={shop} returnTo={returnTo} />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Follow user={user} shop={shop} returnTo={returnTo} />
+          <ChatWithShop
+            shopId={shop.id}
+            shopName={shop.name}
+            returnPath={"/shops/" + shop.slug}
+            iconOnly
+            className="size-11 shrink-0 rounded-full border-primary text-primary hover:text-primary"
+          />
+        </div>
       </div>
       {shop.products.length > 0 && (
         <>
-          {options.length > 1 && (
+          {options.length > 0 && (
             <div
               role="group"
               aria-label={t("catalog.shop_categories")}
@@ -207,13 +226,23 @@ export function ShopFeedCard({
                         : "border-hairline bg-surface text-heading hover:border-primary",
                     )}
                   >
-                    {pick(category.name_my, category.name_en)}
+                    {category.name}
                   </button>
                 );
               })}
             </div>
           )}
-          <ProductStrip desktop={desktop} id={stripId}>
+          {selected && own.isError && (
+            <p role="alert" className="pb-2 text-sm text-destructive">
+              {t("err.generic")}
+            </p>
+          )}
+          {selected && !products.length && own.isPending && (
+            <p role="status" className="pb-2 text-sm text-muted-foreground">
+              {t("common.loading")}
+            </p>
+          )}
+          <ProductStrip desktop={desktop} id={stripId + (selected ? "-" + selected : "")}>
             {products.map((product) => (
               <div
                 key={product.id}

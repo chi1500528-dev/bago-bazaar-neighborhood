@@ -37,7 +37,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         ]);
         const paths = [
           ...STATIC,
-          ...cats.map((s) => `/c/${s}`),
+          ...cats.map((s) => `/categories?category=${s}`),
           ...shops.map((s) => `/shops/${s}`),
           ...products.map((id) => `/p/${id}`),
         ];

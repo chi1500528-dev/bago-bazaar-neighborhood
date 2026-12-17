@@ -29,8 +29,8 @@ export function SeeAllLink({ slug }: { slug: string }) {
   const { t } = useApp();
   return (
     <Link
-      to="/c/$slug"
-      params={{ slug }}
+      to="/categories"
+      search={{ category: slug }}
       className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-primary hover:underline"
     >
       {t("common.see_all")}

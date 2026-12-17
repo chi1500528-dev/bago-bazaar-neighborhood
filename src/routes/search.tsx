@@ -154,8 +154,8 @@ function SearchPage() {
           {matchedCats.map((c) => (
             <Link
               key={c.id}
-              to="/c/$slug"
-              params={{ slug: c.slug }}
+              to="/categories"
+              search={{ category: c.slug }}
               className="inline-flex min-h-10 items-center rounded-full bg-primary-soft px-4 text-sm text-primary"
             >
               {pick(c.name_my, c.name_en)}

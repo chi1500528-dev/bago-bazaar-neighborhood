@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import type { ShopOwnCategory } from "@/lib/domain/shop-feed";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tab } from "@/lib/domain/mobile-home";
 export const bannerQuery = queryOptions({
@@ -30,6 +31,7 @@ export type Tile = {
   sale_price: number | null;
   stock: number;
   category_id: string | null;
+  shop_category_id: string | null;
 };
 export type Shop = {
   id: string;
@@ -37,11 +39,17 @@ export type Shop = {
   name: string;
   logo_url: string | null;
   products: Tile[];
+  /** The shop's own categories that hold at least one eligible product. */
+  shop_categories?: ShopOwnCategory[];
   shop_follows?: { shop_id: string }[];
 };
 export type Open = (item: Pick<Tile, "id" | "shop_id">) => void;
 export const feedBatch = 6;
-const TILE_FIELDS = "id,shop_id,name,images,price,sale_price,stock,category_id";
+/** Products loaded per shop card; a card shows three whole tiles and swipes to the rest. */
+export const SHOP_CARD_TILES = 6;
+const TILE_FIELDS = "id,shop_id,name,images,price,sale_price,stock,category_id,shop_category_id";
+// One matching product per shop category is enough to know the chip is not empty.
+const OWN_CATEGORIES = "shop_categories(id,name,sort,products!inner(id))";
 
 async function fetchShops({
   tab,
@@ -64,14 +72,22 @@ async function fetchShops({
   const relation = categoryIds?.length ? "products!inner" : "products";
   const query = supabase
     .from("shops")
-    .select(`id,slug,name,logo_url,${relation}(${TILE_FIELDS})` + follows)
+    .select(`id,slug,name,logo_url,${relation}(${TILE_FIELDS}),${OWN_CATEGORIES}` + follows)
     .eq("status", "approved")
     .eq("is_active", true)
     .eq("products.is_active", true)
     .order("created_at", { referencedTable: "products", ascending: false })
     .order("id", { referencedTable: "products" })
-    .limit(6, { referencedTable: "products" });
-  if (categoryIds?.length) query.in("products.category_id", categoryIds);
+    .limit(SHOP_CARD_TILES, { referencedTable: "products" })
+    .eq("shop_categories.products.is_active", true)
+    .limit(1, { referencedTable: "shop_categories.products" })
+    .order("sort", { referencedTable: "shop_categories" })
+    .order("created_at", { referencedTable: "shop_categories" });
+  if (categoryIds?.length) {
+    query.in("products.category_id", categoryIds);
+    // Chips stay inside the selected marketplace category too.
+    query.in("shop_categories.products.category_id", categoryIds);
+  }
   if (tab === "featured") query.eq("is_featured", true);
   if (user) query.eq("shop_follows.user_id", user);
   if (tab === "discover")
@@ -104,4 +120,32 @@ export const categoryShopFeedQuery = (categoryIds: string[], user?: string) =>
       fetchShops({ tab: "shops", user, start: pageParam, signal, categoryIds }),
     getNextPageParam: (last, _, offset) =>
       last.length > feedBatch ? offset + feedBatch : undefined,
+  });
+
+/** One card's products for a chosen shop category, kept inside the page's marketplace scope. */
+export const shopCardProductsQuery = (
+  shopId: string,
+  shopCategoryId: string | null,
+  categoryIds: readonly string[] = [],
+) =>
+  queryOptions({
+    queryKey: ["feed-card", shopId, shopCategoryId, [...categoryIds]],
+    enabled: !!shopCategoryId,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const query = supabase
+        .from("products")
+        .select(TILE_FIELDS)
+        .eq("shop_id", shopId)
+        .eq("is_active", true)
+        .eq("shop_category_id", shopCategoryId ?? "");
+      if (categoryIds.length) query.in("category_id", [...categoryIds]);
+      const { data, error } = await query
+        .order("created_at", { ascending: false })
+        .order("id")
+        .limit(SHOP_CARD_TILES)
+        .abortSignal(signal);
+      if (error) throw error;
+      return (data ?? []) as unknown as Tile[];
+    },
   });
