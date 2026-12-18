@@ -50,6 +50,7 @@ function ReceiptSettingsSession({
     enabled: !!accountId,
     queryFn: () => reports.receiptSettings(shopId),
   });
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<ReceiptSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -104,7 +105,7 @@ function ReceiptSettingsSession({
       return JSON.stringify(next) === JSON.stringify(loaded) ? null : next;
     });
   const save = async () => {
-    if (saving.current || q.isFetching) return;
+    if (!editing || !dirty || saving.current || q.isFetching) return;
     saving.current = true;
     setBusy(true);
     try {
@@ -129,6 +130,7 @@ function ReceiptSettingsSession({
       if (!active.current) return;
       qc.setQueryData(queryKey, { data: values, error: null });
       setDraft(null);
+      setEditing(false);
       toast.success(t("rcpt.saved"));
     } catch {
       if (active.current) toast.error(t("err.generic"));
@@ -145,75 +147,97 @@ function ReceiptSettingsSession({
   );
   return (
     <section className="grid min-w-0 gap-6 border-t pt-6 md:grid-cols-2">
-      <div className="space-y-4">
-        <h2 className="font-semibold">{t("rcpt.title")}</h2>
-        {toggle("show_logo", t("rcpt.show_logo"))}
-        {s.show_logo && !shop.logo_url && (
-          <p className="text-xs text-muted-foreground">{t("rcpt.no_logo")}</p>
-        )}
-        <div className="space-y-1.5">
-          <Label>{t("rcpt.lang")}</Label>
-          <div className="flex gap-2">
-            {(["my", "en"] as const).map((l) => (
-              <Button
-                key={l}
-                type="button"
-                size="sm"
-                variant={s.lang === l ? "default" : "outline"}
-                disabled={busy}
-                aria-pressed={s.lang === l}
-                onClick={() => set("lang", l)}
-              >
-                {l === "my" ? "မြန်မာ" : "English"}
-              </Button>
-            ))}
+      <div className="min-w-0">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 className="font-semibold">{t("rcpt.title")}</h2>
+          {!editing && (
+            <Button variant="outline" className="min-h-11" onClick={() => setEditing(true)}>
+              {t("common.edit")}
+            </Button>
+          )}
+        </div>
+        <fieldset className="min-w-0 space-y-4" disabled={!editing || busy}>
+          {toggle("show_logo", t("rcpt.show_logo"))}
+          {s.show_logo && !shop.logo_url && (
+            <p className="text-xs text-muted-foreground">{t("rcpt.no_logo")}</p>
+          )}
+          <div className="space-y-1.5">
+            <Label>{t("rcpt.lang")}</Label>
+            <div className="flex gap-2">
+              {(["my", "en"] as const).map((l) => (
+                <Button
+                  key={l}
+                  type="button"
+                  size="sm"
+                  variant={s.lang === l ? "default" : "outline"}
+                  disabled={busy}
+                  aria-pressed={s.lang === l}
+                  onClick={() => set("lang", l)}
+                >
+                  {l === "my" ? "မြန်မာ" : "English"}
+                </Button>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className="space-y-1.5">
-          <Label>{t("pos.width")}</Label>
-          <div className="flex gap-2">
-            {([58, 80] as const).map((w) => (
-              <Button
-                key={w}
-                type="button"
-                size="sm"
-                variant={s.paper_width === w ? "default" : "outline"}
-                disabled={busy}
-                aria-pressed={s.paper_width === w}
-                onClick={() => set("paper_width", w)}
-              >
-                {w}mm
-              </Button>
-            ))}
+          <div className="space-y-1.5">
+            <Label>{t("pos.width")}</Label>
+            <div className="flex gap-2">
+              {([58, 80] as const).map((w) => (
+                <Button
+                  key={w}
+                  type="button"
+                  size="sm"
+                  variant={s.paper_width === w ? "default" : "outline"}
+                  disabled={busy}
+                  aria-pressed={s.paper_width === w}
+                  onClick={() => set("paper_width", w)}
+                >
+                  {w}mm
+                </Button>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`${fieldsId}-header`}>{t("rcpt.header")}</Label>
-          <Textarea
-            id={`${fieldsId}-header`}
-            rows={2}
-            maxLength={HEADER_MAX}
-            value={s.header_note}
-            disabled={busy}
-            onChange={(e) => set("header_note", e.target.value)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`${fieldsId}-footer`}>{t("rcpt.footer")}</Label>
-          <Textarea
-            id={`${fieldsId}-footer`}
-            rows={2}
-            maxLength={FOOTER_MAX}
-            value={s.footer_note}
-            disabled={busy}
-            onChange={(e) => set("footer_note", e.target.value)}
-          />
-        </div>
-        {toggle("show_phone", t("rcpt.show_phone"))}
-        {toggle("show_address", t("rcpt.show_address"))}
-        <Button onClick={save} disabled={busy || q.isFetching}>
-          {t("common.save")}
-        </Button>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${fieldsId}-header`}>{t("rcpt.header")}</Label>
+            <Textarea
+              id={`${fieldsId}-header`}
+              rows={2}
+              maxLength={HEADER_MAX}
+              value={s.header_note}
+              disabled={busy}
+              onChange={(e) => set("header_note", e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${fieldsId}-footer`}>{t("rcpt.footer")}</Label>
+            <Textarea
+              id={`${fieldsId}-footer`}
+              rows={2}
+              maxLength={FOOTER_MAX}
+              value={s.footer_note}
+              disabled={busy}
+              onChange={(e) => set("footer_note", e.target.value)}
+            />
+          </div>
+          {toggle("show_phone", t("rcpt.show_phone"))}
+          {toggle("show_address", t("rcpt.show_address"))}
+          {editing && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setDraft(null);
+                  setEditing(false);
+                }}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button onClick={save} disabled={!dirty || busy || q.isFetching}>
+                {t("common.save")}
+              </Button>
+            </div>
+          )}
+        </fieldset>
       </div>
       <div>
         <p className="mb-2 text-sm text-muted-foreground">{t("rcpt.preview")}</p>

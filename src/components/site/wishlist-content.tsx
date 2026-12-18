@@ -44,7 +44,7 @@ export function WishlistContent({
     },
     onError: () => toast.error(t("err.generic")),
   });
-  const { add, dialog } = useAddToCart();
+  const { add } = useAddToCart();
   const q = useQuery({
     queryKey: ["wishlist", session?.user.id],
     enabled: !!session,
@@ -63,7 +63,6 @@ export function WishlistContent({
   });
   return (
     <div className="space-y-4">
-      {dialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className={plainHeading ? "sr-only" : "flex items-center gap-2 text-2xl font-bold"}>
@@ -71,7 +70,13 @@ export function WishlistContent({
             {t("wish.title")}
           </h1>
           {q.data && (
-            <p className={plainHeading ? "text-sm text-muted-foreground" : "mt-1 text-sm text-muted-foreground"}>
+            <p
+              className={
+                plainHeading
+                  ? "text-sm text-muted-foreground"
+                  : "mt-1 text-sm text-muted-foreground"
+              }
+            >
               {t("wish.count", { n: q.data.length })}
             </p>
           )}

@@ -1,3 +1,12 @@
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { createPortal } from "react-dom";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -10,7 +19,12 @@ import { categoriesQuery, SHOP_FIELDS, type Shop } from "@/lib/queries";
 import { ErrorBox, Section } from "@/components/site/bits";
 import { ShopCard } from "@/components/site/cards";
 import { ProductBrowser } from "@/components/site/browser";
-import { catalogFilterSearchParam, emptyCatalogFilters, type CatalogFilters } from "@/lib/catalog";
+import {
+  catalogFilterSearchParam,
+  emptyCatalogFilters,
+  type CatalogSort,
+  type CatalogFilters,
+} from "@/lib/catalog";
 import { CatalogFilterSheet } from "@/components/site/catalog-filters";
 import { Button } from "@/components/ui/button";
 
@@ -103,95 +117,126 @@ function SearchPage() {
       )
     : [];
 
-  return (
-    <div className="py-6">
-      <h1 className="mb-3 text-2xl font-bold text-heading md:text-3xl">{t("search.title")}</h1>
-      <div className="sticky-controls">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <input
-            type="search"
-            aria-label={t("nav.search_placeholder")}
-            autoFocus={!filters}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={t("nav.search_placeholder")}
-            className="h-12 w-full rounded-full border bg-card pl-12 pr-4 text-base shadow-soft outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 pr-14 md:pr-16"
-          />
-          <CatalogFilterSheet
-            filters={activeFilters}
-            onApply={applyFilters}
-            categories={(cats.data ?? []).map((c) => ({
-              id: c.id,
-              name: pick(c.name_my, c.name_en),
-            }))}
-            trigger={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("filter.title")}
-                className="absolute inset-y-1 end-1 size-10 rounded-s-none rounded-e-full border-s border-hairline text-primary"
-              >
-                <SlidersHorizontal className="size-5" aria-hidden />
-                {filters && (
-                  <span
-                    aria-hidden
-                    className="absolute right-1.5 top-1.5 size-2.5 rounded-full border border-background bg-gold"
-                  />
-                )}
-              </Button>
-            }
-          />
-        </div>
-      </div>
-      <p className="mt-2 text-sm text-muted-foreground">{t("shopping.delivery_coverage")}</p>
-      {matchedCats.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {matchedCats.map((c) => (
-            <Link
-              key={c.id}
-              to="/categories"
-              search={{ category: c.slug }}
-              className="inline-flex min-h-10 items-center rounded-full bg-primary-soft px-4 text-sm text-primary"
+  // The results page owns the draft across breakpoints and filter edits.
+  const wide = useMediaQuery("(min-width: 768px)");
+  const header = wide ? document.getElementById("results-header-search") : null;
+
+  const filtered = !!catalogFilterSearchParam(activeFilters);
+  const field = (
+    <div className="relative">
+      <Search
+        className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+        aria-hidden
+      />
+      <input
+        type="search"
+        aria-label={t("nav.search_placeholder")}
+        autoFocus={!!header && !filters}
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        placeholder={t("nav.search_placeholder")}
+        className="h-12 md:h-11 w-full rounded-full border bg-card pl-12 text-base shadow-soft outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 pr-14 md:pr-16"
+      />
+      <CatalogFilterSheet
+        filters={activeFilters}
+        onApply={applyFilters}
+        categories={(cats.data ?? []).map((c) => ({
+          id: c.id,
+          name: pick(c.name_my, c.name_en),
+        }))}
+        trigger={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t("filter.title")}
+            data-hint={t("filter.title")}
+            className="market-filter absolute inset-y-1 end-1 size-10 md:h-auto rounded-s-none rounded-e-full border-s border-hairline text-primary"
+          >
+            <SlidersHorizontal className="size-5" aria-hidden />
+            {filtered && (
+              <span
+                aria-hidden
+                className="absolute right-1.5 top-1.5 size-2.5 rounded-full border border-background bg-gold"
+              />
+            )}
+          </Button>
+        }
+      />
+    </div>
+  );
+  const setSort = (next: CatalogSort) =>
+    void navigate({
+      search: (previous) => ({
+        ...previous,
+        q: input.trim() || undefined,
+        sort: next === "relevance" ? undefined : next,
+      }),
+      replace: true,
+    });
+  const sortMenu = (
+    <div className="flex shrink-0 items-center gap-2 text-sm">
+      <span className="hidden whitespace-nowrap sm:inline">{t("filter.sort")}</span>
+      <Select value={sort ?? "relevance"} onValueChange={(v) => setSort(v as CatalogSort)}>
+        <SelectTrigger
+          aria-label={t("filter.sort")}
+          className="h-auto min-h-11 w-auto min-w-36 gap-2 bg-surface text-foreground leading-relaxed"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="end">
+          {(["relevance", "newest", "price_asc", "price_desc"] as const).map((key) => (
+            <SelectItem
+              className="min-h-11 data-[state=checked]:bg-primary-soft"
+              key={key}
+              value={key}
             >
-              {pick(c.name_my, c.name_en)}
-            </Link>
+              {t(`filter.${key}`)}
+            </SelectItem>
           ))}
-        </div>
-      )}
-      {(shops.isError || (shops.data?.length ?? 0) > 0) && (
-        <Section variant="marketplace" title={t("search.shops")}>
-          {shops.isError && <ErrorBox onRetry={() => shops.refetch()} />}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {(shops.data ?? []).map((s) => (
-              <ShopCard key={s.id} s={s} />
-            ))}
-          </div>
-        </Section>
-      )}
-      <Section variant="marketplace" title={t("search.products")}>
-        <ProductBrowser
-          q={q}
-          appliedFilters={activeFilters}
-          appliedSort={sort ?? "relevance"}
-          onFiltersChange={applyFilters}
-          searchHeaderFilters
-          onSortChange={(next) =>
-            void navigate({
-              search: (previous) => ({
-                ...previous,
-                q: input.trim() || undefined,
-                sort: next === "relevance" ? undefined : next,
-              }),
-              replace: true,
-            })
-          }
-        />
-      </Section>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+  const products = (
+    <Section key="products" action={sortMenu} variant="marketplace" title={t("search.products")}>
+      <ProductBrowser
+        q={q}
+        appliedFilters={activeFilters}
+        appliedSort={sort ?? "relevance"}
+        onFiltersChange={applyFilters}
+        searchHeaderFilters
+      />
+    </Section>
+  );
+  const matchingShops = (shops.isError || (shops.data?.length ?? 0) > 0) && (
+    <Section key="shops" variant="marketplace" title={t("search.shops")}>
+      {shops.isError && <ErrorBox onRetry={() => shops.refetch()} />}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {(shops.data ?? []).map((s) => (
+          <ShopCard key={s.id} s={s} />
+        ))}
+      </div>
+    </Section>
+  );
+  const categories = matchedCats.length > 0 && (
+    <div key="categories" className="mt-4 flex flex-wrap gap-2">
+      {matchedCats.map((c) => (
+        <Link
+          key={c.id}
+          to="/categories"
+          search={{ category: c.slug }}
+          className="inline-flex min-h-10 items-center rounded-full bg-primary-soft px-4 text-sm text-primary"
+        >
+          {pick(c.name_my, c.name_en)}
+        </Link>
+      ))}
+    </div>
+  );
+  return (
+    <div className="py-3 md:pt-0 md:pb-6">
+      {header ? createPortal(field, header) : <div className="sticky-controls">{field}</div>}
+      {filtered ? [products, matchingShops, categories] : [categories, matchingShops, products]}
     </div>
   );
 }

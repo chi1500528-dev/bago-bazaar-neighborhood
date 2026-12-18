@@ -1,8 +1,9 @@
+import type { PublicShopFields } from "./domain/shop-location";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export const SHOP_FIELDS =
-  "id, slug, name, description, logo_url, cover_url, township_id, category_id, offers_delivery, offers_pickup, delivery_fee, opening_hours, is_food, is_featured, address, phone, pickup_info, delivery_note";
+  "id, slug, name, description, logo_url, cover_url, township_id, category_id, offers_delivery, offers_pickup, delivery_fee, opening_hours, is_food, is_featured, address, phone, delivery_note";
 export const PRODUCT_FIELDS =
   "id, shop_id, name, description, price, sale_price, stock, images, category_id, shop_category_id, created_at, shops!inner(id, name, slug, status, is_active)";
 
@@ -51,7 +52,6 @@ export type Shop = {
   is_featured: boolean;
   address: string | null;
   phone: string | null;
-  pickup_info: string | null;
   delivery_note: string | null;
 };
 export type Product = {
@@ -150,30 +150,30 @@ export const productQuery = (id: string) =>
       return data as unknown as Product | null;
     },
   });
+async function publicShopBy(field: "id" | "slug", value: string) {
+  const fields =
+    SHOP_FIELDS + ",public_delivery_note,public_pickup_note,maps_embed_url,maps_open_url";
+  const read = (columns: string) =>
+    supabase.from("shops").select(columns).eq(field, value).maybeSingle();
+  let result = await read(fields);
+  // Older databases lack the optional public profile columns.
+  if (result.error?.code === "42703" || result.error?.code === "PGRST204")
+    result = await read(SHOP_FIELDS);
+  if (result.error) throw result.error;
+  return result.data as unknown as (Shop & PublicShopFields) | null;
+}
 export const shopQuery = (slug: string) =>
   queryOptions({
     queryKey: ["shop", slug],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("shops")
-        .select(SHOP_FIELDS)
-        .eq("slug", slug)
-        .maybeSingle();
-      if (error) throw error;
-      if (data) return data as Shop;
-      // Renamed shop: old address still works.
+      const data = await publicShopBy("slug", slug);
+      if (data) return data;
       const { data: old } = await supabase
         .from("shop_slug_history")
         .select("shop_id")
         .eq("old_slug", slug)
         .maybeSingle();
-      if (!old) return null;
-      const { data: moved } = await supabase
-        .from("shops")
-        .select(SHOP_FIELDS)
-        .eq("id", old.shop_id)
-        .maybeSingle();
-      return (moved as Shop | null) ?? null;
+      return old ? publicShopBy("id", old.shop_id) : null;
     },
   });
 export const shopCategoriesQuery = (shopId: string | undefined) =>

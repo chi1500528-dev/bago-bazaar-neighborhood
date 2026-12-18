@@ -69,7 +69,7 @@ async function fetchShops({
       ? ",shop_follows!inner(shop_id)"
       : ",shop_follows(shop_id)"
     : "";
-  const relation = categoryIds?.length ? "products!inner" : "products";
+  const relation = categoryIds ? "products!inner" : "products";
   const query = supabase
     .from("shops")
     .select(`id,slug,name,logo_url,${relation}(${TILE_FIELDS}),${OWN_CATEGORIES}` + follows)
@@ -115,7 +115,7 @@ export const categoryShopFeedQuery = (categoryIds: string[], user?: string) =>
   infiniteQueryOptions({
     queryKey: ["feed", user, "category", categoryIds],
     initialPageParam: 0,
-    enabled: categoryIds.length > 0,
+    // Empty scope means all public products, including uncategorized products.
     queryFn: ({ pageParam, signal }) =>
       fetchShops({ tab: "shops", user, start: pageParam, signal, categoryIds }),
     getNextPageParam: (last, _, offset) =>

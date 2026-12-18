@@ -10,6 +10,16 @@ const quoteLine = z.object({
 const orderIntent = z.object({
   accountId: z.string().min(1),
   shopName: z.string(),
+  // Local only. Never add browser cart metadata to the order RPC.
+  cartSnapshot: z
+    .array(
+      z.object({
+        productId: z.string(),
+        lineId: z.string().optional(),
+        removed: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
   saveAddress: z.boolean(),
   defaultAddress: z.boolean(),
   payload: z.object({
@@ -26,6 +36,21 @@ const orderIntent = z.object({
 });
 
 export type OrderIntent = z.infer<typeof orderIntent>;
+
+export function subtractPurchase(cart: CartLine[], intent: OrderIntent): CartLine[] {
+  const { p_shop_id, p_items } = intent.payload;
+  return cart.flatMap((line) => {
+    if (line.shopId !== p_shop_id) return [line];
+    const item = p_items.find((i) => i.product_id === line.productId);
+    const original = intent.cartSnapshot?.find((i) => i.productId === line.productId);
+    if (!item || original?.lineId !== line.lineId) return [line];
+    // Decrements during recovery already removed some of the original units.
+    const removed = Math.max(0, (line.removed ?? 0) - (original?.removed ?? 0));
+    const quantity = line.quantity - Math.max(0, item.quantity - removed);
+    // A second recovery of this order must never consume the remainder.
+    return quantity > 0 ? [{ ...line, quantity, lineId: crypto.randomUUID(), removed: 0 }] : [];
+  });
+}
 
 export function orderRecoveryPrefix(accountId: string) {
   return `bm.checkout.pending.v1:${encodeURIComponent(accountId)}:`;

@@ -13,6 +13,7 @@ import { translate } from "@/lib/i18n/dict";
 
 const catalog = vi.hoisted(() => ({
   range: vi.fn(),
+  shops: vi.fn(),
   filters: vi.fn(),
   order: vi.fn(),
   search: vi.fn(),
@@ -71,7 +72,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           catalog.included(field, values);
           return builder;
         },
-        limit: async () => ({ data: [], error: null }),
+        limit: async () => ({ data: catalog.shops() ?? [], error: null }),
         range: (start: number, end: number) => {
           range = [start, end];
           return builder;
@@ -84,6 +85,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 vi.mock("@/components/site/cards", () => ({
   useAddToCart: () => ({ add: vi.fn(), dialog: null }),
+  ShopCard: ({ s }: { s: { name: string } }) => <span>{s.name}</span>,
   ProductCard: ({ p }: { p: { name: string } }) => <span>{p.name}</span>,
 }));
 vi.mock("@/components/site/scroll-rail", () => ({
@@ -100,7 +102,20 @@ vi.mock("@/components/site/bits", () => ({
   CategoryIcon: () => null,
   MediaImg: () => null,
   LoadingGrid: () => null,
-  Section: ({ children }: { children: ReactNode }) => <section>{children}</section>,
+  Section: ({
+    children,
+    action,
+    title,
+  }: {
+    children: ReactNode;
+    action?: ReactNode;
+    title?: string;
+  }) => (
+    <section aria-label={title}>
+      {action}
+      {children}
+    </section>
+  ),
 }));
 
 import { ProductBrowser } from "@/components/site/browser";
@@ -136,6 +151,15 @@ it("sends old category links to the redesigned Categories page with the category
   expect(router.state.location.search).toEqual({ category: "cookware" });
 });
 
+async function chooseSort(sort: HTMLElement, name: string) {
+  // jsdom lacks the pointer and scrolling APIs used by Radix Select.
+  const proto = HTMLElement.prototype;
+  proto.hasPointerCapture ??= () => false;
+  proto.scrollIntoView ??= () => {};
+  fireEvent.keyDown(sort, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name }));
+}
+
 it("restores the catalog sort, query and applied filter after Back", async () => {
   catalog.range.mockResolvedValue({ data: [], error: null });
   const root = createRootRoute();
@@ -159,19 +183,21 @@ it("restores the catalog sort, query and applied filter after Back", async () =>
   const sortLabel = translate("en", "filter.sort");
   const sort = await screen.findByRole("combobox", { name: sortLabel });
   sort.focus();
-  fireEvent.change(sort, { target: { value: "price_asc" } });
+  await chooseSort(sort, "Price: low to high");
   await waitFor(() => expect(catalog.order).toHaveBeenCalledWith("price", { ascending: true }));
   expect(sort).toHaveFocus();
   await act(() => router.navigate({ to: "/about" }));
   act(() => router.history.back());
-  expect(await screen.findByRole("combobox", { name: sortLabel })).toHaveValue("price_asc");
+  expect(await screen.findByRole("combobox", { name: sortLabel })).toHaveTextContent(
+    "Price: low to high",
+  );
   expect(screen.getByRole("searchbox")).toHaveValue("kettle");
   expect(screen.getByRole("button", { name: "Remove filter: Max: 90000" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Remove filter: Max: 90000" }));
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: "Remove filter: Max: 90000" })).toBeNull(),
   );
-  expect(screen.getByRole("combobox", { name: sortLabel })).toHaveValue("price_asc");
+  expect(screen.getByRole("combobox", { name: sortLabel })).toHaveTextContent("Price: low to high");
   qc.clear();
 });
 afterEach(() => {
@@ -353,11 +379,11 @@ it("opens catalog results from Home with or without a query and clears only appl
   expect(await screen.findByText("Filtered kettle")).toBeVisible();
   expect(screen.getByRole("searchbox")).toHaveValue("kettle");
   expect(catalog.lower).toHaveBeenCalledWith("price", 500);
-  expect(catalog.search).toHaveBeenCalledWith("and(or(name.ilike.%kettle%,description.ilike.%kettle%),or(sale_price.gte.500,and(sale_price.is.null,price.gte.500)))");
+  expect(catalog.search).toHaveBeenCalledWith(
+    "and(or(name.ilike.%kettle%,description.ilike.%kettle%),or(sale_price.gte.500,and(sale_price.is.null,price.gte.500)))",
+  );
 
-  fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), {
-    target: { value: "price_desc" },
-  });
+  await chooseSort(screen.getByRole("combobox", { name: "Sort" }), "Price: high to low");
   await waitFor(() => expect(router.state.location.search).toMatchObject({ sort: "price_desc" }));
   expect(await screen.findByText("Filtered kettle")).toBeVisible();
 
@@ -377,7 +403,45 @@ it("opens catalog results from Home with or without a query and clears only appl
   expect(await screen.findByText("Other kettle")).toBeVisible();
   expect(screen.getByRole("searchbox")).toHaveValue("kettle");
   expect(screen.queryByRole("button", { name: "Remove filter: Min: 500" })).toBeNull();
-  expect(catalog.search).toHaveBeenCalledWith("and(or(name.ilike.%kettle%,description.ilike.%kettle%))");
+  expect(catalog.search).toHaveBeenCalledWith(
+    "and(or(name.ilike.%kettle%,description.ilike.%kettle%))",
+  );
   expect(catalog.lower).not.toHaveBeenCalled();
   qc.clear();
+});
+
+it("puts filtered products before shops and restores the normal order on Clear", async () => {
+  catalog.shops.mockReturnValue([{ id: "shop", name: "Pantry Shop" }]);
+  catalog.range.mockResolvedValue({ data: [{ id: "p", name: "Pantry item" }], error: null });
+  const root = createRootRoute();
+  const options = {
+    ...SearchRoute.options,
+    id: "/search",
+    path: "/search",
+    getParentRoute: () => root,
+  };
+  const search = SearchRoute.update(options);
+  const router = createRouter({
+    routeTree: root.addChildren([search]),
+    history: createMemoryHistory({ initialEntries: ["/search?q=Pantry"] }),
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  const order = () => screen.getAllByRole("region").map((el) => el.getAttribute("aria-label"));
+  await screen.findByText("Pantry Shop");
+  expect(order()).toEqual(["Shops", "Products"]);
+  fireEvent.click(screen.getByRole("button", { name: "Filter products" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  fireEvent.click(sheet.getByRole("checkbox"));
+  fireEvent.click(sheet.getByRole("button", { name: "Apply filters" }));
+  await waitFor(() => expect(order()).toEqual(["Products", "Shops"]));
+  fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+  await waitFor(() => expect(order()).toEqual(["Shops", "Products"]));
+  expect(screen.getByRole("searchbox")).toHaveValue("Pantry");
+  client.clear();
+  catalog.shops.mockReset();
 });

@@ -1,5 +1,6 @@
-import { useState, type ReactElement } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactElement } from "react";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
 import { useApp } from "@/lib/app-state";
 import { emptyCatalogFilters, type CatalogFilters } from "@/lib/catalog";
 import { Button } from "@/components/ui/button";
@@ -13,34 +14,103 @@ type FilterFieldsProps = {
   onChange: (filters: CatalogFilters) => void;
   categories?: { id: string; name: string }[];
   shopCategories?: boolean;
+  categoryMenu?: { open: boolean; setOpen: (open: boolean) => void };
 };
+
+// Keep the list in the sheet's scroll boundary, including on Android WebView.
+function CategoryMenu({
+  label,
+  options,
+  selected,
+  onSelect,
+  menu,
+}: {
+  label: string;
+  options: { id: string; name: string }[];
+  selected: string;
+  onSelect: (id: string) => void;
+  menu?: FilterFieldsProps["categoryMenu"];
+}) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const { open, setOpen } = menu ?? { open: expanded, setOpen: setExpanded };
+  function close() {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+  return (
+    <div
+      className="space-y-2 text-sm"
+      onKeyDown={(e) => {
+        if (open && e.key === "Escape") {
+          e.preventDefault();
+          close();
+        }
+      }}
+    >
+      <span id={id} className="font-semibold">
+        {label}
+      </span>
+      <button
+        ref={trigger}
+        type="button"
+        aria-labelledby={id + " " + id + "-value"}
+        aria-expanded={open}
+        aria-controls={open ? id + "-items" : undefined}
+        onClick={() => setOpen(!open)}
+        className={control + " flex items-center justify-between gap-2 text-left text-foreground"}
+      >
+        <span id={id + "-value"}>
+          {options.find((o) => o.id === selected)?.name ?? options[0]?.name}
+        </span>
+        <ChevronDown aria-hidden className="size-4 shrink-0" />
+      </button>
+      {open && (
+        <div
+          id={id + "-items"}
+          role="group"
+          aria-labelledby={id}
+          className="max-h-[min(30dvh,15rem)] overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1 text-popover-foreground"
+        >
+          {options.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={option.id === selected}
+              className="block min-h-11 w-full rounded-lg px-3 py-2 text-left leading-relaxed hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-primary-soft aria-pressed:font-semibold aria-pressed:text-primary"
+              onClick={() => {
+                onSelect(option.id);
+                close();
+              }}
+            >
+              {option.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function CatalogFilterFields({
   filters,
   onChange,
   categories = [],
   shopCategories = false,
+  categoryMenu,
 }: FilterFieldsProps) {
   const { t } = useApp();
   return (
     <div className="space-y-5">
       {categories.length > 0 && (
-        <label className="block space-y-2 text-sm font-semibold">
-          <span>{t(shopCategories ? "catalog.shop_categories" : "filter.category")}</span>
-          <select
-            aria-label={t("filter.category")}
-            className={control}
-            value={filters.category}
-            onChange={(e) => onChange({ ...filters, category: e.target.value })}
-          >
-            <option value="">{t("filter.all")}</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <CategoryMenu
+          label={t(shopCategories ? "catalog.shop_categories" : "filter.category")}
+          options={[{ id: "", name: t("filter.all") }, ...categories]}
+          selected={filters.category}
+          onSelect={(category) => onChange({ ...filters, category })}
+          menu={categoryMenu}
+        />
       )}
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-semibold">{t("filter.price")}</legend>
@@ -95,24 +165,51 @@ export function CatalogFilterSheet({
   onApply,
   categories = [],
   shopCategories = false,
-}: Omit<FilterFieldsProps, "onChange"> & {
+}: Omit<FilterFieldsProps, "onChange" | "categoryMenu"> & {
   trigger: ReactElement;
   onApply: (filters: CatalogFilters) => void;
 }) {
   const { t } = useApp();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const categoryVisible = useRef(false);
+  useEffect(() => {
+    categoryVisible.current = categoryOpen;
+  }, [categoryOpen]);
+  useEffect(() => {
+    if (!open || !categories.length || Capacitor.getPlatform() !== "android") return;
+    let active = true;
+    const listener = import("@capacitor/app").then(({ App }) =>
+      App.addListener("backButton", () => {
+        if (!active) return;
+        if (categoryVisible.current) setCategoryOpen(false);
+        else setOpen(false);
+      }),
+    );
+    return () => {
+      active = false;
+      void listener.then((handle) => handle.remove());
+    };
+  }, [open, categories.length]);
   return (
     <Sheet
       open={open}
       onOpenChange={(nextOpen) => {
         if (nextOpen) setDraft(filters);
+        setCategoryOpen(false);
         setOpen(nextOpen);
       }}
     >
       <SheetTrigger asChild>{trigger}</SheetTrigger>
       <SheetContent
         side="bottom"
+        onEscapeKeyDown={(e) => {
+          if (categoryOpen) {
+            e.preventDefault();
+            setCategoryOpen(false);
+          }
+        }}
         aria-describedby={undefined}
         className="catalog-filter-sheet flex max-h-[85dvh] flex-col gap-0 rounded-t-2xl p-0"
       >
@@ -122,8 +219,9 @@ export function CatalogFilterSheet({
             {t("filter.title")}
           </SheetTitle>
         </div>
-        <div className="min-h-0 overflow-y-auto p-5">
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-5">
           <CatalogFilterFields
+            categoryMenu={{ open: categoryOpen, setOpen: setCategoryOpen }}
             filters={draft}
             onChange={setDraft}
             categories={categories}
@@ -131,7 +229,14 @@ export function CatalogFilterSheet({
           />
         </div>
         <div className="catalog-filter-footer grid grid-cols-2 gap-3 border-t bg-surface px-5 pt-4">
-          <Button type="button" variant="outline" onClick={() => setDraft(emptyCatalogFilters)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setCategoryOpen(false);
+              setDraft(emptyCatalogFilters);
+            }}
+          >
             {t("filter.clear")}
           </Button>
           <Button

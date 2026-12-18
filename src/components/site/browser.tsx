@@ -50,7 +50,7 @@ export function ProductBrowser({
   onProductOpen?: (p: Product) => void;
 }) {
   const { t, pick } = useApp();
-  const { add, dialog } = useAddToCart();
+  const { add } = useAddToCart();
   const categories = useQuery(categoriesQuery);
   const [localFilters, setLocalFilters] = useState(emptyCatalogFilters);
   const filters = appliedFilters ?? localFilters;
@@ -112,7 +112,6 @@ export function ProductBrowser({
         !shopView && "grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]",
       )}
     >
-      {dialog}
       {!shopView && (
         <aside className="hidden min-w-0 border-r pr-5 lg:block">
           <h3 className="mb-5 flex items-center gap-2 text-base font-semibold text-primary">
@@ -217,28 +216,26 @@ export function ProductBrowser({
               </div>
             }
           </div>
-        ) : (
+        ) : !searchHeaderFilters ? (
           <div className="mb-3 flex min-w-0 items-center gap-2">
-            {!searchHeaderFilters && (
-              <CatalogFilterSheet
-                filters={filters}
-                onApply={setFilters}
-                categories={filterCategories}
-                trigger={
-                  <Button variant="outline" className="shrink-0 lg:hidden">
-                    <SlidersHorizontal className="size-4" />
-                    {t("filter.title")}
-                    {filterCount}
-                  </Button>
-                }
-              />
-            )}
+            <CatalogFilterSheet
+              filters={filters}
+              onApply={setFilters}
+              categories={filterCategories}
+              trigger={
+                <Button variant="outline" className="shrink-0 lg:hidden">
+                  <SlidersHorizontal className="size-4" />
+                  {t("filter.title")}
+                  {filterCount}
+                </Button>
+              }
+            />
             <label className="ml-auto flex min-w-0 items-center gap-2 text-sm">
               <span className="hidden sm:inline">{t("filter.sort")}</span>
               {sortSelect}
             </label>
           </div>
-        )}
+        ) : null}
         {active.length > 0 && (
           <div className="mb-4 flex flex-wrap gap-2">
             {active.map(([key, value]) => (

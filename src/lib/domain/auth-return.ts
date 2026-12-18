@@ -32,7 +32,13 @@ export function authReturnPath(value: unknown): string | undefined {
   if (url.origin !== origin) return undefined;
   // Only the exact Home tab destinations, never arbitrary query strings or actions.
   if (/^\/\?tab=(shops|featured|following|saved)$/.test(value)) return value;
-  // A shop or product page is allowed only as "reopen this shop's chat".
+  // Return to the same follow control without performing a follow on sign-in.
+  if (
+    /^\/categories(?:\?category=[a-z0-9][a-z0-9-]{0,199})?$/i.test(value) ||
+    /^\/shops\/[a-z0-9][a-z0-9-]{0,199}\?follow=1$/i.test(value)
+  )
+    return value;
+  // Otherwise a shop or product page is allowed only as "reopen this shop's chat".
   if (shopOrProduct.test(pathname)) {
     return url.search === SHOP_CHAT_SEARCH && !url.hash ? pathname + url.search : undefined;
   }

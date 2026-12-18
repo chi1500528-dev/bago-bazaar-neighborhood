@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -92,17 +92,7 @@ export const CASH_STEPS = [500, 1000, 5000, 10000, 20000] as const;
  * Counter POS page: title, on-demand sales history and full screen around the selling session.
  * History lives outside the session, so opening it can never clear or remount the current sale.
  */
-export function PosSell({
-  shopId,
-  lead,
-  caption,
-}: {
-  shopId: string;
-  /** Phone-only control shown before the title (the shop menu). */
-  lead?: ReactNode;
-  /** Phone-only line above the title (the shop name). */
-  caption?: string;
-}) {
+export function PosSell({ shopId }: { shopId: string }) {
   const { session, t } = useApp();
   const accountId = session?.user.id;
   const [full, setFull] = useState(false);
@@ -127,12 +117,8 @@ export function PosSell({
       aria-modal={full || undefined}
       aria-label={full ? t("pos.fullscreen") : undefined}
     >
-      <div className="mb-3 flex items-center gap-2">
-        {!full && lead}
+      <div className="pos-heading mb-3 flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          {caption && !full && (
-            <p className="truncate text-xs text-muted-foreground md:hidden">{caption}</p>
-          )}
           <h1 className="truncate font-display text-lg font-semibold md:text-2xl">
             {t("pos.tab")}
           </h1>
@@ -957,7 +943,7 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
               onClick={() => setCamera(true)}
             >
               <Camera className="size-5" />
-              <span className="hidden sm:inline">{t("scan.button")}</span>
+              <span className="pos-camera-label hidden sm:inline">{t("scan.button")}</span>
             </Button>
           </div>
           <BarcodeScanner

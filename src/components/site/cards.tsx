@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type MouseEvent } from "react";
+import { type MouseEvent } from "react";
 import { toast } from "sonner";
 import { ShoppingCart, Store } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -10,16 +10,6 @@ import { cn } from "@/lib/utils";
 import { discountPercent, effectivePrice, formatMMK } from "@/lib/domain/rules";
 import { townshipsQuery, type Product, type Shop } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 
 export function useTownshipName() {
   const { pick } = useApp();
@@ -32,7 +22,6 @@ export function useTownshipName() {
 
 export function useAddToCart() {
   const app = useApp();
-  const [pending, setPending] = useState<Parameters<typeof app.addToCart>[0] | null>(null);
   const add = (p: Product, qty = 1) => {
     const line = {
       productId: p.id,
@@ -45,32 +34,9 @@ export function useAddToCart() {
     };
     const r = app.addToCart(line);
     if (r === "ok") toast.success(app.t("product.added"));
-    else if (r === "other_shop") setPending(line);
     else toast.error(app.t("product.out_of_stock"));
   };
-  const dialog = (
-    <AlertDialog open={!!pending} onOpenChange={(o) => !o && setPending(null)}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{app.t("cart.other_shop_title")}</AlertDialogTitle>
-          <AlertDialogDescription>{app.t("cart.other_shop_body")}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{app.t("cart.keep")}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              if (pending && app.addToCart(pending, { replace: true }) === "ok")
-                toast.success(app.t("product.added"));
-              setPending(null);
-            }}
-          >
-            {app.t("cart.replace")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-  return { add, dialog };
+  return { add };
 }
 
 export function ProductCard({

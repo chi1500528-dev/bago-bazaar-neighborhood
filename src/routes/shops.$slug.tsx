@@ -1,3 +1,5 @@
+import { ShopPageFollow } from "@/components/site/shop-feed-card";
+import { ShopLocation } from "@/components/site/shop-location";
 import { shopCategoriesQuery, shopPublishedCategoryIdsQuery, shopQuery, warm } from "@/lib/queries";
 import {
   catalogFilterSearchParam,
@@ -15,9 +17,9 @@ import type { Product } from "@/lib/queries";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bike, ChevronDown, Clock, Info, MapPin, Phone, Store } from "lucide-react";
+import { Bike, ChevronDown, Clock, MapPin, Phone, Store } from "lucide-react";
 import { useApp } from "@/lib/app-state";
-import { EmptyState, ErrorBox, MediaImg, Section } from "@/components/site/bits";
+import { HistoryBackArrow, EmptyState, ErrorBox, MediaImg, Section } from "@/components/site/bits";
 import { ChatWithShop } from "@/components/site/chat";
 import { addressLabel } from "@/components/site/address-label";
 import { useTownshipName } from "@/components/site/cards";
@@ -154,150 +156,126 @@ function ShopPage() {
     );
 
   const address = s.township_id || s.address ? addressLabel(s.address, tw(s.township_id)) : "";
-  const hasAbout = Boolean(s.description || address || s.phone || s.delivery_note);
+  const details = (s.description || address || s.phone || s.delivery_note) && (
+    <div className="min-w-0 space-y-2 wrap-anywhere text-sm leading-relaxed">
+      {s.description && (
+        <p className="whitespace-pre-line text-muted-foreground">{s.description}</p>
+      )}
+      {address && (
+        <p className="flex gap-2">
+          <MapPin aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
+          {address}
+        </p>
+      )}
+      {s.delivery_note && (
+        <p className="text-muted-foreground">
+          {t("merchant.delivery_note")} · {s.delivery_note}
+        </p>
+      )}
+      {s.phone && (
+        <a
+          href={"tel:" + s.phone}
+          className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary hover:underline"
+        >
+          <Phone aria-hidden className="size-4" />
+          {s.phone}
+        </a>
+      )}
+    </div>
+  );
   // Only categories with a published product; the list stays empty until that is known.
   const shownCategories = (cats.data ?? []).filter((c) => published.data?.includes(c.id));
-  const badge =
-    "inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-xs leading-relaxed text-primary";
-
   return (
-    <div className="py-3 md:py-5">
+    <div className="py-3 md:py-5 [&_.shop-product-grid_.marketplace-product-image_img]:opacity-100">
+      <div className="mb-2 flex flex-wrap items-center gap-1 md:gap-3">
+        <HistoryBackArrow to="/" showLabel={false} />
+        <div className="flex-1" />
+        <ChatWithShop
+          shopId={s.id}
+          shopName={s.name}
+          compactOnPhone
+          autoOpen={chat === 1}
+          onAutoOpened={chatOpened}
+          className="border-primary bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground max-md:px-2"
+        />
+        <ShopPageFollow id={s.id} slug={s.slug} />
+      </div>
       <div className="surface min-w-0 overflow-hidden shadow-marketplace">
-        <div className="relative hidden aspect-[5/1] max-h-52 w-full overflow-hidden bg-muted md:block">
-          <MediaImg
-            path={s.cover_url}
-            alt={s.name}
-            className="size-full"
-            eager
-            fallback={
-              <div
-                aria-hidden
-                className="grid size-full place-items-center bg-linear-to-br from-primary-soft to-surface text-primary"
-              >
-                <Store className="size-10 md:size-14" strokeWidth={1.5} />
-              </div>
-            }
+        <div
+          className={
+            "relative isolate flex items-end bg-brand-action " +
+            (s.cover_url ? "min-h-28 md:min-h-48 lg:min-h-56" : "")
+          }
+        >
+          {s.cover_url && (
+            <MediaImg
+              path={s.cover_url}
+              alt=""
+              className="absolute inset-0 -z-20 size-full object-cover opacity-100"
+              eager
+            />
+          )}
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 bg-linear-to-t from-black/75 via-black/25 to-transparent"
           />
-        </div>
-        <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 p-3 md:grid-cols-[minmax(0,1fr)_auto] md:gap-6 md:px-5 md:pb-4">
-          <div className="contents md:flex md:min-w-0 md:items-start md:gap-4">
-            <div className="relative size-11 shrink-0 overflow-hidden rounded-full border border-hairline bg-card md:-mt-8 md:size-20 md:border-4 md:border-card">
+          <div className="flex min-w-0 items-center gap-3 bg-linear-to-r from-black/35 via-black/20 to-transparent p-3 text-white md:gap-4 md:p-5">
+            <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-white text-[#006b2d] md:size-20">
               <MediaImg
                 path={s.logo_url}
                 alt=""
-                className="size-full max-md:object-contain max-md:opacity-100"
-                fallback={
-                  <div className="grid size-full place-items-center bg-primary-soft text-primary">
-                    <Store aria-hidden className="size-5" />
-                  </div>
-                }
+                className="size-full object-contain opacity-100"
+                fallback={<Store aria-hidden className="size-6" />}
               />
             </div>
-            <div className="contents md:block md:min-w-0 md:flex-1 md:space-y-1.5">
-              <h1 className="wrap-anywhere font-display text-lg font-bold leading-relaxed text-heading md:text-3xl">
-                {s.name}
-              </h1>
-              {(s.offers_delivery || s.offers_pickup) && (
-                <div className="col-span-full flex flex-wrap gap-1.5 md:gap-2">
-                  {s.offers_delivery && (
-                    <span className={badge}>
-                      <Bike aria-hidden className="size-3.5 shrink-0" />
-                      {t("shop.delivery")}
-                    </span>
-                  )}
-                  {s.offers_pickup && (
-                    <span className={badge}>
-                      <Store aria-hidden className="size-3.5 shrink-0" />
-                      {t("shop.pickup")}
-                    </span>
-                  )}
-                </div>
-              )}
-              {s.opening_hours && (
-                <p className="col-span-full flex min-w-0 items-start gap-1.5 text-sm leading-relaxed">
-                  <Clock aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
-                  <span className="sr-only">{t("shop.hours")}: </span>
-                  <span className="min-w-0 break-words">{s.opening_hours}</span>
-                </p>
-              )}
-            </div>
+            <h1 className="wrap-anywhere font-display text-lg font-bold leading-relaxed text-white drop-shadow-md md:text-3xl">
+              {s.name}
+            </h1>
           </div>
-          <ChatWithShop
-            shopId={s.id}
-            shopName={s.name}
-            compactOnPhone
-            autoOpen={chat === 1}
-            onAutoOpened={chatOpened}
-            className="min-h-11 rounded-xl border-primary bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground max-md:col-start-3 max-md:row-start-1 max-md:gap-1.5 max-md:px-3 md:min-w-48"
-          />
         </div>
-        {(hasAbout || s.cover_url) && (
-          <details
-            key={s.id}
-            className={`group border-t px-3 md:px-5 ${hasAbout ? "" : "md:hidden"}`}
-          >
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-heading [&::-webkit-details-marker]:hidden">
-              <span className="md:hidden">{t("shop.information")}</span>
-              <span className="hidden md:inline">{t("shop.about")}</span>
-              <ChevronDown
-                aria-hidden
-                className="size-5 shrink-0 text-primary transition-transform group-open:rotate-180"
-              />
-            </summary>
-            {s.cover_url && (
-              <div className="pb-3 md:hidden">
-                <MediaImg
-                  path={s.cover_url}
-                  alt={s.name}
-                  className="h-auto w-full rounded-xl object-contain opacity-100"
-                />
-              </div>
+        <div className="grid min-w-0 gap-x-6 px-3 py-2 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:p-5">
+          <div className="min-w-0 space-y-2">
+            {s.opening_hours?.trim() && (
+              <p className="flex items-start gap-2 text-sm leading-relaxed">
+                <Clock aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
+                <span className="wrap-anywhere">
+                  {t("shop.hours")} · {s.opening_hours}
+                </span>
+              </p>
             )}
-            <dl className="grid min-w-0 gap-3 pb-4 text-sm leading-relaxed empty:hidden md:grid-cols-3 md:gap-6">
-              {s.description && (
-                <div className="flex min-w-0 gap-2">
-                  <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <div className="min-w-0">
-                    <dt className="sr-only">{t("shop.about")}</dt>
-                    <dd className="whitespace-pre-line break-words text-muted-foreground">
-                      {s.description}
-                    </dd>
+            <div className="hidden md:block">{details}</div>
+          </div>
+          <div className="grid min-w-0 grid-cols-2 gap-2 py-2 md:grid-cols-1 md:content-start md:border-l md:py-0 md:pl-5">
+            {(["delivery", "pickup"] as const).map((method) => {
+              const delivery = method === "delivery";
+              if (!(delivery ? s.offers_delivery : s.offers_pickup)) return null;
+              const Icon = delivery ? Bike : Store;
+              const note = (delivery ? s.public_delivery_note : s.public_pickup_note)?.trim();
+              return (
+                <div
+                  key={method}
+                  className="min-w-0 rounded-xl bg-sage px-3 py-2 text-sm leading-relaxed"
+                >
+                  <div className="flex items-center gap-2 font-semibold text-primary">
+                    <Icon aria-hidden className="size-4 shrink-0" />
+                    {t(delivery ? "shop.delivery" : "shop.pickup")}
                   </div>
+                  {note && <p className="mt-1 whitespace-pre-line wrap-anywhere">{note}</p>}
                 </div>
-              )}
-              {(address || s.delivery_note) && (
-                <div className="flex min-w-0 gap-2">
-                  <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <div className="min-w-0">
-                    <dt className="sr-only">{t("shop.address")}</dt>
-                    {address && <dd className="break-words">{address}</dd>}
-                    {s.delivery_note && (
-                      <dd className="break-words text-xs text-muted-foreground">
-                        {s.delivery_note}
-                      </dd>
-                    )}
-                  </div>
-                </div>
-              )}
-              {s.phone && (
-                <div className="flex min-w-0 gap-2">
-                  <Phone aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <div className="min-w-0">
-                    <dt className="sr-only">{t("shop.phone")}</dt>
-                    <dd>
-                      <a
-                        href={`tel:${s.phone}`}
-                        className="-mt-3 inline-flex min-h-11 items-center font-semibold tabular-nums text-primary hover:underline"
-                      >
-                        {s.phone}
-                      </a>
-                    </dd>
-                  </div>
-                </div>
-              )}
-            </dl>
-          </details>
-        )}
+              );
+            })}
+          </div>
+          {details && (
+            <details key={s.id} className="group border-t md:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold">
+                {t("shop.information")}
+                <ChevronDown aria-hidden className="size-4 group-open:rotate-180" />
+              </summary>
+              {details}
+            </details>
+          )}
+          <ShopLocation key={s.id} shop={s} />
+        </div>
       </div>
       <Section variant="marketplace" title={t("shop.products")}>
         {(cats.isError || published.isError) && (

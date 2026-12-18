@@ -20,6 +20,8 @@ export function discountPercent(p: { price: number; sale_price: number | null })
 }
 
 export interface CartLine {
+  lineId?: string;
+  removed?: number;
   productId: string;
   shopId: string;
   name: string;
@@ -29,23 +31,29 @@ export interface CartLine {
   stock: number;
 }
 
-export type AddResult =
-  { ok: true; lines: CartLine[] } | { ok: false; reason: "other_shop" | "out_of_stock" };
+export type AddResult = { ok: true; lines: CartLine[] } | { ok: false; reason: "out_of_stock" };
 
 export function addToCart(lines: CartLine[], item: CartLine): AddResult {
-  if (lines.length > 0 && lines[0]!.shopId !== item.shopId)
-    return { ok: false, reason: "other_shop" };
-  const existing = lines.find((l) => l.productId === item.productId);
+  const existing = lines.find((l) => l.productId === item.productId && l.shopId === item.shopId);
   const nextQty = (existing?.quantity ?? 0) + item.quantity;
   if (nextQty > item.stock) return { ok: false, reason: "out_of_stock" };
   if (existing)
     return {
       ok: true,
       lines: lines.map((l) =>
-        l.productId === item.productId ? { ...l, ...item, quantity: nextQty } : l,
+        l === existing
+          ? {
+              ...l,
+              name: item.name,
+              image: item.image,
+              stock: item.stock,
+              unitPrice: item.unitPrice,
+              quantity: nextQty,
+            }
+          : l,
       ),
     };
-  return { ok: true, lines: [...lines, item] };
+  return { ok: true, lines: [...lines, { ...item, lineId: crypto.randomUUID() }] };
 }
 
 /** Delivery cost depends on distance and is agreed in person, so it is never added here. */

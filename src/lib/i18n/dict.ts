@@ -108,6 +108,15 @@ const my = {
   "home.cat.other": "အခြား",
   "categories.subcategories": "အမျိုးအစားခွဲများ",
   "categories.browse": "လိုအပ်သည့်ပစ္စည်းများကို အမျိုးအစားအလိုက် ရှာဖွေပါ။",
+  "categories.all_products": "ပစ္စည်းအားလုံး",
+  "shop.location": "ဆိုင်တည်နေရာ",
+  "shop.public_delivery": "ဆိုင်စာမျက်နှာအတွက် ပို့ဆောင်မှုမှတ်ချက် (အများမြင်)",
+  "shop.public_pickup": "ဆိုင်စာမျက်နှာအတွက် လာယူမှုမှတ်ချက် (အများမြင်)",
+  "shop.map_embed": "Google Maps မြေပုံလင့်ခ် သို့မဟုတ် ထည့်သွင်းရန်ကုဒ်",
+  "shop.map_link": "Google Maps တွင် ဖွင့်ရန်",
+  "shop.map_error": "Google Maps မြေပုံထည့်သွင်းရန် လင့်ခ်နှင့် ဆိုင်တည်နေရာလင့်ခ်ကို စစ်ဆေးပါ။",
+  "shop.map_help":
+    "အများမြင်စေလိုသော ဆိုင်တည်နေရာအတွက်သာ Google Maps → Share → Embed a map မှ ကုဒ်ကို ကူးထည့်ပါ။ ထိုနေရာအတွက် မျှဝေရန်လင့်ခ်ကိုလည်း ထည့်နိုင်သည်။ မလိုအပ်ပါက အလွတ်ထားပါ။",
   "categories.empty_products": "ဤအမျိုးအစားတွင် လောလောဆယ် ပစ္စည်းမရှိသေးပါ။",
   "categories.unavailable": "ဤအမျိုးအစားကို မတွေ့ပါ။",
   "filter.title": "ပစ္စည်း စစ်ထုတ်ရန်",
@@ -185,11 +194,6 @@ const my = {
   "cart.total": "စုစုပေါင်း (ခန့်မှန်း)",
   "cart.checkout": "ငွေချေရန် ဆက်သွားမည်",
   "cart.remove": "ဖယ်ရှားရန်",
-  "cart.other_shop_title": "အခြားဆိုင်မှ ပစ္စည်း",
-  "cart.other_shop_body":
-    "ခြင်းတစ်ခုတွင် ဆိုင်တစ်ဆိုင်တည်းမှ ပစ္စည်းများသာ ထည့်နိုင်ပါသည်။ လက်ရှိခြင်းကို ရှင်းပြီး ဤပစ္စည်းကို ထည့်မလား။",
-  "cart.keep": "လက်ရှိခြင်းကို ထားမည်",
-  "cart.replace": "ခြင်းအသစ် စမည်",
   "checkout.title": "ငွေချေရန်",
   "checkout.method": "လက်ခံမည့်ပုံစံ",
   "checkout.delivery": "ဆိုင်မှ ပို့ပေးရန်",
@@ -422,7 +426,8 @@ const my = {
     "ပဲခူးဈေးသည် ပဲခူးမြို့ရှိ ဒေသခံဆိုင်များနှင့် ဝယ်သူများကို ချိတ်ဆက်ပေးသော အွန်လိုင်းဈေးကွက်ဖြစ်ပါသည်။",
   "info.shop_approval": "ဆိုင်များကို စစ်ဆေးအတည်ပြုပြီးမှ ဈေးကွက်တွင် ပြသပါသည်။",
   "info.help_title": "အကူအညီနှင့် မေးလေ့ရှိသောမေးခွန်းများ",
-  "info.one_shop": "ခြင်းတစ်ခုတွင် ဆိုင်တစ်ဆိုင်တည်းမှ ပစ္စည်းများသာ ထည့်နိုင်ပါသည်။",
+  "info.one_shop":
+    "ဆိုင်အမျိုးမျိုးမှ ပစ္စည်းများကို ခြင်းထဲထည့်ပြီး ဆိုင်တစ်ဆိုင်ချင်းစီအတွက် သီးခြားမှာယူပါ။",
   "info.open_shop":
     "ဆိုင်ဖွင့်လိုပါက အကောင့်ဝင်ပြီး ‘ဆိုင်ဖွင့်မယ်’ ကို ရွေးပါ။ အတည်ပြုပြီးမှ ဆိုင်ကို ပြသပါမည်။",
   "info.contact_order":
@@ -447,7 +452,7 @@ const my = {
   "merchant.tile_chat": "ဝယ်သူများနှင့် စကားပြောရန်",
   "merchant.tile_products": "ပစ္စည်းနှင့် အမျိုးအစား ထည့်ရန်",
   "merchant.tile_shop": "ဆိုင်အမည်၊ ပုံ၊ ပို့ဆောင်မှု ပြင်ရန်",
-  "merchant.my_categories": "ဆိုင်၏ ပစ္စည်းအမျိုးအစားများ",
+  "merchant.my_categories": "အမျိုးအစားများ စီမံရန်",
   "merchant.my_categories_sub":
     "သင့်ဆိုင်အတွက် ကိုယ်ပိုင်အမျိုးအစားများ ဖန်တီးပါ။ ဝယ်သူများ ရွေးကြည့်နိုင်ပါမည်။",
   "merchant.cat_placeholder": "ဥပမာ - ကလေးအဝတ်အစား",
@@ -1049,6 +1054,15 @@ const en: Record<TKey, string> = {
   "home.cat.other": "Other",
   "categories.subcategories": "Subcategories",
   "categories.browse": "Find what you need, from food to everyday essentials.",
+  "categories.all_products": "All products",
+  "shop.location": "Shop location",
+  "shop.public_delivery": "Public delivery note",
+  "shop.public_pickup": "Public pickup note",
+  "shop.map_embed": "Google Maps embed URL or iframe snippet",
+  "shop.map_link": "Open in Google Maps",
+  "shop.map_error": "Check the Google Maps embed and optional place link.",
+  "shop.map_help":
+    "Optional and public. In Google Maps choose Share → Embed a map. Paste the snippet and, optionally, the share link for that same location. Leave both blank for no map.",
   "categories.empty_products": "There are no products in this category yet.",
   "categories.unavailable": "This category is unavailable.",
   "filter.title": "Filter products",
@@ -1125,11 +1139,6 @@ const en: Record<TKey, string> = {
   "cart.total": "Estimated total",
   "cart.checkout": "Continue to checkout",
   "cart.remove": "Remove",
-  "cart.other_shop_title": "Item from another shop",
-  "cart.other_shop_body":
-    "A cart can only hold items from one shop. Clear your current cart and add this item?",
-  "cart.keep": "Keep current cart",
-  "cart.replace": "Start a new cart",
   "checkout.title": "Checkout",
   "checkout.method": "How to receive",
   "checkout.delivery": "Shop delivery",
@@ -1360,7 +1369,7 @@ const en: Record<TKey, string> = {
   "info.about_shops": "Bago Market connects shoppers with local shops in Bago City.",
   "info.shop_approval": "Shops are reviewed and approved before appearing on Bago Market.",
   "info.help_title": "Help & FAQ",
-  "info.one_shop": "A cart can hold items from one shop at a time.",
+  "info.one_shop": "Add items from multiple shops and check out separately for each shop.",
   "info.open_shop":
     "To sell, sign in and choose ‘Open a shop’. Your shop goes live after approval.",
   "info.contact_order":
@@ -1385,7 +1394,7 @@ const en: Record<TKey, string> = {
   "merchant.tile_chat": "Reply to your customers",
   "merchant.tile_products": "Add products and categories",
   "merchant.tile_shop": "Name, photos, delivery and pickup",
-  "merchant.my_categories": "Your shop categories",
+  "merchant.my_categories": "Manage categories",
   "merchant.my_categories_sub":
     "Create your own categories. Customers can filter your products by them.",
   "merchant.cat_placeholder": "e.g. Baby clothes",
@@ -1928,7 +1937,7 @@ export const terms: Record<"my" | "en", LegalCopy> = {
       {
         heading: "4. Ordering",
         body: [
-          "A cart holds items from one shop at a time. Prices and stock are checked again when you place the order. After you order, the shop reviews and confirms it.",
+          "Add items from multiple shops and check out separately for each shop. Prices and stock are checked again when you place the order. After you order, the shop reviews and confirms it.",
         ],
       },
       {
@@ -2003,7 +2012,7 @@ export const terms: Record<"my" | "en", LegalCopy> = {
       {
         heading: "၄။ အော်ဒါတင်ခြင်း",
         body: [
-          "ခြင်းတစ်ခုတွင် ဆိုင်တစ်ဆိုင်တည်းမှ ပစ္စည်းများသာ ထည့်နိုင်ပါသည်။ အော်ဒါတင်ချိန်တွင် ဈေးနှုန်းနှင့် လက်ကျန်ကို ထပ်မံစစ်ဆေးပါသည်။ အော်ဒါတင်ပြီးနောက် ဆိုင်က စစ်ဆေးပြီး အတည်ပြုပါမည်။",
+          "ဆိုင်အမျိုးမျိုးမှ ပစ္စည်းများကို ခြင်းထဲထည့်ပြီး ဆိုင်တစ်ဆိုင်ချင်းစီအတွက် သီးခြားမှာယူပါ။ အော်ဒါတင်ချိန်တွင် ဈေးနှုန်းနှင့် လက်ကျန်ကို ထပ်မံစစ်ဆေးပါသည်။ အော်ဒါတင်ပြီးနောက် ဆိုင်က စစ်ဆေးပြီး အတည်ပြုပါမည်။",
         ],
       },
       {

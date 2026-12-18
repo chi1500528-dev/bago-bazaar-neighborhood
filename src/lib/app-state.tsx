@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { translate, type Lang, type TKey } from "@/lib/i18n/dict";
 import { addToCart as addRule, type CartLine } from "@/lib/domain/rules";
+import { subtractPurchase, type OrderIntent } from "@/lib/domain/checkout";
 import { rolesQuery, type Role } from "@/lib/roles";
 
 const noRoles: Role[] = [];
@@ -31,10 +32,10 @@ interface AppState {
   rolesReady: boolean;
   roles: Role[];
   cart: CartLine[];
-  addToCart: (l: CartLine, opts?: { replace?: boolean }) => "ok" | "other_shop" | "out_of_stock";
+  addToCart: (l: CartLine) => "ok" | "out_of_stock";
   setQty: (productId: string, qty: number) => void;
   removeLine: (productId: string) => void;
-  clearCart: () => boolean;
+  confirmPurchase: (intent: OrderIntent) => boolean;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -55,13 +56,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
+  const currentCart = useRef<CartLine[]>([]);
+  const unsaved = useRef(false);
+  const updateCart = useCallback((change: (lines: CartLine[]) => CartLine[], confirmed = false) => {
+    // Include additions from other tabs while checkout was open.
+    const base = unsaved.current ? currentCart.current : readLS("bm.cart", currentCart.current);
+    const next = change(base);
+    if (next === base) return true;
+    try {
+      localStorage.setItem("bm.cart", JSON.stringify(next));
+      unsaved.current = false;
+    } catch {
+      // Keep the recovery key and original quantities together on failure.
+      if (confirmed) return false;
+      unsaved.current = true;
+    }
+    currentCart.current = next;
+    setCart(next);
+    return true;
+  }, []);
 
   useEffect(() => {
     setLangState(readLS<Lang>("bm.lang", "my"));
     setTownshipState(readLS<string | null>("bm.township", null));
-    setCart(readLS<CartLine[]>("bm.cart", []));
-    setHydrated(true);
+    const syncCart = (event?: StorageEvent) => {
+      if (unsaved.current || (event?.key && event.key !== "bm.cart")) return;
+      currentCart.current = readLS<CartLine[]>("bm.cart", []);
+      setCart(currentCart.current);
+    };
+    syncCart();
+    window.addEventListener("storage", syncCart);
     // "Remember me" off: end the session when the browser was closed (sessionStorage gone).
     if (localStorage.getItem("bm.no-remember") && !sessionStorage.getItem("bm.alive")) {
       localStorage.removeItem("bm.no-remember");
@@ -78,17 +102,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (event !== "SIGNED_OUT") qc.invalidateQueries();
       }
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      window.removeEventListener("storage", syncCart);
+      data.subscription.unsubscribe();
+    };
   }, [qc]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      localStorage.setItem("bm.cart", JSON.stringify(cart));
-    } catch {
-      // The current tab can still use its cart if persistent storage is unavailable.
-    }
-  }, [cart, hydrated]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -158,32 +176,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rolesReady,
       roles,
       cart,
-      addToCart: (l, opts) => {
-        const base = opts?.replace ? [] : cart;
-        const r = addRule(base, l);
-        if (!r.ok) return r.reason;
-        setCart(r.lines);
-        return "ok";
+      addToCart: (l) => {
+        let added = false;
+        updateCart((lines) => {
+          const result = addRule(lines, l);
+          added = result.ok;
+          return result.ok ? result.lines : lines;
+        });
+        return added ? "ok" : "out_of_stock";
       },
       setQty: (id, q) =>
-        setCart((c) =>
-          c.map((l) =>
-            l.productId === id ? { ...l, quantity: Math.max(1, Math.min(q, l.stock)) } : l,
-          ),
+        updateCart((lines) =>
+          lines.map((line) => {
+            if (line.productId !== id) return line;
+            const quantity = Math.max(1, Math.min(q, line.stock));
+            return {
+              ...line,
+              quantity,
+              removed: (line.removed ?? 0) + Math.max(0, line.quantity - quantity),
+            };
+          }),
         ),
-      removeLine: (id) => setCart((c) => c.filter((l) => l.productId !== id)),
-      clearCart: () => {
-        setCart([]);
-        try {
-          // Persist the empty cart before a confirmed order drops its recovery key.
-          localStorage.setItem("bm.cart", "[]");
-          return true;
-        } catch {
-          return false;
-        }
-      },
+      removeLine: (id) => updateCart((lines) => lines.filter((line) => line.productId !== id)),
+      confirmPurchase: (intent) => updateCart((lines) => subtractPurchase(lines, intent), true),
     }),
-    [lang, setLang, township, setTownship, session, authReady, rolesReady, roles, cart],
+    [lang, setLang, township, setTownship, session, authReady, rolesReady, roles, cart, updateCart],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

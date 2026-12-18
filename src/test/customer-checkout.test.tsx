@@ -11,6 +11,7 @@ const mock = vi.hoisted(() => ({
   quote: vi.fn(),
   refetch: vi.fn(),
   shopFailed: false,
+  mixed: false,
   account: "customer-a",
   activeAccount: "customer-a",
   shopId: "shop-a",
@@ -54,10 +55,22 @@ vi.mock("@/lib/app-state", () => ({
     pick: (_my: string, en: string) => en,
     session: { user: { id: mock.account }, access_token: "token-" + mock.account },
     township: "bago",
-    clearCart: mock.clear,
+    confirmPurchase: mock.clear,
     cart: mock.cartEmpty
       ? []
       : [
+          ...(mock.mixed
+            ? [
+                {
+                  productId: "another-item",
+                  shopId: "shop-a",
+                  name: "A only",
+                  unitPrice: 6000,
+                  quantity: 1,
+                  stock: 8,
+                },
+              ]
+            : []),
           {
             productId: "product-a",
             shopId: mock.shopId,
@@ -155,6 +168,7 @@ const receiptId = "0d56fe17-8181-4baa-8bb5-4a7b23567986";
 const succeeded = { data: receiptId, error: null, status: 200 };
 const gateway = { data: null, error: { message: "Bad Gateway" }, status: 502 };
 beforeEach(() => {
+  vi.spyOn(Route, "useSearch").mockReturnValue({});
   mock.quote.mockImplementation(async () => freshProduct());
   mock.rpc.mockResolvedValue(succeeded);
   mock.clear.mockReturnValue(true);
@@ -169,10 +183,12 @@ afterEach(() => {
   cleanup();
   window.sessionStorage.clear();
   mock.shopFailed = false;
+  mock.mixed = false;
   mock.account = "customer-a";
   mock.activeAccount = "customer-a";
   mock.shopId = "shop-a";
   mock.cartEmpty = false;
+  vi.restoreAllMocks();
   vi.resetAllMocks();
 });
 
@@ -226,6 +242,7 @@ it("retains delivery fields when switching to pickup, where the address is not r
   });
   fireEvent.click(screen.getByRole("button", { name: /I'll pick it up/ }));
   expect(screen.queryByLabelText("Delivery address")).toBeNull();
+  expect(screen.getByText("Call on arrival")).toBeVisible();
   fireEvent.click(screen.getAllByRole("button", { name: "Place order" })[0] as HTMLElement);
   await waitFor(() =>
     expect(mock.rpc).toHaveBeenCalledWith(
@@ -314,7 +331,7 @@ it("recovers an uncertain order after remount with its original key and payload,
   expect(mock.rpc.mock.calls[1]).toEqual(original);
   expect(mock.quote).toHaveBeenCalledOnce();
   await waitFor(() => expect(mock.navigate).toHaveBeenCalled());
-  expect(mock.clear).not.toHaveBeenCalled();
+  expect(mock.clear).toHaveBeenCalledWith(expect.objectContaining({ payload: original?.[1] }));
   restored.clear();
 });
 
@@ -326,7 +343,7 @@ it("retries the stored shop's order and keeps an unrelated shop's current cart",
   await waitFor(() => expect(mock.navigate).toHaveBeenCalled());
   expect(mock.rpc.mock.calls[1]).toEqual(original);
   expect(mock.rpc.mock.calls[1]?.[1]).toEqual(expect.objectContaining({ p_shop_id: "shop-a" }));
-  expect(mock.clear).not.toHaveBeenCalled();
+  expect(mock.clear).toHaveBeenCalledWith(expect.objectContaining({ payload: original?.[1] }));
   restored.clear();
 });
 
@@ -495,4 +512,56 @@ it("keeps a confirmed result recoverable if the account changes while the order 
   await waitFor(() => expect(mock.navigate).toHaveBeenCalledOnce());
   expect(mock.rpc.mock.calls[1]).toEqual(mock.rpc.mock.calls[0]);
   checkout.clear();
+});
+
+it("quotes only B and recovers the same committed order after timeout without blocking A", async () => {
+  mock.mixed = true;
+  mock.shopId = "shop-b";
+  vi.mocked(Route.useSearch).mockReturnValue({ shop: "shop-b" });
+  const committed = new Map<string, string>();
+  mock.rpc.mockImplementation(async (_, payload) => {
+    const key = payload.p_idempotency_key;
+    if (!committed.has(key)) {
+      committed.set(key, crypto.randomUUID());
+      throw new Error("Timeout after commit");
+    }
+    return { ...succeeded, data: committed.get(key) };
+  });
+  const initial = mount();
+  await screen.findByLabelText("Recipient name");
+  expect(screen.queryByText("A only")).toBeNull();
+  fillPickup();
+  fireEvent.click(screen.getAllByRole("button", { name: "Place order" })[0]!);
+  await waitFor(() => expect(mock.toastError).toHaveBeenCalled());
+  expect(mock.clear).not.toHaveBeenCalled();
+  expect(mock.quote).toHaveBeenCalledExactlyOnceWith("id", ["product-a"]);
+  expect(mock.rpc.mock.calls[0]?.[1]).toMatchObject({
+    p_shop_id: "shop-b",
+    p_items: [{ product_id: "product-a", quantity: 2 }],
+  });
+  initial.unmount();
+  initial.clear();
+
+  vi.mocked(Route.useSearch).mockReturnValue({ shop: "shop-a" });
+  const a = mount();
+  await screen.findByLabelText("Recipient name");
+  expect(screen.queryByRole("button", { name: "Check order or retry" })).toBeNull();
+  a.unmount();
+  a.clear();
+
+  vi.mocked(Route.useSearch).mockReturnValue({ shop: "shop-b" });
+  const restored = mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Check order or retry" }));
+  await waitFor(() =>
+    expect(mock.navigate).toHaveBeenCalledWith({
+      to: "/orders/$id",
+      params: { id: [...committed.values()][0] },
+    }),
+  );
+  expect(mock.rpc.mock.calls[1]).toEqual(mock.rpc.mock.calls[0]);
+  expect(committed.size).toBe(1);
+  expect(mock.clear).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ payload: mock.rpc.mock.calls[0]?.[1] }),
+  );
+  restored.clear();
 });

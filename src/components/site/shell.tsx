@@ -389,6 +389,7 @@ export function Header({
 
 function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
   const { t, session } = useApp();
+  const searchPage = useRouterState({ select: (state) => state.location.pathname === "/search" });
   const directory = useRouterState({
     select: (state) =>
       state.location.pathname === "/" &&
@@ -411,7 +412,7 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
     };
   }, [mobileHome]);
   const wishlist = useWishlistIds();
-  const savedCount = session ? (wishlist.data?.size ?? 0) : 0;
+  const savedCount = session && wishlist.isSuccess ? wishlist.data.size : 0;
   return (
     <header
       ref={header}
@@ -428,15 +429,20 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
           aria-current={directory ? "page" : undefined}
           className={cn(
             "hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 font-bold md:inline-flex",
-            directory
-              ? "bg-primary text-primary-foreground"
-              : "bg-primary-soft text-primary",
+            directory ? "bg-primary text-primary-foreground" : "bg-primary-soft text-primary",
           )}
         >
           <ShoppingIcon name="shop" />
           {t("feed.shops")}
         </Link>
-        <SearchBox className="hidden min-w-0 flex-1 md:block [&_input]:rounded-full" homeFilters />
+        {searchPage ? (
+          <div id="results-header-search" className="hidden min-w-0 flex-1 md:block" />
+        ) : (
+          <SearchBox
+            className="hidden min-w-0 flex-1 md:block [&_input]:rounded-full"
+            homeFilters
+          />
+        )}
         <nav className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
           <WorkspaceSwitcher active="market" customer />
           <AccountMenu customer />

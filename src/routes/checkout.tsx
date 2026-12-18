@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -34,6 +35,7 @@ import { CheckoutSection } from "@/components/site/checkout-section";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/checkout")({
+  validateSearch: z.object({ shop: z.string().optional() }),
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -54,9 +56,14 @@ export const Route = createFileRoute("/checkout")({
 type Recovery = OrderIntent | "unavailable" | null;
 const orderIdPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 
-function readRecovery(accountId: string): Recovery {
+function readRecovery(accountId: string, shopId?: string): Recovery {
   try {
     const storage = window.sessionStorage;
+    if (shopId) {
+      const key = orderRecoveryKey(accountId, shopId);
+      const raw = storage.getItem(key);
+      return raw === null ? null : parseOrderIntent(raw, accountId, key);
+    }
     const prefix = orderRecoveryPrefix(accountId);
     let intent: OrderIntent | null = null;
     for (let i = 0; i < storage.length; i++) {
@@ -100,14 +107,47 @@ async function fetchQuote(cart: CartLine[], shopId: string) {
 }
 
 function Checkout() {
-  const accountId = useApp().session?.user.id;
-  return accountId ? <CheckoutForAccount key={accountId} accountId={accountId} /> : null;
+  const { session, cart } = useApp();
+  const accountId = session?.user.id;
+  const { shop } = Route.useSearch();
+  // Old links can open a single shop or recover a pending request, never buy a mixed cart.
+  const [shopId] = useState(() =>
+    cart.every((l) => l.shopId === cart[0]?.shopId) ? cart[0]?.shopId : undefined,
+  );
+  return accountId ? (
+    <CheckoutForAccount
+      key={accountId + ":" + shop}
+      accountId={accountId}
+      shopId={shop ?? shopId}
+      scoped={shop !== undefined}
+    />
+  ) : null;
 }
 
-function CheckoutForAccount({ accountId }: { accountId: string }) {
-  const { t, lang, pick, cart, clearCart, session, township } = useApp();
+function CheckoutForAccount({
+  accountId,
+  shopId,
+  scoped,
+}: {
+  accountId: string;
+  shopId: string | undefined;
+  scoped: boolean;
+}) {
+  const { t, lang, pick, cart: allLines, confirmPurchase, session, township } = useApp();
+  // Additions after opening checkout belong to a later purchase. Respect removals.
+  const [selection] = useState(() => allLines.filter((line) => line.shopId === shopId));
+  const cart = selection.flatMap((original) => {
+    const line = allLines.find(
+      (l) =>
+        l.shopId === shopId && l.productId === original.productId && l.lineId === original.lineId,
+    );
+    if (!line) return [];
+    const removed = Math.max(0, (line.removed ?? 0) - (original.removed ?? 0));
+    const quantity = Math.min(line.quantity, original.quantity - removed);
+    return quantity > 0 ? [{ ...line, quantity, unitPrice: original.unitPrice }] : [];
+  });
   const navigate = useNavigate();
-  const shop = useCartShop(cart[0]?.shopId);
+  const shop = useCartShop(shopId);
   const towns = useQuery(townshipsQuery);
   const twName = useTownshipName();
   const [method, setMethod] = useState<DeliveryMethod | null>(null);
@@ -134,7 +174,9 @@ function CheckoutForAccount({ accountId }: { accountId: string }) {
       mounted.current = false;
     };
   }, []);
-  const [recovery, setRecovery] = useState<Recovery>(() => readRecovery(accountId));
+  const [recovery, setRecovery] = useState<Recovery>(() =>
+    readRecovery(accountId, scoped ? shopId : undefined),
+  );
   const [revised, setRevised] = useState<CartLine[] | null>(null);
   const [sections, setSections] = useState({
     customer: null as boolean | null,
@@ -216,7 +258,7 @@ function CheckoutForAccount({ accountId }: { accountId: string }) {
       ) {
         storage.removeItem(key);
       }
-      if (mounted.current) setRecovery(readRecovery(accountId));
+      if (mounted.current) setRecovery(readRecovery(accountId, scoped ? shopId : undefined));
       return true;
     } catch {
       if (mounted.current) setRecovery("unavailable");
@@ -258,7 +300,7 @@ function CheckoutForAccount({ accountId }: { accountId: string }) {
     if (!mounted.current) return;
     const current = (await supabase.auth.getSession()).data.session;
     if (current?.user.id !== accountId || !mounted.current) return;
-    const cartPersisted = !matchesOrderCart(cartRef.current, intent) || clearCart();
+    const cartPersisted = confirmPurchase(intent);
     const released = cartPersisted && release(intent);
     toast.success(t("checkout.success"));
     const { payload } = intent;
@@ -292,7 +334,7 @@ function CheckoutForAccount({ accountId }: { accountId: string }) {
     try {
       const current = (await supabase.auth.getSession()).data.session;
       if (current?.user.id !== accountId || !mounted.current || !current.access_token) return;
-      const saved = readRecovery(accountId);
+      const saved = readRecovery(accountId, scoped ? shopId : undefined);
       if (saved === "unavailable") {
         setRecovery(saved);
         return;
@@ -321,6 +363,11 @@ function CheckoutForAccount({ accountId }: { accountId: string }) {
         intent = {
           accountId,
           shopName: s.name,
+          cartSnapshot: fresh.lines.map(({ productId, lineId, removed }) => ({
+            productId,
+            lineId,
+            removed: removed ?? 0,
+          })),
           saveAddress: saveAddr,
           defaultAddress: addrs.isSuccess && !addrs.data?.length,
           payload: {
@@ -409,7 +456,14 @@ function CheckoutForAccount({ accountId }: { accountId: string }) {
   if (cart.length === 0)
     return (
       <div className="py-10">
-        <EmptyState text={t("cart.empty")} />
+        <EmptyState
+          text={t(allLines.length ? "cart.one_shop_hint" : "cart.empty")}
+          action={
+            <Button asChild>
+              <Link to="/cart">{t("cart.title")}</Link>
+            </Button>
+          }
+        />
       </div>
     );
   if (!s) {
