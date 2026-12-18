@@ -139,13 +139,14 @@ function Categories() {
         }}
         className={cn(
           "flex min-w-0 shrink-0 snap-start flex-col items-center gap-1 rounded-xl border px-0.5 py-2 text-center text-xs max-[350px]:text-[11px] font-semibold leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:text-sm",
+          extra && "max-sm:gap-0.5 max-sm:px-0 max-sm:py-1.5",
           !category && "w-20 md:w-28",
           on
             ? "border-primary bg-primary-soft text-primary"
             : "border-transparent text-heading hover:border-primary/40 hover:text-primary",
         )}
       >
-        <span className="block size-11 shrink-0 md:size-14">
+        <span className={cn("block size-11 shrink-0 md:size-14", extra && "max-sm:size-10")}>
           <CategoryTurn
             key={slug}
             slug={slug}
@@ -255,7 +256,7 @@ function Categories() {
           <div
             id="extra-categories"
             hidden={!expanded}
-            className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-card p-2 min-[430px]:grid-cols-4 sm:grid-cols-6 lg:grid-cols-9 xl:grid-cols-11"
+            className="mb-4 grid grid-cols-3 gap-0.5 rounded-2xl bg-card p-1 min-[360px]:grid-cols-4 sm:grid-cols-6 sm:gap-1 sm:p-2 lg:grid-cols-9 xl:grid-cols-11"
           >
             {expanded &&
               top
