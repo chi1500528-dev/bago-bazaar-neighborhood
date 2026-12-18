@@ -234,14 +234,8 @@ function SearchPage() {
     </div>
   );
   return (
-    <div className="py-3 md:py-6">
+    <div className="py-3 md:pt-0 md:pb-6">
       {header ? createPortal(field, header) : <div className="sticky-controls">{field}</div>}
-      <h1 className="mt-2 text-xl font-bold text-heading leading-relaxed md:mt-0 md:text-2xl md:leading-relaxed">
-        {t("search.title")}
-      </h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        {t("shopping.delivery_coverage")}
-      </p>
       {filtered ? [products, matchingShops, categories] : [categories, matchingShops, products]}
     </div>
   );
