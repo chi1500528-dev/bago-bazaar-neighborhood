@@ -76,6 +76,7 @@ describe("receipt settings isolation", () => {
       .mockResolvedValueOnce(loaded("Shop A"))
       .mockResolvedValueOnce(loaded("Shop A refresh"));
     const { client, switchShop } = mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     const header = await screen.findByDisplayValue("Shop A");
     fireEvent.change(header, { target: { value: "Unsaved Shop A" } });
     await act(() => client.invalidateQueries({ queryKey: ["receipt-settings", "shop-a"] }));
@@ -108,6 +109,7 @@ describe("receipt settings isolation", () => {
     );
     const reportDraft = vi.fn();
     const { unmount } = mount("shop-b", reportDraft);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     const header = await screen.findByDisplayValue("Shop B");
     fireEvent.change(header, { target: { value: "New receipt header" } });
     expect(reportDraft).toHaveBeenLastCalledWith({ dirty: true, busy: false });
@@ -126,6 +128,7 @@ describe("receipt settings isolation", () => {
     expect(reportDraft).toHaveBeenLastCalledWith({ dirty: false, busy: false });
     expect(screen.getByDisplayValue("New receipt header")).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(header, { target: { value: "Abandoned edit" } });
     expect(reportDraft).toHaveBeenLastCalledWith({ dirty: true, busy: false });
     unmount();

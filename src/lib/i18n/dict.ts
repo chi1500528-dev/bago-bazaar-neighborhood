@@ -452,7 +452,7 @@ const my = {
   "merchant.tile_chat": "ဝယ်သူများနှင့် စကားပြောရန်",
   "merchant.tile_products": "ပစ္စည်းနှင့် အမျိုးအစား ထည့်ရန်",
   "merchant.tile_shop": "ဆိုင်အမည်၊ ပုံ၊ ပို့ဆောင်မှု ပြင်ရန်",
-  "merchant.my_categories": "ဆိုင်၏ ပစ္စည်းအမျိုးအစားများ",
+  "merchant.my_categories": "အမျိုးအစားများ စီမံရန်",
   "merchant.my_categories_sub":
     "သင့်ဆိုင်အတွက် ကိုယ်ပိုင်အမျိုးအစားများ ဖန်တီးပါ။ ဝယ်သူများ ရွေးကြည့်နိုင်ပါမည်။",
   "merchant.cat_placeholder": "ဥပမာ - ကလေးအဝတ်အစား",
@@ -1394,7 +1394,7 @@ const en: Record<TKey, string> = {
   "merchant.tile_chat": "Reply to your customers",
   "merchant.tile_products": "Add products and categories",
   "merchant.tile_shop": "Name, photos, delivery and pickup",
-  "merchant.my_categories": "Your shop categories",
+  "merchant.my_categories": "Manage categories",
   "merchant.my_categories_sub":
     "Create your own categories. Customers can filter your products by them.",
   "merchant.cat_placeholder": "e.g. Baby clothes",

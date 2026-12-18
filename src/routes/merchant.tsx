@@ -14,14 +14,13 @@ import {
   Trash2,
   Check,
   X,
-  AlertTriangle,
   BarChart3,
   MoreHorizontal,
   Camera,
   Printer,
   Barcode,
   Link2,
-  Menu,
+  ChevronDown,
   CalendarDays,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -53,8 +52,6 @@ import {
 } from "@/components/site/order-list";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { presetRange, rangeBounds } from "@/lib/domain/reports";
-import { pos } from "@/lib/pos";
-import { reports } from "@/lib/reports";
 import { MediaImg, StatusBadge, EmptyState, ErrorBox, LoadingGrid } from "@/components/site/bits";
 import { RequireAuth } from "@/components/site/shell";
 import { ImageField } from "@/components/site/upload";
@@ -92,7 +89,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { Database } from "@/integrations/supabase/types";
@@ -259,195 +255,6 @@ function ShopSwitcher({
   );
 }
 
-function TodaySummary({ shopId, unread }: { shopId: string; unread: number }) {
-  const { t } = useApp();
-  const q = useQuery({
-    queryKey: ["shop-today", shopId],
-    refetchInterval: 30000,
-    queryFn: async () => {
-      const { from, to } = rangeBounds(presetRange("today"));
-      const [today, pending, prods] = await Promise.all([
-        supabase
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("shop_id", shopId)
-          .neq("status", "cancelled")
-          .gte("created_at", from.toISOString())
-          .lt("created_at", to.toISOString()),
-        supabase
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("shop_id", shopId)
-          .eq("status", "pending"),
-        // Exact server count: 1–5 units, whether shown or hidden online.
-        supabase
-          .from("products")
-          .select("id", { count: "exact", head: true })
-          .eq("shop_id", shopId)
-          .gte("stock", 1)
-          .lte("stock", LOW_STOCK_AT),
-      ]);
-      return {
-        today: today.error ? null : today.count,
-        pending: pending.error ? null : pending.count,
-        low: prods.error ? null : prods.count,
-      };
-    },
-  });
-  const d = q.data;
-  const money = useQuery({
-    queryKey: ["shop-today-money", shopId],
-    refetchInterval: 60000,
-    queryFn: async () => {
-      const range = presetRange("today");
-      const [p, o] = await Promise.allSettled([
-        pos.day(shopId, range.start),
-        reports.orders(shopId, range),
-      ]);
-      const posStats = p.status === "fulfilled" && !p.value?.error ? p.value?.data : null;
-      const onlineStats = o.status === "fulfilled" && !o.value?.error ? o.value?.data : null;
-      return {
-        pos:
-          posStats && [posStats.revenue, posStats.count, posStats.voided].every(Number.isFinite)
-            ? posStats
-            : null,
-        online:
-          onlineStats &&
-          [
-            onlineStats.merchandise_subtotal,
-            onlineStats.completed_count,
-            onlineStats.delivery_fees,
-          ].every(Number.isFinite)
-            ? onlineStats
-            : null,
-      };
-    },
-  });
-  const { lang } = useApp();
-  const m = money.data;
-  const cards = [
-    {
-      label: t("merchant.today_orders"),
-      n: q.isError ? null : d?.today,
-      search: { tab: "orders", orderView: "today" },
-      icon: Receipt,
-    },
-    {
-      label: t("merchant.pending_orders"),
-      n: q.isError ? null : d?.pending,
-      search: { tab: "orders", orderView: "pending" },
-      icon: Receipt,
-      hot: (d?.pending ?? 0) > 0,
-    },
-    {
-      label: t("merchant.unread"),
-      n: unread,
-      search: { tab: "chat" },
-      icon: MessageCircle,
-      hot: unread > 0,
-    },
-    {
-      label: t("merchant.low_stock"),
-      sub: t("merchant.low_stock_hint"),
-      n: q.isError ? null : d?.low,
-      search: { tab: "products", low: true },
-      icon: AlertTriangle,
-      hot: (d?.low ?? 0) > 0,
-    },
-  ] satisfies {
-    label: string;
-    n: number | null | undefined;
-    search: MerchantSearch;
-    icon: typeof Receipt;
-    hot?: boolean;
-    sub?: string;
-  }[];
-  const posTotals = money.isError ? null : m?.pos;
-  const onlineTotals = money.isError ? null : m?.online;
-  const countsFailed = cards.some((card) => card.n === null);
-  const totalsFailed = posTotals === null || onlineTotals === null;
-  const unavailable = t("merchant.metric_unavailable");
-  const mmk = (n: number | undefined) => (n == null ? "–" : formatMMK(n, lang));
-  return (
-    <section
-      className="mb-4 rounded-2xl border border-border/70 bg-card p-3"
-      aria-label={t("merchant.today")}
-    >
-      <h2 className="mb-3 text-sm font-semibold text-muted-foreground">{t("merchant.today")}</h2>
-      <div className="grid grid-cols-2 gap-4 divide-x divide-border/70">
-        <Link
-          to="/merchant"
-          search={{ tab: "reports", channel: "pos" }}
-          className="min-w-0 hover:text-primary"
-        >
-          <p className="text-xs font-medium text-muted-foreground">{t("merchant.instore_today")}</p>
-          <p className="mt-0.5 break-words text-lg font-semibold tabular-nums md:text-xl">
-            {posTotals === null ? unavailable : mmk(posTotals?.revenue)}
-          </p>
-          {posTotals && (
-            <p className="text-xs text-muted-foreground">
-              {t("rep.pos_total")} · {t("rep.tickets", { n: posTotals.count })}
-              {posTotals.voided > 0 ? ` · ${t("rep.voided_count")}: ${posTotals.voided}` : ""}
-            </p>
-          )}
-        </Link>
-        <Link
-          to="/merchant"
-          search={{ tab: "reports", channel: "mkt" }}
-          className="min-w-0 pl-4 hover:text-primary"
-        >
-          <p className="text-xs font-medium text-muted-foreground">{t("merchant.online_today")}</p>
-          <p className="mt-0.5 break-words text-lg font-semibold tabular-nums md:text-xl">
-            {onlineTotals === null ? unavailable : mmk(onlineTotals?.merchandise_subtotal)}
-          </p>
-          {onlineTotals && (
-            <p className="text-xs text-muted-foreground">
-              {t("rep.subtotal")} · {t("rep.orders_n", { n: onlineTotals.completed_count })} ·{" "}
-              {t("rep.fees")}: {mmk(onlineTotals.delivery_fees)}
-            </p>
-          )}
-        </Link>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2 border-t border-border/70 pt-3">
-        {cards.map((c) => (
-          <Link
-            key={c.label}
-            to="/merchant"
-            search={c.search}
-            title={c.sub}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm transition hover:border-primary/40 ${
-              c.hot ? "border-gold/60 bg-gold-soft/50" : "border-border/70"
-            }`}
-          >
-            <c.icon className="size-4 text-primary" />
-            <span className="font-semibold tabular-nums">
-              {c.n === null ? unavailable : (c.n ?? "–")}
-            </span>
-            <span className="text-muted-foreground">{c.label}</span>
-          </Link>
-        ))}
-      </div>
-      {(countsFailed || totalsFailed) && (
-        <Button
-          size="sm"
-          variant="outline"
-          className="mt-2"
-          disabled={q.isFetching || money.isFetching}
-          onClick={() => {
-            if (countsFailed) void q.refetch();
-            if (totalsFailed) void money.refetch();
-          }}
-        >
-          {t("common.retry")}
-        </Button>
-      )}
-      <p className="mt-2 text-xs text-muted-foreground">
-        {t("merchant.channels_note")} {t("rep.tz_note")}
-      </p>
-    </section>
-  );
-}
-
 function Dash({
   s,
   shops,
@@ -540,48 +347,6 @@ function Dash({
       )}
     </>
   );
-  // Phone Counter POS: the other shop pages and actions fold into one menu so search sits near the top.
-  const posMenu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon"
-          className="relative size-10 shrink-0 md:hidden"
-          aria-label={t("pos.menu")}
-        >
-          <Menu aria-hidden />
-          {tiles.some((x) => x.n > 0) && (
-            <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-background bg-gold" />
-          )}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64">
-        {TABS.map((id) => tiles.find((x) => x.id === id))
-          .filter((x) => x !== undefined)
-          .map((x) => (
-            <DropdownMenuItem key={x.id} asChild className="min-h-11">
-              <Link
-                to="/merchant"
-                search={{ tab: x.id }}
-                aria-current={x.id === active ? "page" : undefined}
-                className={x.id === active ? "font-semibold text-primary" : undefined}
-              >
-                <x.icon aria-hidden className="size-4" />
-                <span className="min-w-0 flex-1">{x.label}</span>
-                {x.n > 0 && (
-                  <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
-                    {x.n}
-                  </span>
-                )}
-              </Link>
-            </DropdownMenuItem>
-          ))}
-        <DropdownMenuSeparator />
-        {shopActions}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
   return (
     <div className="mx-auto min-w-0 max-w-7xl py-4 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-5 md:py-6">
       <aside className="hidden md:block">
@@ -591,8 +356,8 @@ function Dash({
               <MediaImg path={s.logo_url} alt="" className="size-full" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{s.name}</p>
-              <StatusBadge status={s.status} kind="shop" />
+              <p className="wrap-anywhere text-sm font-semibold">{s.name}</p>
+              {s.status !== "approved" && <StatusBadge status={s.status} kind="shop" />}
             </div>
           </div>
           <nav aria-label={t("nav.my_shop")} className="grid gap-0.5">
@@ -659,22 +424,15 @@ function Dash({
       </aside>
       <div className="min-w-0">
         {shops.length > 1 && <ShopSwitcher s={s} shops={shops} onPick={openShop} onNew={openNew} />}
-        <div
-          className={`mb-4 flex-wrap items-center gap-3 border-b pb-4 md:hidden ${onSell ? "hidden" : "flex"}`}
-        >
-          <div className="size-14 shrink-0 overflow-hidden rounded-xl border bg-muted">
+        <div className="mb-2 flex items-center gap-3 border-b pb-2 md:hidden">
+          <div className="size-11 shrink-0 overflow-hidden rounded-xl border bg-muted">
             <MediaImg path={s.logo_url} alt="" className="size-full" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t("nav.my_shop")}
-            </p>
             <h1 className="wrap-anywhere font-display text-xl font-semibold md:text-2xl">
               {s.name}
             </h1>
-            <div className="mt-1">
-              <StatusBadge status={s.status} kind="shop" />
-            </div>
+            {s.status !== "approved" && <StatusBadge status={s.status} kind="shop" />}
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -692,7 +450,7 @@ function Dash({
         )}
         <nav
           aria-label={t("nav.my_shop")}
-          className={`merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden ${onSell ? "hidden" : ""} ${active === "products" ? "merchant-tabs-unpinned" : ""}`}
+          className={`merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden ${onSell || active === "products" ? "merchant-tabs-unpinned" : ""}`}
         >
           <div className="grid grid-cols-3 gap-1 py-2">
             {TABS.map((id) => tiles.find((x) => x.id === id))
@@ -726,9 +484,8 @@ function Dash({
           </div>
         </nav>
         {onSell && (
-          <div className="pos-page flex min-w-0 flex-col gap-5">
-            <PosSell shopId={s.id} lead={posMenu} caption={s.name} />
-            <TodaySummary shopId={s.id} unread={alerts.shopMessages} />
+          <div className="pos-page min-w-0">
+            <PosSell shopId={s.id} />
           </div>
         )}
         {active === "orders" && (
@@ -799,6 +556,7 @@ function ShopForm({
   const qc = useQueryClient();
   const cats = useQuery(categoriesQuery);
   const towns = useQuery(townshipsQuery);
+  const [editing, setEditing] = useState(!shop);
   const [draft, setF] = useState<ReturnType<typeof shopFields>>();
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -817,13 +575,17 @@ function ShopForm({
   const base = shopFields(shop);
   const f = { ...base, ...draft };
   if (!shop && !f.township_id) f.township_id = towns.data?.find((x) => x.slug === "bago")?.id ?? "";
-  const dirty = !!shop && !!draft && JSON.stringify(draft) !== JSON.stringify(base);
+  const dirty =
+    !!shop &&
+    !!draft &&
+    JSON.stringify({ ...draft, name: draft.name.trim() }) !== JSON.stringify(base);
+  const valid = !!f.name.trim() && (f.offers_delivery || f.offers_pickup);
   useEffect(() => {
     onDraftState?.({ dirty, busy });
   }, [busy, dirty, onDraftState]);
   useEffect(() => () => onDraftState?.(emptyDraftState), [onDraftState]);
   const save = async () => {
-    if (!session || submitting.current) return;
+    if (!session || submitting.current || (shop && (!editing || !dirty || !valid))) return;
     if (!f.name.trim()) {
       toast.error(`${t("merchant.shop_name")}: ${t("checkout.required")}`);
       return;
@@ -905,6 +667,7 @@ function ShopForm({
       await qc.invalidateQueries();
       if (!mounted.current) return;
       setF(undefined);
+      if (shop) setEditing(false);
       toast.success(t("account.saved"));
       if (!shop) onCreated?.(result.data.id);
     } catch {
@@ -920,6 +683,64 @@ function ShopForm({
   const section = "min-w-0 rounded-2xl border border-border/70 bg-card p-4 shadow-xs sm:p-5";
   const heading = "mb-4 text-base font-semibold leading-relaxed text-heading";
   const field = "min-w-0 space-y-1.5";
+  if (shop && !editing) {
+    const category = cats.data?.find((c) => c.id === base.category_id);
+    const town = towns.data?.find((c) => c.id === base.township_id);
+    const detail = (label: string, value: string) => (
+      <div className="min-w-0">
+        <dt className="text-xs leading-relaxed text-muted-foreground">{label}</dt>
+        <dd className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed">
+          {value || "—"}
+        </dd>
+      </div>
+    );
+    const status = (enabled: boolean) => t(enabled ? "common.active" : "common.inactive");
+    return (
+      <section className={section}>
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 className="font-semibold leading-relaxed text-heading">
+            {t("merchant.sec_details")}
+          </h2>
+          <Button
+            variant="outline"
+            className="min-h-11 rounded-xl"
+            onClick={() => setEditing(true)}
+          >
+            <Pencil aria-hidden />
+            {t("common.edit")}
+          </Button>
+        </div>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          {detail(t("merchant.shop_name"), base.name)}
+          {detail(t("merchant.category"), category ? pick(category.name_my, category.name_en) : "")}
+          <div className="sm:col-span-2">{detail(t("merchant.description"), base.description)}</div>
+          {detail(t("nav.township"), town ? pick(town.name_my, town.name_en) : "")}
+          {detail(t("shop.phone"), base.phone)}
+          {detail(t("shop.address"), base.address)}
+          {detail(t("shop.hours"), base.opening_hours)}
+          {detail(t("shop.delivery"), status(base.offers_delivery))}
+          {detail(t("shop.pickup"), status(base.offers_pickup))}
+          {base.offers_pickup && detail(t("merchant.pickup_info"), base.pickup_info)}
+        </dl>
+        <div className="mt-4 flex gap-4">
+          {shop.logo_url && (
+            <MediaImg
+              path={shop.logo_url}
+              alt={t("merchant.logo")}
+              className="size-16 rounded-xl object-contain"
+            />
+          )}
+          {shop.cover_url && (
+            <MediaImg
+              path={shop.cover_url}
+              alt={t("merchant.cover")}
+              className="h-24 min-w-0 flex-1 rounded-xl object-contain"
+            />
+          )}
+        </div>
+      </section>
+    );
+  }
   return (
     <fieldset disabled={busy} className="min-w-0 space-y-4">
       <section className={section}>
@@ -1096,13 +917,29 @@ function ShopForm({
           />
         </div>
       </section>
-      <div className="shop-save-bar sticky z-30 flex items-center justify-end gap-3 rounded-2xl border border-border/70 bg-card/95 p-3 shadow-sm backdrop-blur-sm">
+      <div className="shop-save-bar sticky z-30 flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-border/70 bg-card/95 p-3 shadow-sm backdrop-blur-sm">
         {dirty && (
-          <span className="min-w-0 flex-1 text-xs text-gold-foreground">
+          <span className="min-w-0 flex-1 basis-full text-xs text-gold-foreground sm:basis-auto">
             {t("merchant.unsaved")}
           </span>
         )}
-        <Button className="h-11 min-w-32 rounded-xl" onClick={save} disabled={busy}>
+        {shop && (
+          <Button
+            variant="outline"
+            className="h-11 rounded-xl"
+            onClick={() => {
+              setF(undefined);
+              setEditing(false);
+            }}
+          >
+            {t("common.cancel")}
+          </Button>
+        )}
+        <Button
+          className="h-11 rounded-xl sm:min-w-32"
+          onClick={save}
+          disabled={busy || (!!shop && (!dirty || !valid))}
+        >
           {busy ? t("common.loading") : shop ? t("common.save") : t("merchant.create")}
         </Button>
       </div>
@@ -1120,6 +957,7 @@ function MerchantProducts({
   const { t, lang } = useApp();
   const [editing, setEditing] = useState<ProductRow | "new" | null>(null);
   const [mode, setMode] = useState<"csv" | "tpl" | null>(null);
+  const [scanning, setScanning] = useState(false);
   const [csvBusy, setCsvBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<InventoryFilter>(initialFilter);
@@ -1190,13 +1028,34 @@ function MerchantProducts({
         </Button>
       </div>
       <div className="sticky-controls mb-2 space-y-2">
-        <Input
-          className="h-11"
-          aria-label={t("merchant.search_products")}
-          placeholder={t("merchant.search_products")}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
+        <div className="flex gap-2">
+          <Input
+            className="h-11 min-w-0 flex-1"
+            aria-label={t("merchant.search_products")}
+            placeholder={t("merchant.search_products")}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(0);
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="size-11 shrink-0 rounded-xl"
+            aria-label={t("scan.button")}
+            onClick={() => setScanning(true)}
+          >
+            <Camera className="size-5" />
+          </Button>
+        </div>
+        <BarcodeScanner
+          open={scanning}
+          onClose={() => setScanning(false)}
+          onRead={(code) => {
+            setScanning(false);
+            setSearch(code);
             setPage(0);
           }}
         />
@@ -1900,6 +1759,7 @@ function ShopCategories({ shopId }: { shopId: string }) {
   const { t } = useApp();
   const qc = useQueryClient();
   const q = useQuery(shopCategoriesQuery(shopId));
+  const [expanded, setExpanded] = useState(false);
   const [name, setName] = useState("");
   const [edit, setEdit] = useState<{ id: string; name: string } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["shop-categories", shopId] });
@@ -1940,79 +1800,95 @@ function ShopCategories({ shopId }: { shopId: string }) {
     qc.invalidateQueries({ queryKey: ["my-products", shopId] });
   };
   return (
-    <div className="surface mb-5 space-y-3 p-4">
-      <div>
-        <p className="font-semibold">{t("merchant.my_categories")}</p>
-        <p className="text-xs text-muted-foreground">{t("merchant.my_categories_sub")}</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {(q.data ?? []).map((c) =>
-          edit?.id === c.id ? (
-            <span key={c.id} className="flex items-center gap-1">
-              <Input
-                autoFocus
-                value={edit.name}
-                onChange={(e) => setEdit({ ...edit, name: e.target.value })}
-                onKeyDown={(e) => e.key === "Enter" && rename()}
-                className="h-8 w-40"
-              />
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-8"
-                onClick={rename}
-                aria-label={t("common.save")}
-              >
-                <Check className="size-4" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-8"
-                onClick={() => setEdit(null)}
-                aria-label="Cancel"
-              >
-                <X className="size-4" />
-              </Button>
-            </span>
-          ) : (
-            <span
-              key={c.id}
-              className="flex items-center gap-1 rounded-full border bg-card py-1 pl-3 pr-1 text-sm"
-            >
-              {c.name}
-              <button
-                onClick={() => setEdit({ id: c.id, name: c.name })}
-                className="grid size-6 place-items-center rounded-full hover:bg-muted"
-                aria-label={t("common.edit")}
-              >
-                <Pencil className="size-3.5" />
-              </button>
-              <button
-                onClick={() => remove(c.id)}
-                className="grid size-6 place-items-center rounded-full text-destructive hover:bg-muted"
-                aria-label="Delete"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            </span>
-          ),
+    <section className="surface mb-5">
+      <button
+        type="button"
+        className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left font-semibold"
+        aria-expanded={expanded}
+        aria-controls="shop-category-manager"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <span className="flex-1">{t("merchant.my_categories")}</span>
+        {q.data && (
+          <span className="rounded-full bg-primary-soft px-2 text-sm tabular-nums text-primary">
+            {q.data.length}
+          </span>
         )}
+        <ChevronDown aria-hidden className={expanded ? "size-5 rotate-180" : "size-5"} />
+      </button>
+      <div hidden={!expanded} id="shop-category-manager" className="space-y-3 px-4 pb-4">
+        <div>
+          <p className="text-xs text-muted-foreground">{t("merchant.my_categories_sub")}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {(q.data ?? []).map((c) =>
+            edit?.id === c.id ? (
+              <span key={c.id} className="flex items-center gap-1">
+                <Input
+                  autoFocus
+                  value={edit.name}
+                  onChange={(e) => setEdit({ ...edit, name: e.target.value })}
+                  onKeyDown={(e) => e.key === "Enter" && rename()}
+                  className="h-8 w-40"
+                />
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-8"
+                  onClick={rename}
+                  aria-label={t("common.save")}
+                >
+                  <Check className="size-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-8"
+                  onClick={() => setEdit(null)}
+                  aria-label="Cancel"
+                >
+                  <X className="size-4" />
+                </Button>
+              </span>
+            ) : (
+              <span
+                key={c.id}
+                className="flex min-w-0 items-center gap-1 rounded-full border bg-card py-1 pl-3 pr-1 text-sm wrap-anywhere"
+              >
+                {c.name}
+                <button
+                  onClick={() => setEdit({ id: c.id, name: c.name })}
+                  className="grid size-6 place-items-center rounded-full hover:bg-muted"
+                  aria-label={t("common.edit")}
+                >
+                  <Pencil className="size-3.5" />
+                </button>
+                <button
+                  onClick={() => remove(c.id)}
+                  className="grid size-6 place-items-center rounded-full text-destructive hover:bg-muted"
+                  aria-label={t("common.delete")}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </span>
+            ),
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Input
+            value={name}
+            placeholder={t("merchant.cat_placeholder")}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+            className="max-w-xs"
+          />
+          <Button variant="outline" onClick={add}>
+            <Plus className="size-4" />
+            {t("merchant.cat_add")}
+          </Button>
+        </div>
       </div>
-      <div className="flex gap-2">
-        <Input
-          value={name}
-          placeholder={t("merchant.cat_placeholder")}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && add()}
-          className="max-w-xs"
-        />
-        <Button variant="outline" onClick={add}>
-          <Plus className="size-4" />
-          {t("merchant.cat_add")}
-        </Button>
-      </div>
-    </div>
+    </section>
   );
 }
 
