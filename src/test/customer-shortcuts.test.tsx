@@ -18,7 +18,7 @@ vi.mock("@/lib/notify", () => ({
 }));
 
 it("keeps shopping counts on the correct desktop shortcuts", () => {
-  render(<DesktopUtilities saved={1}>{null}</DesktopUtilities>);
+  const { rerender } = render(<DesktopUtilities saved={1}>{null}</DesktopUtilities>);
   const cart = screen.getByRole("link", { name: "Cart · 5" });
   expect(cart.getAttribute("href")).toBe("/cart");
   expect(within(cart).getByText("5")).toBeTruthy();
@@ -26,5 +26,12 @@ it("keeps shopping counts on the correct desktop shortcuts", () => {
   expect(chat.getAttribute("href")).toBe("/messages");
   expect(within(chat).getByText("99+")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Notifications" })).toBeNull();
-  expect(screen.getByRole("link", { name: "Saved" }).querySelector(".text-primary")).toBeTruthy();
+  const saved = screen.getByRole("link", { name: "Saved · 1" });
+  expect(saved.getAttribute("href")).toBe("/wishlist");
+  expect(saved.querySelector(".text-primary")).toBeTruthy();
+  expect(within(saved).getByText("1").className).toBe(within(cart).getByText("5").className);
+  rerender(<DesktopUtilities saved={105}>{null}</DesktopUtilities>);
+  expect(screen.getByRole("link", { name: "Saved · 105" })).toHaveTextContent("99+");
+  rerender(<DesktopUtilities saved={0}>{null}</DesktopUtilities>);
+  expect(screen.getByRole("link", { name: "Saved" }).textContent).toBe("");
 });

@@ -137,13 +137,14 @@ export function DesktopUtilities({ children, saved }: { children: ReactNode; sav
         </Link>
         <Link
           to="/wishlist"
-          aria-label={t("feed.saved")}
+          aria-label={t("feed.saved") + (saved ? " · " + saved : "")}
           data-hint={t("feed.saved")}
           className="market-icon"
         >
           <span className={saved ? "text-primary" : undefined}>
             <ShoppingIcon name="saved" />
           </span>
+          <Badge n={saved} />
         </Link>
         <Link
           to="/cart"

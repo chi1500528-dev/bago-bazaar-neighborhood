@@ -411,7 +411,7 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
     };
   }, [mobileHome]);
   const wishlist = useWishlistIds();
-  const savedCount = session ? (wishlist.data?.size ?? 0) : 0;
+  const savedCount = session && wishlist.isSuccess ? wishlist.data.size : 0;
   return (
     <header
       ref={header}

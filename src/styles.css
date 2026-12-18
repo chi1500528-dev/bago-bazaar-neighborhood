@@ -798,11 +798,19 @@ html:lang(en) .homepage-hero-copy h1 {
   }
   @media (width < 380px) {
     .home-feed-tabs {
-      flex-wrap: wrap;
+      margin-inline: -0.5rem;
+      align-items: stretch;
     }
+    .home-feed-tabs a {
+      padding-inline: 0.125rem;
+      font-size: 0.8125rem;
+    }
+  }
+  @media (width < 340px) {
+    /* Leave room for the full Myanmar labels and a 99+ Saved badge. */
     .home-feed-tabs:lang(my) a {
-      white-space: normal;
-      flex-basis: 22%;
+      padding-inline: 1px;
+      font-size: 0.75rem;
     }
   }
 }
