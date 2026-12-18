@@ -18,10 +18,10 @@ const line = (o: Partial<CartLine> = {}): CartLine => ({
   ...o,
 });
 
-describe("one-shop cart", () => {
-  it("rejects items from a different shop", () => {
+describe("multi-shop cart", () => {
+  it("keeps items from both shops", () => {
     const r = addToCart([line()], line({ productId: "p2", shopId: "s2" }));
-    expect(r).toEqual({ ok: false, reason: "other_shop" });
+    expect(r.ok && r.lines.map((l) => l.shopId)).toEqual(["s1", "s2"]);
   });
   it("merges same product quantities and caps at stock", () => {
     const r = addToCart([line({ quantity: 4 })], line({ quantity: 1 }));

@@ -2,8 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Minus, Plus, Store, Trash2 } from "lucide-react";
 import { useCartShop } from "@/lib/queries";
 import { useApp } from "@/lib/app-state";
-import { cartTotals, formatMMK } from "@/lib/domain/rules";
-import { EmptyState, MediaImg, StickyActionBar } from "@/components/site/bits";
+import { cartTotals, formatMMK, type CartLine } from "@/lib/domain/rules";
+import { EmptyState, MediaImg } from "@/components/site/bits";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/cart")({
@@ -21,8 +21,7 @@ export const Route = createFileRoute("/cart")({
 });
 
 function CartPage() {
-  const { t, lang, cart, setQty, removeLine } = useApp();
-  const shop = useCartShop(cart[0]?.shopId);
+  const { t, cart } = useApp();
   if (cart.length === 0)
     return (
       <div className="py-10">
@@ -36,16 +35,42 @@ function CartPage() {
         />
       </div>
     );
-  const totals = cartTotals(cart);
+  const groups = new Map<string, CartLine[]>();
+  for (const line of cart) {
+    const lines = groups.get(line.shopId) ?? [];
+    lines.push(line);
+    groups.set(line.shopId, lines);
+  }
   return (
-    <div className="grid gap-6 py-6 lg:grid-cols-[1fr_22rem]">
+    <div className="space-y-5 py-6">
       <div>
         <h1 className="mb-1 text-xl font-bold">{t("cart.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("cart.one_shop_hint")}</p>
+      </div>
+      {Array.from(groups, ([shopId, lines]) => (
+        <ShopCart key={shopId} shopId={shopId} cart={lines} />
+      ))}
+    </div>
+  );
+}
+
+function ShopCart({ shopId, cart }: { shopId: string; cart: CartLine[] }) {
+  const { t, lang, setQty, removeLine } = useApp();
+  const shop = useCartShop(shopId);
+  const totals = cartTotals(cart);
+  return (
+    <section
+      aria-label={shop.data?.name}
+      className="grid gap-3 border-t pt-5 first-of-type:border-0 first-of-type:pt-0 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6"
+    >
+      <div className="min-w-0">
+        {shop.isLoading && <p>{t("common.loading")}</p>}
+        {shop.isSuccess && !shop.data && <p role="alert">{t("checkout.shop_unavailable")}</p>}
         {shop.data && (
           <Link
             to="/shops/$slug"
             params={{ slug: shop.data.slug }}
-            className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl border border-border/60 bg-sage/60 p-3 hover:border-primary/40"
+            className="flex min-h-14 items-center gap-3 rounded-2xl border border-border/60 bg-sage/60 p-3 hover:border-primary/40"
           >
             <Store className="size-5 shrink-0 text-primary" />
             <span className="min-w-0 flex-1">
@@ -62,8 +87,7 @@ function CartPage() {
             </Button>
           </div>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">{t("cart.one_shop_hint")}</p>
-        <ul className="mt-4 divide-y rounded-2xl border bg-card">
+        <ul className="mt-3 divide-y rounded-2xl border bg-card">
           {cart.map((l) => (
             <li key={l.productId} className="flex gap-3 p-3">
               <MediaImg
@@ -122,20 +146,21 @@ function CartPage() {
           <span>{t("cart.subtotal")}</span>
           <span className="font-medium">{formatMMK(totals.subtotal, lang)}</span>
         </div>
-        <p className="text-xs text-muted-foreground">{t("cart.delivery_fee_note")}</p>
-        <Button asChild size="lg" className="hidden w-full md:inline-flex">
-          <Link to="/checkout">{t("cart.checkout")}</Link>
-        </Button>
+        {shop.data?.offers_delivery && (
+          <p className="text-xs text-muted-foreground">{t("cart.delivery_fee_note")}</p>
+        )}
+        {shop.data && (
+          <Button asChild size="lg" className="w-full">
+            <Link
+              to="/checkout"
+              search={{ shop: shopId }}
+              aria-label={t("cart.checkout") + " · " + shop.data.name}
+            >
+              {t("cart.checkout")}
+            </Link>
+          </Button>
+        )}
       </aside>
-      <StickyActionBar>
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs text-muted-foreground">{t("cart.subtotal")}</span>
-          <span className="text-lg font-bold text-primary">{formatMMK(totals.subtotal, lang)}</span>
-        </span>
-        <Button asChild size="lg" className="h-12 shrink-0">
-          <Link to="/checkout">{t("cart.checkout")}</Link>
-        </Button>
-      </StickyActionBar>
-    </div>
+    </section>
   );
 }

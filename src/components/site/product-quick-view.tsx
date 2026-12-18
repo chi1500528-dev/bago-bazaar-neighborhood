@@ -62,7 +62,7 @@ function QuickViewBody({
   preview: Product | null;
 }) {
   const { t, lang } = useApp();
-  const { add, dialog } = useAddToCart();
+  const { add } = useAddToCart();
   const [img, setImg] = useState(0);
   const [qty, setQty] = useState(1);
   const q = useQuery({ ...productQuery(id), ...(preview ? { placeholderData: preview } : {}) });
@@ -90,7 +90,6 @@ function QuickViewBody({
 
   return (
     <>
-      {dialog}
       {home && <div className="mx-auto my-3 h-1.5 w-12 rounded-full bg-muted-foreground/50" />}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-5">
         {!home && (

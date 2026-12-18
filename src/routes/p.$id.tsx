@@ -52,7 +52,7 @@ function ProductPage() {
     void navigate({ to: "/p/$id", params: { id }, search: {}, replace: true });
   }, [navigate, id]);
   const { t, lang, pick } = useApp();
-  const { add, dialog } = useAddToCart();
+  const { add } = useAddToCart();
   const [img, setImg] = useState(0);
   const [qty, setQty] = useState(1);
   const q = useQuery(productQuery(id));
@@ -75,7 +75,6 @@ function ProductPage() {
 
   return (
     <div className="product-detail grid grid-cols-[minmax(0,1fr)] items-start gap-3 pb-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8 md:pt-5">
-      {dialog}
       <div className="sticky-controls flex items-center justify-between gap-2 md:hidden">
         <HistoryBackArrow to="/" fallback={returnToShop} showLabel />
         {category && (

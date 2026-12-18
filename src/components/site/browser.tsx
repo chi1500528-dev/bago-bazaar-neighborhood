@@ -50,7 +50,7 @@ export function ProductBrowser({
   onProductOpen?: (p: Product) => void;
 }) {
   const { t, pick } = useApp();
-  const { add, dialog } = useAddToCart();
+  const { add } = useAddToCart();
   const categories = useQuery(categoriesQuery);
   const [localFilters, setLocalFilters] = useState(emptyCatalogFilters);
   const filters = appliedFilters ?? localFilters;
@@ -112,7 +112,6 @@ export function ProductBrowser({
         !shopView && "grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]",
       )}
     >
-      {dialog}
       {!shopView && (
         <aside className="hidden min-w-0 border-r pr-5 lg:block">
           <h3 className="mb-5 flex items-center gap-2 text-base font-semibold text-primary">
