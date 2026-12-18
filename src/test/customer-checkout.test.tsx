@@ -242,6 +242,7 @@ it("retains delivery fields when switching to pickup, where the address is not r
   });
   fireEvent.click(screen.getByRole("button", { name: /I'll pick it up/ }));
   expect(screen.queryByLabelText("Delivery address")).toBeNull();
+  expect(screen.getByText("Call on arrival")).toBeVisible();
   fireEvent.click(screen.getAllByRole("button", { name: "Place order" })[0] as HTMLElement);
   await waitFor(() =>
     expect(mock.rpc).toHaveBeenCalledWith(

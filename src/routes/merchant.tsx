@@ -1,3 +1,4 @@
+import { mapEmbed, mapLink, type PublicShopFields } from "@/lib/domain/shop-location";
 import { ChatInbox } from "@/components/site/chat";
 import { useUnreadCounts } from "@/lib/notify";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -96,7 +97,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Database } from "@/integrations/supabase/types";
 
-type ShopRow = Database["public"]["Tables"]["shops"]["Row"];
+type ShopRow = Database["public"]["Tables"]["shops"]["Row"] & PublicShopFields;
 type ProductRow = Database["public"]["Tables"]["products"]["Row"];
 type DraftState = { dirty: boolean; busy: boolean };
 const emptyDraftState: DraftState = { dirty: false, busy: false };
@@ -774,6 +775,10 @@ function shopFields(shop?: ShopRow) {
     opening_hours: shop?.opening_hours ?? "",
     offers_delivery: shop?.offers_delivery ?? true,
     offers_pickup: shop?.offers_pickup ?? true,
+    public_delivery_note: shop?.public_delivery_note ?? "",
+    public_pickup_note: shop?.public_pickup_note ?? "",
+    maps_embed_url: shop?.maps_embed_url ?? "",
+    maps_open_url: shop?.maps_open_url ?? "",
     delivery_note: shop?.delivery_note ?? "",
     pickup_info: shop?.pickup_info ?? "",
     logo: shop?.logo_url ? [shop.logo_url] : [],
@@ -804,6 +809,11 @@ function ShopForm({
       mounted.current = false;
     };
   }, []);
+  const publicFields =
+    !!shop &&
+    ["public_delivery_note", "public_pickup_note", "maps_embed_url", "maps_open_url"].every(
+      (key) => key in shop,
+    );
   const base = shopFields(shop);
   const f = { ...base, ...draft };
   if (!shop && !f.township_id) f.township_id = towns.data?.find((x) => x.slug === "bago")?.id ?? "";
@@ -818,12 +828,23 @@ function ShopForm({
       toast.error(`${t("merchant.shop_name")}: ${t("checkout.required")}`);
       return;
     }
+    const embed = mapEmbed(f.maps_embed_url);
+    const link = mapLink(f.maps_open_url);
+    if (
+      publicFields &&
+      ((f.maps_embed_url.trim() && !embed) || (f.maps_open_url.trim() && (!link || !embed)))
+    ) {
+      toast.error(t("shop.map_error"));
+      return;
+    }
     if (!f.offers_delivery && !f.offers_pickup) {
       toast.error(t("err.METHOD_UNAVAILABLE"));
       return;
     }
     submitting.current = true;
     setBusy(true);
+    // The generated client still describes the pre-migration table. Only send
+    // optional fields when the owner query actually returned those columns.
     const payload = {
       name: f.name.trim(),
       description: f.description || null,
@@ -835,6 +856,14 @@ function ShopForm({
       offers_delivery: f.offers_delivery,
       offers_pickup: f.offers_pickup,
       delivery_fee: shop?.delivery_fee ?? 0,
+      ...(publicFields
+        ? ({
+            public_delivery_note: f.public_delivery_note.trim() || null,
+            public_pickup_note: f.public_pickup_note.trim() || null,
+            maps_embed_url: embed,
+            maps_open_url: link,
+          } satisfies Required<PublicShopFields>)
+        : {}),
       delivery_note: f.delivery_note || null,
       pickup_info: f.pickup_info || null,
       is_food:
@@ -844,13 +873,14 @@ function ShopForm({
       logo_url: f.logo[0] ?? null,
       cover_url: f.cover[0] ?? null,
     };
+    const changes: Database["public"]["Tables"]["shops"]["Update"] = payload;
     try {
       const auth = `Bearer ${session.access_token}`;
       const result = shop
         ? await supabase
             .from("shops")
             .update(
-              payload.name !== shop.name ? { ...payload, slug: slugify(payload.name) } : payload,
+              payload.name !== shop.name ? { ...changes, slug: slugify(payload.name) } : changes,
             )
             .eq("id", shop.id)
             .eq("owner_id", session.user.id)
@@ -859,7 +889,12 @@ function ShopForm({
             .maybeSingle()
         : await supabase
             .from("shops")
-            .insert({ ...payload, owner_id: session.user.id, slug: slugify(f.name) })
+            .insert({
+              ...changes,
+              name: payload.name,
+              owner_id: session.user.id,
+              slug: slugify(f.name),
+            })
             .setHeader("Authorization", auth)
             .select("id")
             .single();
@@ -987,6 +1022,26 @@ function ShopForm({
               onCheckedChange={(v) => setF({ ...f, offers_pickup: v })}
             />
           </label>
+          {publicFields && (
+            <>
+              {(["public_delivery_note", "public_pickup_note"] as const).map((key) => (
+                <div className={field} key={key}>
+                  <Label htmlFor={key}>
+                    {t(
+                      key === "public_delivery_note"
+                        ? "shop.public_delivery"
+                        : "shop.public_pickup",
+                    )}
+                  </Label>
+                  <Textarea
+                    id={key}
+                    value={f[key]}
+                    onChange={(e) => setF({ ...f, [key]: e.target.value })}
+                  />
+                </div>
+              ))}
+            </>
+          )}
           {f.offers_pickup && (
             <div className={`${field} sm:col-span-2`}>
               <Label>{t("merchant.pickup_info")}</Label>
@@ -999,6 +1054,33 @@ function ShopForm({
           )}
         </div>
       </section>
+      {publicFields && (
+        <section className={section}>
+          <h2 className={heading}>{t("shop.location")}</h2>
+          <p className="text-sm text-muted-foreground">{t("shop.map_help")}</p>
+          <div className={field}>
+            <Label htmlFor="embed">{t("shop.map_embed")}</Label>
+            <Textarea
+              id="embed"
+              value={f.maps_embed_url}
+              onChange={(e) => setF({ ...f, maps_embed_url: e.target.value })}
+              onBlur={() => {
+                const url = mapEmbed(f.maps_embed_url);
+                if (url && url !== f.maps_embed_url) setF({ ...f, maps_embed_url: url });
+              }}
+            />
+          </div>
+          <div className={field}>
+            <Label htmlFor="map-link">{t("shop.map_link")}</Label>
+            <Input
+              type="url"
+              id="map-link"
+              value={f.maps_open_url}
+              onChange={(e) => setF({ ...f, maps_open_url: e.target.value })}
+            />
+          </div>
+        </section>
+      )}
       <section className={section}>
         <h2 className={heading}>{t("merchant.sec_images")}</h2>
         <div className="grid gap-4 sm:grid-cols-2">

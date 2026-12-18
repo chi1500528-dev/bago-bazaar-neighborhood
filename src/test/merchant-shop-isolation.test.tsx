@@ -468,3 +468,45 @@ it("does not switch shops during a save and ignores a late response from another
   await act(async () => finishSave({ data: { id: "shop-a" }, error: null }));
   expect(screen.getByDisplayValue("Address C")).toBeInTheDocument();
 });
+
+it("saves public notes and only the embed URL while keeping checkout instructions separate", async () => {
+  mock.lookup.mockResolvedValue({
+    data: [
+      {
+        ...shopB,
+        offers_pickup: true,
+        pickup_info: "Private counter",
+        public_pickup_note: null,
+        public_delivery_note: null,
+        maps_embed_url: null,
+        maps_open_url: null,
+      },
+    ],
+    error: null,
+  });
+  mount();
+  fireEvent.change(await screen.findByLabelText("Public pickup note"), {
+    target: { value: "Public note" },
+  });
+  fireEvent.change(screen.getByLabelText("Public delivery note"), {
+    target: { value: "Delivery area" },
+  });
+  const embed = screen.getByLabelText("Google Maps embed URL or iframe snippet");
+  fireEvent.change(embed, { target: { value: "https://example.invalid/" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(mock.update).not.toHaveBeenCalled();
+  const src = "https://www.google.com/maps/embed?pb=!1m2!2m1!1sBago";
+  fireEvent.change(embed, { target: { value: '<iframe src="' + src + '" width="600"></iframe>' } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(mock.update).toHaveBeenCalledWith(
+      "shop-b",
+      expect.objectContaining({
+        public_pickup_note: "Public note",
+        public_delivery_note: "Delivery area",
+        maps_embed_url: src,
+        pickup_info: "Private counter",
+      }),
+    ),
+  );
+});

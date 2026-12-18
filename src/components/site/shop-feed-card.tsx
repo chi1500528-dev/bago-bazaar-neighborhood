@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Plus, Store } from "lucide-react";
+import { Check, Plus, Store, UserRoundPlus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
@@ -11,15 +11,66 @@ import { SHOP_CARD_TILES, shopCardProductsQuery, type Open, type Shop } from "@/
 import { HeartButton } from "@/lib/wishlist";
 import { cn } from "@/lib/utils";
 import { MediaImg } from "./bits";
+import { ShoppingIcon } from "./shopping-icon";
 import { ChatWithShop } from "./chat";
 import { ScrollRail } from "./scroll-rail";
+
+const action =
+  "inline-grid size-11 shrink-0 place-items-center rounded-lg text-primary hover:text-heading focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-[22px]";
+
+export function ShopPageFollow({ id, slug }: { id: string; slug: string }) {
+  const { session, t } = useApp();
+  const user = session?.user.id;
+  const follows = useQuery({
+    queryKey: ["feed", user, "shop-follow", id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("shop_follows")
+        .select("shop_id")
+        .eq("shop_id", id)
+        .eq("user_id", user!);
+      if (error) throw error;
+      return data;
+    },
+  });
+  if (user && follows.isError)
+    return (
+      <button
+        type="button"
+        className="min-h-11 text-sm text-primary"
+        onClick={() => void follows.refetch()}
+      >
+        {t("common.retry")}
+      </button>
+    );
+  if (user && follows.isPending)
+    return (
+      <span
+        className="h-11 w-24 animate-pulse rounded-xl bg-muted"
+        role="status"
+        aria-label={t("common.loading")}
+      />
+    );
+  return (
+    <Follow
+      key={id + user}
+      shop={{ id, shop_follows: follows.data ?? [] }}
+      user={user}
+      returnTo={"/shops/" + slug + "?follow=1"}
+      labeled
+    />
+  );
+}
 
 function Follow({
   shop,
   user,
   returnTo,
+  labeled = false,
 }: {
-  shop: Shop;
+  labeled?: boolean;
+  shop: Pick<Shop, "id" | "shop_follows">;
   user: string | undefined;
   returnTo: string;
 }) {
@@ -76,8 +127,18 @@ function Follow({
       if (mounted.current) setWanted(null);
     }
   };
-  const style =
-    "inline-grid min-h-11 shrink-0 place-items-center rounded-full border border-primary px-2.5 text-sm font-semibold text-primary aria-pressed:bg-primary-soft";
+  const style = labeled
+    ? "inline-grid min-h-11 shrink-0 place-items-center rounded-xl border border-primary px-2 text-sm font-semibold text-primary aria-pressed:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring"
+    : action;
+  const label = t(active ? "feed.following" : "feed.follow");
+  const glyph = active ? (
+    <span className="relative pr-2">
+      <ShoppingIcon name="account" />
+      <Check aria-hidden strokeWidth={3} className="absolute -right-1 bottom-0 size-3.5!" />
+    </span>
+  ) : (
+    <UserRoundPlus aria-hidden />
+  );
   // Both labels share one cell, so the button keeps the wider label's width in either state.
   const labels = (on: boolean) =>
     ([true, false] as const).map((state) => (
@@ -98,12 +159,19 @@ function Follow({
       </span>
     ));
   return user ? (
-    <button className={style} aria-pressed={active} onClick={() => void toggle()}>
-      {labels(active)}
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={style}
+      aria-pressed={active}
+      onClick={() => void toggle()}
+    >
+      {labeled ? labels(active) : glyph}
     </button>
   ) : (
-    <Link className={style} to="/auth" search={{ returnTo }}>
-      {labels(false)}
+    <Link className={style} aria-label={label} title={label} to="/auth" search={{ returnTo }}>
+      {labeled ? labels(false) : glyph}
     </Link>
   );
 }
@@ -161,33 +229,42 @@ export function ShopFeedCard({
   // Matching tiles already on the card show at once; the shop's full list for the chip follows.
   const products = (selected && own.data) || productsForShopCategory(shop.products, selected);
   return (
-    <article className="min-w-0 rounded-2xl border border-hairline bg-card px-2.5 shadow-marketplace md:px-5 md:py-1">
-      {/* On a narrow card the two buttons drop under the name instead of squeezing it. */}
-      <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 py-2.5">
+    <article className="min-w-0 rounded-2xl border border-hairline bg-card px-2.5 pb-1 shadow-marketplace md:px-5 md:pb-2">
+      <div className="-mx-2.5 mb-2 flex flex-wrap items-center justify-end gap-x-1 rounded-t-2xl bg-sage px-2.5 py-2 md:-mx-5 md:mb-3 md:px-5">
         <Link
           to="/shops/$slug"
           params={{ slug: shop.slug }}
-          className="flex min-w-0 flex-1 basis-32 items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-w-0 flex-1 basis-36 items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
         >
           <MediaImg
             path={shop.logo_url}
             alt=""
-            className="size-11 shrink-0 rounded-full object-contain shadow-soft md:size-14"
+            className="size-11 shrink-0 rounded-full object-contain opacity-100 shadow-soft md:size-14"
             fallback={<Store aria-hidden className="size-10 shrink-0 text-primary" />}
           />
           <h2 className="min-w-0 flex-1 wrap-anywhere text-base font-bold leading-snug text-heading md:text-xl">
             {shop.name}
           </h2>
         </Link>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Follow user={user} shop={shop} returnTo={returnTo} />
+        <div className="flex shrink-0 items-center">
+          <Follow key={user} user={user} shop={shop} returnTo={returnTo} />
           <ChatWithShop
             shopId={shop.id}
             shopName={shop.name}
             returnPath={"/shops/" + shop.slug}
             iconOnly
-            className="size-11 shrink-0 rounded-full border-primary text-primary hover:text-primary"
+            feedIcon
+            className={cn(action, "border-0 bg-transparent hover:bg-transparent")}
           />
+          <Link
+            className={action}
+            to="/shops/$slug"
+            params={{ slug: shop.slug }}
+            aria-label={t("feed.visit")}
+            title={t("feed.visit")}
+          >
+            <ShoppingIcon name="shop" />
+          </Link>
         </div>
       </div>
       {shop.products.length > 0 && (
@@ -250,33 +327,26 @@ export function ShopFeedCard({
                 className="relative w-[calc((100%-0.75rem)/3)] min-w-0 shrink-0 snap-start rounded-xl bg-muted/40 md:w-[calc((100%-1.5rem)/3)]"
               >
                 <button
-                  className="block w-full rounded-xl pb-1 text-center text-[13px] font-bold text-price md:text-base"
+                  className="block w-full wrap-anywhere rounded-xl pb-1 text-center text-[13px] font-bold text-price md:text-base"
                   aria-label={product.name + " · " + formatMMK(effectivePrice(product), lang)}
                   onClick={() => open(product)}
                 >
                   <MediaImg
                     path={product.images[0]}
                     alt={product.name}
-                    className="mb-1 aspect-[1.42] w-full rounded-xl object-cover md:aspect-[1.6]"
+                    className="mb-1 aspect-[1.42] w-full rounded-xl object-cover opacity-100 md:aspect-[1.6]"
                   />
                   {formatMMK(effectivePrice(product), lang)}
                 </button>
-                <HeartButton productId={product.id} className="absolute right-0 top-0 size-9" />
+                <HeartButton
+                  productId={product.id}
+                  className="absolute right-0 top-0 size-11 rounded-none bg-transparent text-[#006b2d] shadow-none hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:[filter:drop-shadow(0_0_1px_white)_drop-shadow(0_0_1px_white)_drop-shadow(0_0_1px_white)]"
+                />
               </div>
             ))}
           </ProductStrip>
         </>
       )}
-      <Link
-        className="flex min-h-11 items-center justify-between border-t border-hairline py-1.5 pl-1 font-bold text-heading md:text-lg"
-        to="/shops/$slug"
-        params={{ slug: shop.slug }}
-      >
-        {t("feed.visit")}
-        <span className="grid size-7 place-items-center rounded-full bg-primary-soft">
-          <ArrowRight className="size-5" />
-        </span>
-      </Link>
     </article>
   );
 }

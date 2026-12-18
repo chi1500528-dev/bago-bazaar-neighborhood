@@ -1,3 +1,4 @@
+import { ShoppingIcon } from "./shopping-icon";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { shopChatReturn } from "@/lib/domain/auth-return";
@@ -474,6 +475,7 @@ type ShopChatProps = {
   product?: ProductRef;
   className?: string;
   iconOnly?: boolean;
+  feedIcon?: boolean;
   compactOnPhone?: boolean;
   /** Open the chat once after sign-in sent the customer back here. */
   autoOpen?: boolean;
@@ -499,6 +501,7 @@ function ShopChat({
   product,
   className,
   iconOnly,
+  feedIcon,
   compactOnPhone,
   autoOpen,
   onAutoOpened,
@@ -530,7 +533,11 @@ function ShopChat({
   });
   const trigger = (
     <>
-      <MessageCircle className={iconOnly ? "size-5" : "size-4"} />
+      {feedIcon ? (
+        <ShoppingIcon name="chat" />
+      ) : (
+        <MessageCircle className={iconOnly ? "size-5" : "size-4"} />
+      )}
       {!iconOnly &&
         (compactOnPhone ? (
           <>

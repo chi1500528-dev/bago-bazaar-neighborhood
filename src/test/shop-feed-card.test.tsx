@@ -106,8 +106,14 @@ function mount(shops: Shop[], user?: string) {
 
 it("filters two shop cards independently by the shop's own categories", () => {
   mount([
-    shop("a", "Shop A", [product("a-bottle", "A bottle", "baby"), product("a-ball", "A ball", "toys")]),
-    shop("b", "Shop B", [product("b-bottle", "B bottle", "baby"), product("b-ball", "B ball", "toys")]),
+    shop("a", "Shop A", [
+      product("a-bottle", "A bottle", "baby"),
+      product("a-ball", "A ball", "toys"),
+    ]),
+    shop("b", "Shop B", [
+      product("b-bottle", "B bottle", "baby"),
+      product("b-ball", "B ball", "toys"),
+    ]),
   ]);
   const cardA = screen.getByRole("heading", { name: "Shop A" }).closest("article")!;
   const cardB = screen.getByRole("heading", { name: "Shop B" }).closest("article")!;
@@ -143,10 +149,13 @@ it("shows Follow with a plus, Following with a check, and a Chat button for that
   const card = screen.getByRole("heading", { name: "Shop A" }).closest("article")!;
   const follow = within(card).getByRole("button", { name: "Follow" });
   expect(follow).toHaveAttribute("aria-pressed", "false");
-  // Both states sit in one cell, so the button keeps one width and the shop name does not move.
-  expect(follow.querySelectorAll("span")).toHaveLength(2);
-  expect(follow.querySelectorAll("svg")).toHaveLength(2);
+  expect(follow).not.toHaveTextContent("Follow");
+  expect(follow.querySelector("svg")).toBeTruthy();
+  const visit = within(card).getByRole("link", { name: "Visit shop" });
+  expect(visit).not.toHaveTextContent("Visit shop");
+  expect(visit).toHaveAttribute("href", "/shops/$slug");
   const chat = within(card).getByRole("button", { name: "Chat with shop" });
+  expect(chat.compareDocumentPosition(visit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(chat).toHaveAttribute("data-shop", "a");
   expect(chat).toHaveAttribute("data-return", "/shops/a");
   expect(follow.compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
