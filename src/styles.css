@@ -429,6 +429,33 @@ select {
   padding: 0.5rem 0.25rem;
   background: var(--page-canvas);
 }
+/* Leave room for search in the narrow tablet product column. */
+@media (768px <= width < 1024px) {
+  .pos-page > :not(.pos-full) .pos-camera-label {
+    display: none;
+  }
+}
+/* The normal desktop register leaves the sale and product columns in flow. */
+@media (width >= 1280px) {
+  .pos-page > :not(.pos-full) {
+    --pos-heading-height: 3.5rem;
+    --sticky-controls-top: calc(var(--shell-header-height) + var(--pos-heading-height));
+  }
+  .pos-page > :not(.pos-full) > .pos-heading {
+    position: sticky;
+    top: var(--shell-header-height);
+    z-index: 30;
+    height: var(--pos-heading-height);
+    margin-bottom: 0;
+    background: var(--page-canvas);
+  }
+  .pos-page > :not(.pos-full) .pos-tap {
+    scroll-margin-top: calc(var(--sticky-controls-top) + 4.5rem);
+  }
+  .pos-page > :not(.pos-full) .pos-sale-panel {
+    position: static;
+  }
+}
 .pos-full {
   --sticky-controls-top: 0px;
 }
@@ -436,7 +463,7 @@ select {
   background: var(--background);
 }
 @media (width < 768px) {
-  /* Products keeps its own search pinned instead of the page tabs. */
+  /* Products and POS keep their own search pinned instead of the page tabs. */
   .merchant-tabs.merchant-tabs-unpinned {
     position: static;
   }
