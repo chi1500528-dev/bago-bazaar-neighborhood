@@ -139,14 +139,14 @@ function Categories() {
         }}
         className={cn(
           "flex min-w-0 shrink-0 snap-start flex-col items-center gap-1 rounded-xl border px-0.5 py-2 text-center text-xs max-[350px]:text-[11px] font-semibold leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:text-sm",
-          extra && "max-sm:gap-0.5 max-sm:px-0 max-sm:py-1.5",
-          !category && "w-20 md:w-28",
+          "max-sm:gap-0.5 max-sm:px-0 max-sm:py-1.5",
+          !category && "w-[calc((100%-48px)/4)] sm:w-20 md:w-28",
           on
             ? "border-primary bg-primary-soft text-primary"
             : "border-transparent text-heading hover:border-primary/40 hover:text-primary",
         )}
       >
-        <span className={cn("block size-11 shrink-0 md:size-14", extra && "max-sm:size-10")}>
+        <span className="block size-9 shrink-0 min-[360px]:size-10 sm:size-11 md:size-14">
           <CategoryTurn
             key={slug}
             slug={slug}
@@ -231,13 +231,13 @@ function Categories() {
           <div
             role="group"
             aria-label={t("nav.categories")}
-            className="mb-3 flex min-w-0 items-start gap-1"
+            className="mb-3 flex min-w-0 items-start gap-0.5 max-[375px]:-mx-3 sm:gap-1"
           >
             {categoryButton()}
             <div
               ref={rail}
               data-scroll-restoration-id="categories-rail"
-              className="storefront-scroll grid min-w-0 flex-1 snap-x snap-mandatory auto-cols-[50%] grid-flow-col overflow-x-auto overscroll-x-contain min-[430px]:auto-cols-[33.3333%] min-[540px]:auto-cols-[25%] sm:auto-cols-[20%] md:auto-cols-[16.6667%] lg:auto-cols-[12.5%] xl:auto-cols-[10%]"
+              className="storefront-scroll grid min-w-0 flex-1 snap-x snap-mandatory auto-cols-[calc(100%/3)] grid-flow-col overflow-x-auto overscroll-x-contain sm:auto-cols-[20%] md:auto-cols-[16.6667%] lg:auto-cols-[12.5%] xl:auto-cols-[10%]"
             >
               {top.map((c) => categoryButton(c))}
             </div>
@@ -256,7 +256,7 @@ function Categories() {
           <div
             id="extra-categories"
             hidden={!expanded}
-            className="mb-4 grid grid-cols-3 gap-0.5 rounded-2xl bg-card p-1 min-[360px]:grid-cols-4 sm:grid-cols-6 sm:gap-1 sm:p-2 lg:grid-cols-9 xl:grid-cols-11"
+            className="mb-4 grid grid-cols-4 gap-0.5 rounded-2xl bg-card p-1 sm:grid-cols-6 sm:gap-1 sm:p-2 lg:grid-cols-9 xl:grid-cols-11"
           >
             {expanded &&
               top
