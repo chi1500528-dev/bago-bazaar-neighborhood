@@ -1,3 +1,4 @@
+import { CatalogLoading } from "@/components/site/catalog-loading";
 import { MobileShortcuts } from "./mobile-shortcuts";
 import { useLayoutEffect, useRef } from "react";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
@@ -27,13 +28,8 @@ function ShopList({ tab, open, desktop }: { tab: Tab; open: Open; desktop: boole
     ...shopFeedQuery(tab, user),
     enabled: authReady && (tab !== "following" || !!user),
   });
-  if (q.isPending)
-    return (
-      <p role="status" className="p-6 text-center">
-        {t("common.loading")}
-      </p>
-    );
-  if (q.isError && !q.isFetchNextPageError) return <ErrorBox onRetry={() => q.refetch()} />;
+  if (q.isPending) return <CatalogLoading kind="feed" desktop={desktop} />;
+  if (q.isError && !q.data?.pages[0]?.length) return <ErrorBox onRetry={() => q.refetch()} />;
   const shops = q.data?.pages.flatMap((rows) => rows.slice(0, feedBatch)) ?? [];
   if (!shops.length)
     return (
@@ -65,6 +61,7 @@ function ShopList({ tab, open, desktop }: { tab: Tab; open: Open; desktop: boole
       ) : (
         cards
       )}
+      {q.isError && !q.isFetchNextPageError && <ErrorBox onRetry={() => q.refetch()} />}
       {q.isFetchNextPageError ? (
         <ErrorBox onRetry={() => q.fetchNextPage()} />
       ) : (

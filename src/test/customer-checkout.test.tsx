@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { translate } from "@/lib/i18n/dict";
 
 const mock = vi.hoisted(() => ({
+  addresses: vi.fn(async (): Promise<unknown[]> => []),
   rpc: vi.fn(),
   clear: vi.fn(),
   navigate: vi.fn(),
@@ -107,7 +108,7 @@ vi.mock("@/lib/queries", () => ({
 }));
 vi.mock("@/lib/addresses", () => ({
   addressesQueryKey: () => ["addresses"],
-  fetchAddresses: async () => [],
+  fetchAddresses: mock.addresses,
   addressesTable: () => ({
     insert: (payload: unknown) => request(() => mock.saveAddress(payload), mock.addressHeader),
   }),
@@ -580,4 +581,22 @@ it("keeps the same merchandise amount for both fulfillment choices", async () =>
     expect(screen.queryByText(/delivery fee/i)).toBeNull();
   }
   q.clear();
+});
+
+it("fills untouched fields but preserves an edited name when the saved address arrives late", async () => {
+  let finish!: (v: unknown[]) => void;
+  mock.addresses.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const view = mount();
+  fireEvent.change(await screen.findByLabelText("Recipient name"), { target: { value: "Edited" } });
+  finish([
+    { id: "a", is_default: true, recipient_name: "Previous", phone: "091111111", address: "Test" },
+  ]);
+  await waitFor(() => expect(screen.getByLabelText("Phone number")).toHaveValue("091111111"));
+  expect(screen.getByLabelText("Recipient name")).toHaveValue("Edited");
+  view.clear();
 });

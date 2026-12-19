@@ -195,19 +195,24 @@ function CheckoutForAccount({
     enabled: !!session,
     queryFn: fetchAddresses,
   });
-  const pickAddr = (a: Address) => {
+  const edited = useRef(new Set<keyof typeof form>());
+  function change(field: keyof typeof form, value: string) {
+    edited.current.add(field);
+    setForm((previous) => ({ ...previous, [field]: value }));
+  }
+  const pickAddr = (a: Address, automatic = false) => {
     setAddrId(a.id);
     setForm((f) => ({
       ...f,
-      name: a.recipient_name,
-      phone: a.phone,
-      township: a.township_id ?? "",
+      name: automatic && edited.current.has("name") ? f.name : a.recipient_name,
+      phone: automatic && edited.current.has("phone") ? f.phone : a.phone,
+      township: automatic && edited.current.has("township") ? f.township : (a.township_id ?? ""),
       address: a.address,
     }));
   };
   useEffect(() => {
     const d = addrs.data?.find((a) => a.is_default) ?? addrs.data?.[0];
-    if (d && addrId === null) pickAddr(d);
+    if (d && addrId === null) pickAddr(d, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addrs.data]);
 
@@ -228,8 +233,8 @@ function CheckoutForAccount({
         if (data)
           setForm((f) => ({
             ...f,
-            name: f.name || data.full_name || "",
-            phone: f.phone || data.phone || "",
+            name: edited.current.has("name") ? f.name : f.name || data.full_name || "",
+            phone: edited.current.has("phone") ? f.phone : f.phone || data.phone || "",
           }));
       });
   }, [session]);
@@ -560,7 +565,7 @@ function CheckoutForAccount({
                 autoComplete="name"
                 className="h-11"
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => change("name", e.target.value)}
               />,
             )}
             {field(
@@ -573,7 +578,7 @@ function CheckoutForAccount({
                 autoComplete="tel"
                 className="h-11"
                 value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                onChange={(e) => change("phone", e.target.value)}
               />,
             )}
           </div>
@@ -614,7 +619,7 @@ function CheckoutForAccount({
                   <select
                     id="township"
                     value={form.township}
-                    onChange={(e) => setForm({ ...form, township: e.target.value })}
+                    onChange={(e) => change("township", e.target.value)}
                     className="field-select w-full"
                   >
                     <option value="">—</option>
@@ -636,7 +641,7 @@ function CheckoutForAccount({
                       value={form.address}
                       onChange={(e) => {
                         setAddrId("");
-                        setForm({ ...form, address: e.target.value });
+                        change("address", e.target.value);
                       }}
                     />,
                   )}
@@ -675,7 +680,7 @@ function CheckoutForAccount({
                 id="note"
                 rows={2}
                 value={form.note}
-                onChange={(e) => setForm({ ...form, note: e.target.value })}
+                onChange={(e) => change("note", e.target.value)}
               />,
             )}
           </div>

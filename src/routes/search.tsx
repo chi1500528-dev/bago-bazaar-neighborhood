@@ -1,3 +1,4 @@
+import { CatalogLoading } from "@/components/site/catalog-loading";
 import {
   Select,
   SelectContent,
@@ -209,8 +210,9 @@ function SearchPage() {
       />
     </Section>
   );
-  const matchingShops = (shops.isError || (shops.data?.length ?? 0) > 0) && (
+  const matchingShops = (shops.isPending || shops.isError || (shops.data?.length ?? 0) > 0) && (
     <Section key="shops" variant="marketplace" title={t("search.shops")}>
+      {shops.isPending && <CatalogLoading kind="shops" />}
       {shops.isError && <ErrorBox onRetry={() => shops.refetch()} />}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {(shops.data ?? []).map((s) => (
