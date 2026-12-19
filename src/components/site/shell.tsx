@@ -1,3 +1,5 @@
+import { useStaffLanding, useStaffShops } from "@/lib/staff-access";
+import { Users } from "lucide-react";
 import { MobileShortcuts } from "./mobile-shortcuts";
 import { isDirectoryTab } from "@/lib/domain/mobile-home";
 import { AccountPreferences, DesktopUtilities } from "./desktop-tools";
@@ -273,21 +275,29 @@ export function CartLink() {
  * One switcher for Marketplace, My Shop and Admin. It only lists the workspaces this account
  * may open; the pages themselves and the database still check access on their own.
  */
-function WorkspaceSwitcher({
+export function WorkspaceSwitcher({
+  staffSlug,
   active,
   customer = false,
 }: {
-  active: Workspace;
+  active: Workspace | "staff";
+  staffSlug?: string;
   customer?: boolean;
 }) {
   const { roles, session, t } = useApp();
   const c = useUnreadCounts();
   const offered = availableWorkspaces(roles);
+  const staff = useStaffShops(session?.user.id);
   const merchant = offered.includes("shop");
   const admin = offered.includes("admin");
-  if (offered.length < 2) return null;
+  if (offered.length < 2 && !staff.data?.length && active !== "staff") return null;
   const shopAlerts = merchant ? c.shopMessages + c.newOrders : 0;
-  const label = { market: t("workspace.market"), shop: t("nav.my_shop"), admin: t("nav.admin") };
+  const label = {
+    staff: t("staff.workspace"),
+    market: t("workspace.market"),
+    shop: t("nav.my_shop"),
+    admin: t("nav.admin"),
+  };
   const row = (id: Workspace, n = 0) => {
     const RowIcon = { market: ShoppingBag, shop: Store, admin: ShieldCheck }[id];
     return (
@@ -303,7 +313,11 @@ function WorkspaceSwitcher({
     cn("min-h-11 gap-2", id === active && "bg-primary-soft font-semibold text-primary");
   const current = (id: Workspace) => (id === active ? ("page" as const) : undefined);
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open && session) void staff.refetch();
+      }}
+    >
       <DropdownMenuTrigger
         aria-label={`${t("workspace.switch")}: ${label[active]}`}
         data-hint={t("workspace.title")}
@@ -335,6 +349,32 @@ function WorkspaceSwitcher({
             {row("market")}
           </Link>
         </DropdownMenuItem>
+        {staff.data?.map(({ shop, slug }) => {
+          const current = active === "staff" && staffSlug === slug;
+          return (
+            <DropdownMenuItem
+              key={slug}
+              asChild
+              className={cn(
+                "min-h-11 gap-2",
+                current && "bg-primary-soft font-semibold text-primary",
+              )}
+            >
+              <Link
+                to="/staff/workspace/$slug"
+                params={{ slug }}
+                aria-current={current ? "page" : undefined}
+              >
+                <Users aria-hidden className="size-4 shrink-0" />
+                <span className="flex-1 min-w-0 wrap-anywhere">
+                  {label.staff}
+                  <span className="block text-xs text-muted-foreground">{shop}</span>
+                </span>
+                {current && <Check aria-hidden className="size-4 text-primary" />}
+              </Link>
+            </DropdownMenuItem>
+          );
+        })}
         {merchant && (
           <DropdownMenuItem asChild className={item("shop")}>
             <Link to="/merchant" search={{}} aria-current={current("shop")}>
@@ -579,25 +619,34 @@ export function PageShell({ children }: { children: ReactNode }) {
   const owner = session?.user.id;
   const signIn = path === "/auth" && (!authReady || !!owner);
   const landing = mobileHome || isShopPath(path) || isAdminPath(path);
-  const failed = landing && !!owner && rolesFailed;
+
   const publicVisit = useRouterState({
     select: (s) => {
       const search = s.location.search as { tab?: string; view?: string };
       return !!(search.tab || search.view);
     },
   });
-  const redirect =
+  const initial =
     mobileHome &&
     !publicVisit &&
     authReady &&
-    rolesReady &&
-    !!owner &&
-    roles.includes("merchant") &&
+    owner &&
     sessionStorage.getItem("bm-owner-landed") !== owner;
+  const staff = useStaffLanding(initial ? owner : undefined);
+  const failed = landing && !!owner && (rolesFailed || staff.failed);
+  const redirect =
+    initial &&
+    rolesReady &&
+    !failed &&
+    !staff.waiting &&
+    (staff.destination || roles.includes("merchant"));
   useEffect(() => {
-    if (redirect) void navigate({ to: "/merchant", search: {}, replace: true });
-  }, [redirect, navigate]);
-  const waiting = landing && (!authReady || (!!owner && !rolesReady) || redirect || failed);
+    if (!redirect) return;
+    if (staff.destination) void navigate({ href: staff.destination, replace: true });
+    else void navigate({ to: "/merchant", search: {}, replace: true });
+  }, [redirect, navigate, staff.destination]);
+  const waiting =
+    landing && (!authReady || (!!owner && !rolesReady) || staff.waiting || redirect || failed);
   const unresolved = signIn || waiting;
   // Each workspace has its own navigation; shopping navigation stays on shopping pages.
   const workspace: Workspace | "pending" = unresolved ? "pending" : workspaceForPath(path, roles);

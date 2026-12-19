@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   lang: "my" as Lang,
   nav: vi.fn(),
   market: vi.fn(),
+  staff: {} as { waiting?: boolean; destination?: string },
 }));
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
@@ -34,6 +35,10 @@ vi.mock("@/lib/wishlist", () => ({
     return {};
   },
 }));
+vi.mock("@/lib/staff-access", () => ({
+  useStaffLanding: () => state.staff,
+  useStaffShops: () => ({ data: [] }),
+}));
 vi.mock("@/lib/notify", () => ({ useUnreadCounts: () => ({}) }));
 vi.mock("@/components/site/home-search", () => ({
   HomeCatalogFilter: () => null,
@@ -42,6 +47,7 @@ vi.mock("@/components/site/home-search", () => ({
 vi.mock("@/components/site/bits", () => ({ Logo: () => <span>Bago Market</span> }));
 afterEach(() => {
   cleanup();
+  state.staff = {};
   sessionStorage.clear();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
@@ -101,3 +107,27 @@ it.each(["my", "en"] as const)(
     expect(screen.getByText("Feed")).toBeVisible();
   },
 );
+
+it("does not mount Marketplace while checking or redirecting staff", () => {
+  Object.assign(state, {
+    path: "/",
+    authReady: true,
+    rolesReady: true,
+    roles: [],
+    session: { user: { id: "person" } },
+    staff: { waiting: true },
+  });
+  const Feed = vi.fn(() => <div>Market</div>);
+  const frame = () => (
+    <PageShell>
+      <Feed />
+    </PageShell>
+  );
+  const ui = render(frame());
+  expect(state.nav).not.toHaveBeenCalled();
+  state.staff = { destination: "/staff/choose" };
+  ui.rerender(frame());
+  expect(state.nav).toHaveBeenCalledWith({ href: "/staff/choose", replace: true });
+  expect(Feed).not.toHaveBeenCalled();
+  expect(state.market).not.toHaveBeenCalled();
+});

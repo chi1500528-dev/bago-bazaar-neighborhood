@@ -1,3 +1,4 @@
+import { useStaffLanding } from "@/lib/staff-access";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -39,6 +40,9 @@ function AuthPage() {
   const navigate = useNavigate();
   const { returnTo } = Route.useSearch();
   const [mode, setMode] = useState<Mode>("in");
+  const { waiting, failed, destination } = useStaffLanding(
+    !returnTo && mode !== "forgot" ? session?.user.id : undefined,
+  );
   const [google, setGoogle] = useState<"idle" | "starting" | "finishing">("idle");
   const [ownerError, setOwnerError] = useState(false);
   const say = useRef(t);
@@ -111,7 +115,11 @@ function AuthPage() {
       return;
     }
     // Wait until the account's roles are known, so the first page shown is the right one.
-    if (!rolesReady) return;
+    if (!rolesReady || waiting || failed) return;
+    if (destination) {
+      void navigate({ href: destination, replace: true });
+      return;
+    }
     if (roles.includes("merchant")) {
       void navigate({ to: "/merchant", search: {}, replace: true });
       return;
@@ -131,12 +139,26 @@ function AuthPage() {
         }
         if (data && data.length) {
           navigate({ to: "/merchant", search: {}, replace: true });
-        } else navigate({ to: "/", replace: true });
+        } else {
+          sessionStorage.setItem("bm-owner-landed", session.user.id);
+          void navigate({ to: "/", replace: true });
+        }
       });
     return () => {
       off = true;
     };
-  }, [session, navigate, returnTo, mode, roles, rolesReady, rolesFailed]);
+  }, [
+    session,
+    navigate,
+    returnTo,
+    mode,
+    roles,
+    rolesReady,
+    rolesFailed,
+    waiting,
+    failed,
+    destination,
+  ]);
   const title =
     mode === "in"
       ? t("auth.title")
@@ -144,7 +166,7 @@ function AuthPage() {
         ? t("auth.signup_title")
         : t("auth.forgot_title");
   // Signed in: a neutral wait while the account is checked, then straight to the right page.
-  if (session && (rolesFailed || ownerError) && mode !== "forgot")
+  if (session && (rolesFailed || ownerError || failed) && mode !== "forgot")
     return <Button onClick={() => window.location.reload()}>{t("common.retry")}</Button>;
   if (session && mode !== "forgot")
     return (

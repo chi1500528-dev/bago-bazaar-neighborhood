@@ -36,6 +36,8 @@ import { Route as OrdersIdRouteImport } from './routes/orders.$id'
 import { Route as PIdRouteImport } from './routes/p.$id'
 import { Route as ReceiptIdRouteImport } from './routes/receipt.$id'
 import { Route as ShopsSlugRouteImport } from './routes/shops.$slug'
+import { Route as StaffChooseRouteImport } from './routes/staff.choose'
+import { Route as StaffWorkspaceSlugRouteImport } from './routes/staff.workspace.$slug'
 import { Route as ApiPublicSbSplatRouteImport } from './routes/api/public/sb/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -173,6 +175,16 @@ const ShopsSlugRoute = ShopsSlugRouteImport.update({
   path: '/shops/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StaffChooseRoute = StaffChooseRouteImport.update({
+  id: '/staff/choose',
+  path: '/staff/choose',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffWorkspaceSlugRoute = StaffWorkspaceSlugRouteImport.update({
+  id: '/staff/workspace/$slug',
+  path: '/staff/workspace/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSbSplatRoute = ApiPublicSbSplatRouteImport.update({
   id: '/api/public/sb/$',
   path: '/api/public/sb/$',
@@ -206,7 +218,9 @@ export interface FileRoutesByFullPath {
   '/p/$id': typeof PIdRoute
   '/receipt/$id': typeof ReceiptIdRoute
   '/shops/$slug': typeof ShopsSlugRoute
+  '/staff/choose': typeof StaffChooseRoute
   '/orders/': typeof OrdersIndexRoute
+  '/staff/workspace/$slug': typeof StaffWorkspaceSlugRoute
   '/api/public/sb/$': typeof ApiPublicSbSplatRoute
 }
 export interface FileRoutesByTo {
@@ -236,7 +250,9 @@ export interface FileRoutesByTo {
   '/p/$id': typeof PIdRoute
   '/receipt/$id': typeof ReceiptIdRoute
   '/shops/$slug': typeof ShopsSlugRoute
+  '/staff/choose': typeof StaffChooseRoute
   '/orders': typeof OrdersIndexRoute
+  '/staff/workspace/$slug': typeof StaffWorkspaceSlugRoute
   '/api/public/sb/$': typeof ApiPublicSbSplatRoute
 }
 export interface FileRoutesById {
@@ -267,7 +283,9 @@ export interface FileRoutesById {
   '/p/$id': typeof PIdRoute
   '/receipt/$id': typeof ReceiptIdRoute
   '/shops/$slug': typeof ShopsSlugRoute
+  '/staff/choose': typeof StaffChooseRoute
   '/orders/': typeof OrdersIndexRoute
+  '/staff/workspace/$slug': typeof StaffWorkspaceSlugRoute
   '/api/public/sb/$': typeof ApiPublicSbSplatRoute
 }
 export interface FileRouteTypes {
@@ -299,7 +317,9 @@ export interface FileRouteTypes {
     | '/p/$id'
     | '/receipt/$id'
     | '/shops/$slug'
+    | '/staff/choose'
     | '/orders/'
+    | '/staff/workspace/$slug'
     | '/api/public/sb/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -329,7 +349,9 @@ export interface FileRouteTypes {
     | '/p/$id'
     | '/receipt/$id'
     | '/shops/$slug'
+    | '/staff/choose'
     | '/orders'
+    | '/staff/workspace/$slug'
     | '/api/public/sb/$'
   id:
     | '__root__'
@@ -359,7 +381,9 @@ export interface FileRouteTypes {
     | '/p/$id'
     | '/receipt/$id'
     | '/shops/$slug'
+    | '/staff/choose'
     | '/orders/'
+    | '/staff/workspace/$slug'
     | '/api/public/sb/$'
   fileRoutesById: FileRoutesById
 }
@@ -390,7 +414,9 @@ export interface RootRouteChildren {
   PIdRoute: typeof PIdRoute
   ReceiptIdRoute: typeof ReceiptIdRoute
   ShopsSlugRoute: typeof ShopsSlugRoute
+  StaffChooseRoute: typeof StaffChooseRoute
   OrdersIndexRoute: typeof OrdersIndexRoute
+  StaffWorkspaceSlugRoute: typeof StaffWorkspaceSlugRoute
   ApiPublicSbSplatRoute: typeof ApiPublicSbSplatRoute
 }
 
@@ -585,6 +611,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/staff/choose': {
+      id: '/staff/choose'
+      path: '/staff/choose'
+      fullPath: '/staff/choose'
+      preLoaderRoute: typeof StaffChooseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/workspace/$slug': {
+      id: '/staff/workspace/$slug'
+      path: '/staff/workspace/$slug'
+      fullPath: '/staff/workspace/$slug'
+      preLoaderRoute: typeof StaffWorkspaceSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/sb/$': {
       id: '/api/public/sb/$'
       path: '/api/public/sb/$'
@@ -622,7 +662,9 @@ const rootRouteChildren: RootRouteChildren = {
   PIdRoute: PIdRoute,
   ReceiptIdRoute: ReceiptIdRoute,
   ShopsSlugRoute: ShopsSlugRoute,
+  StaffChooseRoute: StaffChooseRoute,
   OrdersIndexRoute: OrdersIndexRoute,
+  StaffWorkspaceSlugRoute: StaffWorkspaceSlugRoute,
   ApiPublicSbSplatRoute: ApiPublicSbSplatRoute,
 }
 export const routeTree = rootRouteImport

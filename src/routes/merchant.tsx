@@ -4,6 +4,7 @@ import { ChatInbox } from "@/components/site/chat";
 import { useUnreadCounts } from "@/lib/notify";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  Users,
   SlidersHorizontal,
   Package,
   Settings2,
@@ -26,6 +27,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { StaffManagement } from "@/components/site/staff-management";
 import { ShareShop } from "@/components/site/share-shop";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
@@ -97,7 +99,7 @@ type ShopRow = Database["public"]["Tables"]["shops"]["Row"] & PublicShopFields;
 type ProductRow = Database["public"]["Tables"]["products"]["Row"];
 type DraftState = { dirty: boolean; busy: boolean };
 const emptyDraftState: DraftState = { dirty: false, busy: false };
-const TABS = ["sell", "orders", "products", "reports", "chat", "shop"] as const;
+const TABS = ["sell", "orders", "products", "reports", "chat", "shop", "staff"] as const;
 type Tab = (typeof TABS)[number];
 type OrderView = "today" | "pending";
 type ReportChannel = "pos" | "mkt";
@@ -316,11 +318,19 @@ function Dash({
       icon: Settings2,
       n: 0,
     },
+    { id: "staff" as const, label: t("staff.title"), sub: "", icon: Users, n: 0 },
   ];
+
   const active: Tab = tab ?? "sell";
   const onSell = active === "sell";
   const shopActions = (
     <>
+      <DropdownMenuItem asChild className="min-h-11">
+        <Link to="/merchant" search={{ tab: "staff" }}>
+          <Users aria-hidden className="size-4" />
+          {t("staff.title")}
+        </Link>
+      </DropdownMenuItem>
       {s.status === "approved" && (
         <DropdownMenuItem asChild className="min-h-11">
           <Link to="/shops/$slug" params={{ slug: s.slug }}>
@@ -452,7 +462,8 @@ function Dash({
           className={`merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden ${onSell || active === "products" ? "merchant-tabs-unpinned" : ""}`}
         >
           <div className="grid grid-cols-3 gap-1 py-2">
-            {TABS.map((id) => tiles.find((x) => x.id === id))
+            {TABS.filter((id) => id !== "staff")
+              .map((id) => tiles.find((x) => x.id === id))
               .filter((x) => x !== undefined)
               .map((x) => {
                 const on = x.id === active;
@@ -509,6 +520,7 @@ function Dash({
             initialChannel={channel ?? "pos"}
           />
         )}
+        {active === "staff" && <StaffManagement key={s.id} shop={s.id} />}
         {active === "shop" && (
           <div className="mx-auto max-w-[62rem] space-y-6">
             <ShopForm shop={s} onDraftState={setShopDraft} />

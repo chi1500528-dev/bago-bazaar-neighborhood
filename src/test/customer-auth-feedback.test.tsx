@@ -42,6 +42,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
+vi.mock("@/lib/staff-access", () => ({ useStaffLanding: () => ({}) }));
 vi.mock("sonner", () => ({ toast: { error: mock.error, success: mock.success } }));
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({
