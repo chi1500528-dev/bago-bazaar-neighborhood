@@ -58,19 +58,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const currentCart = useRef<CartLine[]>([]);
+  const cartKey = useRef("bm.cart");
+  const pendingCarts = useRef(new Map<string, CartLine[]>());
   const unsaved = useRef(false);
   const updateCart = useCallback((change: (lines: CartLine[]) => CartLine[], confirmed = false) => {
     // Include additions from other tabs while checkout was open.
-    const base = unsaved.current ? currentCart.current : readLS("bm.cart", currentCart.current);
+    const base = unsaved.current
+      ? currentCart.current
+      : readLS(cartKey.current, currentCart.current);
     const next = change(base);
     if (next === base) return true;
     try {
-      localStorage.setItem("bm.cart", JSON.stringify(next));
+      localStorage.setItem(cartKey.current, JSON.stringify(next));
+      pendingCarts.current.delete(cartKey.current);
       unsaved.current = false;
     } catch {
       // Keep the recovery key and original quantities together on failure.
       if (confirmed) return false;
       unsaved.current = true;
+      pendingCarts.current.set(cartKey.current, next);
     }
     currentCart.current = next;
     setCart(next);
@@ -81,11 +87,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLangState(readLS<Lang>("bm.lang", "my"));
     setTownshipState(readLS<string | null>("bm.township", null));
     const syncCart = (event?: StorageEvent) => {
-      if (unsaved.current || (event?.key && event.key !== "bm.cart")) return;
-      currentCart.current = readLS<CartLine[]>("bm.cart", []);
+      if (unsaved.current || (event?.key && event.key !== cartKey.current)) return;
+      currentCart.current = readLS<CartLine[]>(cartKey.current, []);
       setCart(currentCart.current);
     };
-    syncCart();
+    function restoreCart(account?: string) {
+      const key = account ? "bm.cart." + account : "bm.cart";
+      const switching = cartKey.current !== key;
+      cartKey.current = key;
+      const pending = pendingCarts.current.get(key);
+      const saved = pending ?? readLS<CartLine[]>(key, []);
+      unsaved.current = !!pending;
+      currentCart.current = saved;
+      setCart(saved);
+      if (!account || !switching) return;
+      // Bring the legacy/guest basket through sign-in once. Keep the original
+      // line identity for any signed-in checkout already awaiting recovery.
+      const guest = pendingCarts.current.get("bm.cart") ?? readLS<CartLine[]>("bm.cart", []);
+      if (!guest.length) return;
+      const combined = [...saved];
+      for (const item of guest) {
+        const i = combined.findIndex(
+          (line) => line.shopId === item.shopId && line.productId === item.productId,
+        );
+        const prior = combined[i];
+        if (!prior) combined.push(item);
+        else if (!item.lineId || prior.lineId !== item.lineId)
+          combined[i] = { ...prior, quantity: prior.quantity + item.quantity };
+      }
+      // Do not clear the source until the destination has been saved.
+      if (updateCart(() => combined, true)) {
+        pendingCarts.current.delete("bm.cart");
+        try {
+          localStorage.removeItem("bm.cart");
+        } catch {
+          /* keep the saved account basket */
+        }
+      }
+    }
     window.addEventListener("storage", syncCart);
     // "Remember me" off: end the session when the browser was closed (sessionStorage gone).
     if (localStorage.getItem("bm.no-remember") && !sessionStorage.getItem("bm.alive")) {
@@ -93,22 +132,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
       void supabase.auth.signOut({ scope: "local" });
     }
     sessionStorage.setItem("bm.alive", "1");
+    let active = true,
+      observed = false;
     supabase.auth.getSession().then(({ data }) => {
+      if (!active || observed) return;
+      restoreCart(data.session?.user.id);
       setSession(data.session);
       setAuthReady(true);
     });
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      if (!active) return;
+      observed = true;
+      setAuthReady(true);
       if (event === "SIGNED_OUT") sessionStorage.removeItem("bm-owner-landed");
+      restoreCart(s?.user.id);
       setSession(s);
       if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
         if (event !== "SIGNED_OUT") qc.invalidateQueries();
       }
     });
     return () => {
+      active = false;
       window.removeEventListener("storage", syncCart);
       data.subscription.unsubscribe();
     };
-  }, [qc]);
+  }, [qc, updateCart]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -201,7 +249,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }),
         ),
       removeLine: (id) => updateCart((lines) => lines.filter((line) => line.productId !== id)),
-      confirmPurchase: (intent) => updateCart((lines) => subtractPurchase(lines, intent), true),
+      confirmPurchase: (intent) =>
+        cartKey.current ===
+          (intent.accountId === "guest" ? "bm.cart" : "bm.cart." + intent.accountId) &&
+        updateCart((lines) => subtractPurchase(lines, intent), true),
     }),
     [
       lang,
