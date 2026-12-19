@@ -237,9 +237,7 @@ const my = {
   "cart.empty": "ခြင်းထဲတွင် ပစ္စည်းမရှိသေးပါ။",
   "cart.subtotal": "ပစ္စည်းတန်ဖိုး",
   "cart.delivery_fee": "ပို့ခ",
-  "cart.delivery_fee_pending": "ပို့ခကို ဆိုင်က အတည်ပြုပါမည်။",
-  "cart.delivery_fee_note":
-    "ပို့ခကို ဆိုင်နှင့် အတည်ပြုရန် လိုအပ်ပါသည်။ ပစ္စည်းတန်ဖိုးတွင် ပို့ခ မပါဝင်ပါ။",
+  "cart.delivery_fee_note": "ပို့ဆောင်ခကို ပစ္စည်းပို့သူထံ သီးခြားပေးချေရပါမည်။",
   "cart.total": "စုစုပေါင်း (ခန့်မှန်း)",
   "cart.checkout": "ငွေချေရန် ဆက်သွားမည်",
   "cart.remove": "ဖယ်ရှားရန်",
@@ -1231,9 +1229,7 @@ const en: Record<TKey, string> = {
   "cart.empty": "Your cart is empty.",
   "cart.subtotal": "Subtotal",
   "cart.delivery_fee": "Delivery fee",
-  "cart.delivery_fee_pending": "Delivery fee pending shop confirmation.",
-  "cart.delivery_fee_note":
-    "Delivery fee: to be confirmed with the shop. Merchandise subtotal excludes any delivery fee.",
+  "cart.delivery_fee_note": "Pay the courier separately for delivery.",
   "cart.total": "Estimated total",
   "cart.checkout": "Continue to checkout",
   "cart.remove": "Remove",

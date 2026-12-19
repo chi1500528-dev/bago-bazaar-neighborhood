@@ -497,7 +497,7 @@ function CheckoutForAccount({
   );
 
   return (
-    <div className="grid gap-6 py-6 lg:grid-cols-[1fr_22rem]">
+    <div className="mx-auto grid max-w-[77rem] gap-6 py-6 lg:grid-cols-[1fr_22rem]">
       <fieldset disabled={busy} className="min-w-0 space-y-6">
         <h1 className="text-2xl font-bold">{t("checkout.title")}</h1>
         <ol className="flex flex-wrap gap-3 text-sm">
@@ -723,15 +723,8 @@ function CheckoutForAccount({
           </ul>
         </CheckoutSection>
         <div className="space-y-1 border-t pt-3 text-sm">
-          <div className="flex justify-between">
-            <span>{t("cart.subtotal")}</span>
-            <span>{formatMMK(totals.subtotal, lang)}</span>
-          </div>
-          {method === "delivery" && (
-            <p className="text-xs text-muted-foreground">{t("cart.delivery_fee_note")}</p>
-          )}
           <div className="flex justify-between pt-1 text-base font-bold">
-            <span>{t(method === "delivery" ? "cart.subtotal" : "cart.total")}</span>
+            <span>{t("cart.total")}</span>
             <span className="text-price">{formatMMK(totals.total, lang)}</span>
           </div>
         </div>
@@ -752,15 +745,8 @@ function CheckoutForAccount({
       </aside>
       <StickyActionBar>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs text-muted-foreground">
-            {t(method === "delivery" ? "cart.subtotal" : "cart.total")}
-          </span>
+          <span className="block text-xs text-muted-foreground">{t("cart.total")}</span>
           <span className="text-lg font-bold text-price">{formatMMK(totals.total, lang)}</span>
-          {method === "delivery" && (
-            <span className="block text-xs leading-snug text-muted-foreground">
-              {t("cart.delivery_fee_pending")}
-            </span>
-          )}
         </span>
         <Button
           size="lg"

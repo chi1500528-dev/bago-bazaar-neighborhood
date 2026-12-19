@@ -213,3 +213,24 @@ it.each([
     }),
   );
 });
+
+it.each([
+  ["pickup", 0],
+  ["delivery", 0],
+  ["delivery", 9000],
+] as const)("preserves %s with saved fee %i", async (method, fee) => {
+  api.load.mockResolvedValue({
+    data: {
+      ...order,
+      delivery_method: method,
+      subtotal: 500000,
+      delivery_fee: fee,
+      total: 500000 + fee,
+    },
+  });
+  show();
+  expect((await screen.findAllByText(fee ? "509,000 MMK" : "500,000 MMK")).length).toBe(
+    fee ? 1 : 2,
+  );
+  expect(Boolean(screen.queryByText("Delivery fee"))).toBe(Boolean(fee));
+});

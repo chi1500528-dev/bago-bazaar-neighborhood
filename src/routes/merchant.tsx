@@ -628,7 +628,6 @@ function ShopForm({
       opening_hours: f.opening_hours || null,
       offers_delivery: f.offers_delivery,
       offers_pickup: f.offers_pickup,
-      delivery_fee: shop?.delivery_fee ?? 0,
       ...(publicFields
         ? ({
             public_delivery_note: f.public_delivery_note.trim() || null,

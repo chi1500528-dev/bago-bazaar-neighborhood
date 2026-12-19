@@ -105,3 +105,16 @@ it("does not deduct a removed and re-added line or later increments", () => {
   });
   expect(view.result.current.cart).toMatchObject([a, b]);
 });
+
+it("keeps a TV at its merchandise price in a multi-shop cart", async () => {
+  const { cartTotals } = await import("@/lib/domain/rules");
+  const { result } = openCart();
+  act(() => {
+    result.current.addToCart({ ...a, name: "TV", unitPrice: 500000 });
+    result.current.addToCart(b);
+  });
+  expect(cartTotals(result.current.cart.filter((line) => line.shopId === "A"))).toEqual({
+    subtotal: 500000,
+    total: 500000,
+  });
+});

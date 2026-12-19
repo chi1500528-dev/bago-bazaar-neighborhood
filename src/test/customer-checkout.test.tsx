@@ -11,6 +11,7 @@ const mock = vi.hoisted(() => ({
   quote: vi.fn(),
   refetch: vi.fn(),
   shopFailed: false,
+  tv: false,
   mixed: false,
   account: "customer-a",
   activeAccount: "customer-a",
@@ -74,9 +75,9 @@ vi.mock("@/lib/app-state", () => ({
           {
             productId: "product-a",
             shopId: mock.shopId,
-            name: "Existing item",
-            unitPrice: 2500,
-            quantity: 2,
+            name: mock.tv ? "TV" : "Existing item",
+            unitPrice: mock.tv ? 500000 : 2500,
+            quantity: mock.tv ? 1 : 2,
             stock: 10,
           },
         ],
@@ -183,6 +184,7 @@ afterEach(() => {
   cleanup();
   window.sessionStorage.clear();
   mock.shopFailed = false;
+  mock.tv = false;
   mock.mixed = false;
   mock.account = "customer-a";
   mock.activeAccount = "customer-a";
@@ -564,4 +566,18 @@ it("quotes only B and recovers the same committed order after timeout without bl
     expect.objectContaining({ payload: mock.rpc.mock.calls[0]?.[1] }),
   );
   restored.clear();
+});
+
+it("keeps the same merchandise amount for both fulfillment choices", async () => {
+  mock.tv = true;
+  mock.quote.mockResolvedValue(freshProduct(500000));
+  const q = mount();
+  for (const choice of [/I'll pick it up/, /Shop delivery/]) {
+    const button = await screen.findByRole("button", { name: choice });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(screen.getAllByText("500,000 MMK").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/delivery fee/i)).toBeNull();
+  }
+  q.clear();
 });
