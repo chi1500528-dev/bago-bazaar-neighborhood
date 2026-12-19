@@ -29,6 +29,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as AdminAccountRouteImport } from './routes/admin_.account'
+import { Route as ApiGuestOrderRouteImport } from './routes/api/guest-order'
 import { Route as CSlugRouteImport } from './routes/c.$slug'
 import { Route as MerchantAccountRouteImport } from './routes/merchant_.account'
 import { Route as OrdersIndexRouteImport } from './routes/orders.index'
@@ -140,6 +141,11 @@ const AdminAccountRoute = AdminAccountRouteImport.update({
   path: '/admin/account',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGuestOrderRoute = ApiGuestOrderRouteImport.update({
+  id: '/api/guest-order',
+  path: '/api/guest-order',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CSlugRoute = CSlugRouteImport.update({
   id: '/c/$slug',
   path: '/c/$slug',
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/admin/account': typeof AdminAccountRoute
+  '/api/guest-order': typeof ApiGuestOrderRoute
   '/c/$slug': typeof CSlugRoute
   '/merchant/account': typeof MerchantAccountRoute
   '/orders/$id': typeof OrdersIdRoute
@@ -244,6 +251,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/admin/account': typeof AdminAccountRoute
+  '/api/guest-order': typeof ApiGuestOrderRoute
   '/c/$slug': typeof CSlugRoute
   '/merchant/account': typeof MerchantAccountRoute
   '/orders/$id': typeof OrdersIdRoute
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/admin_/account': typeof AdminAccountRoute
+  '/api/guest-order': typeof ApiGuestOrderRoute
   '/c/$slug': typeof CSlugRoute
   '/merchant_/account': typeof MerchantAccountRoute
   '/orders/$id': typeof OrdersIdRoute
@@ -311,6 +320,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/admin/account'
+    | '/api/guest-order'
     | '/c/$slug'
     | '/merchant/account'
     | '/orders/$id'
@@ -343,6 +353,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/admin/account'
+    | '/api/guest-order'
     | '/c/$slug'
     | '/merchant/account'
     | '/orders/$id'
@@ -375,6 +386,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/admin_/account'
+    | '/api/guest-order'
     | '/c/$slug'
     | '/merchant_/account'
     | '/orders/$id'
@@ -408,6 +420,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   WishlistRoute: typeof WishlistRoute
   AdminAccountRoute: typeof AdminAccountRoute
+  ApiGuestOrderRoute: typeof ApiGuestOrderRoute
   CSlugRoute: typeof CSlugRoute
   MerchantAccountRoute: typeof MerchantAccountRoute
   OrdersIdRoute: typeof OrdersIdRoute
@@ -562,6 +575,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/guest-order': {
+      id: '/api/guest-order'
+      path: '/api/guest-order'
+      fullPath: '/api/guest-order'
+      preLoaderRoute: typeof ApiGuestOrderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/c/$slug': {
       id: '/c/$slug'
       path: '/c/$slug'
@@ -656,6 +676,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   WishlistRoute: WishlistRoute,
   AdminAccountRoute: AdminAccountRoute,
+  ApiGuestOrderRoute: ApiGuestOrderRoute,
   CSlugRoute: CSlugRoute,
   MerchantAccountRoute: MerchantAccountRoute,
   OrdersIdRoute: OrdersIdRoute,

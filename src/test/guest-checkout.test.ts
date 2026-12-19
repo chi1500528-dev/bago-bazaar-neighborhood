@@ -67,21 +67,16 @@ it("keeps the staged SQL server-only, off by default and at the same limit", () 
   const sql = readFileSync(resolve("supabase/pending/guest-checkout.sql"), "utf8")
     .replace(/--[^\n]*/g, "")
     .replace(/\s+/g, " ");
-  expect(sql).toContain("guest_checkout boolean not null default false");
-  expect(sql).toContain(
-    `if v_open >= ${GUEST_OPEN_ORDER_LIMIT} then raise exception 'GUEST_LIMIT'`,
-  );
+  expect(sql).toContain("aye-myit-tar-baby-mum-store");
+  expect(sql).toContain(")>=" + GUEST_OPEN_ORDER_LIMIT + " then raise exception 'GUEST_LIMIT'");
   expect(sql).toContain("status not in ('completed','cancelled')");
-  expect(sql).toMatch(
-    /revoke all on function public\.place_guest_order\([^)]*\) from public, anon, authenticated/,
-  );
-  expect(sql).toMatch(
-    /revoke all on function public\.guest_order_status\(text\) from public, anon, authenticated/,
-  );
+  const revokes = sql.match(/revoke all on function [^;]+ from public,anon,authenticated;/)?.[0];
+  for (const rpc of ["guest_budget", "place_guest_order", "guest_order_status"])
+    expect(revokes).toContain("public." + rpc + "(");
   expect(sql).not.toMatch(/grant [^;]* to (anon|authenticated)/);
   expect(sql).not.toMatch(/create policy|disable row level security/);
   const status = sql.slice(sql.indexOf("function public.guest_order_status"));
-  expect(status.slice(0, status.indexOf("$function$;"))).not.toMatch(
+  expect(status.slice(0, status.indexOf("$;"))).not.toMatch(
     /recipient_name|o\.phone|o\.address|o\.note/,
   );
 });

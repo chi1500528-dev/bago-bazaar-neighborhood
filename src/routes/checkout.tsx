@@ -1,3 +1,4 @@
+import { GuestCheckout } from "@/components/site/guest-order";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
@@ -38,6 +39,8 @@ export const Route = createFileRoute("/checkout")({
   validateSearch: z.object({ shop: z.string().optional() }),
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex,nofollow" },
+      { name: "referrer", content: "no-referrer" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { title: "Checkout · Bago Market" },
@@ -46,12 +49,19 @@ export const Route = createFileRoute("/checkout")({
       { property: "og:description", content: "Complete your Bago Market order." },
     ],
   }),
-  component: () => (
+  component: Entry,
+});
+function Entry() {
+  const { session, authReady } = useApp();
+  const { shop } = Route.useSearch();
+  if (authReady && !session && shop && shop === import.meta.env["VITE_GUEST_SHOP_ID"])
+    return <GuestCheckout key={shop} shopId={shop} />;
+  return (
     <RequireAuth>
       <Checkout />
     </RequireAuth>
-  ),
-});
+  );
+}
 
 type Recovery = OrderIntent | "unavailable" | null;
 const orderIdPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
