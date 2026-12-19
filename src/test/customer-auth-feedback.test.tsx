@@ -7,6 +7,9 @@ import { translate } from "@/lib/i18n/dict";
 
 const mock = vi.hoisted(() => ({
   session: null as { user: { id: string } } | null,
+  ready: true,
+  roles: [] as string[],
+  owned: false,
   signIn: vi.fn(),
   signup: vi.fn(),
   resend: vi.fn(),
@@ -24,6 +27,11 @@ vi.mock("@tanstack/react-router", async (original) => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    from: () => ({
+      select: () => ({
+        eq: () => ({ limit: async () => ({ data: mock.owned ? [{ id: "shop" }] : [] }) }),
+      }),
+    }),
     auth: {
       signInWithPassword: mock.signIn,
       signUp: mock.signup,
@@ -38,6 +46,8 @@ vi.mock("sonner", () => ({ toast: { error: mock.error, success: mock.success } }
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({
     authReady: true,
+    rolesReady: mock.ready,
+    roles: mock.roles,
     session: mock.session,
     t: (key: Parameters<typeof translate>[1], args?: Parameters<typeof translate>[2]) =>
       translate("en", key, args),
@@ -75,6 +85,9 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   mock.session = null;
+  mock.roles = [];
+  mock.ready = true;
+  mock.owned = false;
 });
 
 it("shows a return link when the recovery link opens without a session", () => {
@@ -176,4 +189,25 @@ it("sends a signup code and offers resend for the same email after the cooldown"
   expect(mock.resend).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ type: "signup", email: "customer@example.test" }),
   );
+});
+
+it.each([
+  ["merchant", false, "/merchant"],
+  ["customer", false, "/"],
+  ["admin", false, "/"],
+  ["customer", true, "/merchant"],
+] as const)("waits for %s eligibility, shop owned %s", async (role, owned, to) => {
+  mock.ready = false;
+  mock.owned = owned;
+  mock.session = { user: { id: "example" } };
+  const view = show("");
+  expect(mock.navigate).not.toHaveBeenCalled();
+  mock.roles = [role];
+  mock.ready = true;
+  const Page = Route.options.component!;
+  view.rerender(<Page />);
+  await waitFor(() =>
+    expect(mock.navigate).toHaveBeenCalledWith(expect.objectContaining({ to, replace: true })),
+  );
+  expect(mock.navigate).toHaveBeenCalledTimes(1);
 });

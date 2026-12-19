@@ -117,7 +117,7 @@ export function PosSell({ shopId }: { shopId: string }) {
       aria-modal={full || undefined}
       aria-label={full ? t("pos.fullscreen") : undefined}
     >
-      <div className="pos-heading mb-3 flex items-center gap-2">
+      <div className={`pos-heading mb-3 items-center gap-2 ${full ? "flex" : "hidden md:flex"}`}>
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-lg font-semibold md:text-2xl">
             {t("pos.tab")}
@@ -145,9 +145,13 @@ export function PosSell({ shopId }: { shopId: string }) {
           {full ? t("pos.exit_fullscreen") : t("pos.fullscreen")}
         </Button>
       </div>
-      <PosSellSession key={JSON.stringify([accountId, shopId])} {...{ accountId, shopId }} />
+      <PosSellSession
+        key={JSON.stringify([accountId, shopId])}
+        {...{ accountId, shopId, full }}
+        openHistory={() => setHistory(true)}
+      />
       <Dialog open={history} onOpenChange={setHistory}>
-        <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto">
+        <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto bg-card p-4 text-foreground">
           <DialogHeader>
             <DialogTitle>{t("pos.history")}</DialogTitle>
           </DialogHeader>
@@ -160,7 +164,17 @@ export function PosSell({ shopId }: { shopId: string }) {
 
 const POS_SEARCH_LIMIT = 24;
 
-function PosSellSession({ accountId, shopId }: { accountId: string | undefined; shopId: string }) {
+function PosSellSession({
+  accountId,
+  shopId,
+  full,
+  openHistory,
+}: {
+  full: boolean;
+  openHistory: () => void;
+  accountId: string | undefined;
+  shopId: string;
+}) {
   const { t, lang } = useApp();
   const qc = useQueryClient();
   const products = useQuery({
@@ -919,9 +933,12 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(15rem,42%)] lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-3">
-          <div className="sticky-controls grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+          <div
+            className={`sticky-controls grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] ${full ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto_auto]"}`}
+          >
             <Input
               ref={searchRef}
+              aria-label={t("pos.search")}
               disabled={locked}
               className="h-12 rounded-xl text-base"
               placeholder={t("pos.search")}
@@ -943,8 +960,21 @@ function PosSellSession({ accountId, shopId }: { accountId: string | undefined; 
               onClick={() => setCamera(true)}
             >
               <Camera className="size-5" />
-              <span className="pos-camera-label hidden sm:inline">{t("scan.button")}</span>
+              <span className={full ? "hidden sm:inline" : "pos-camera-label hidden md:inline"}>
+                {t("scan.button")}
+              </span>
             </Button>
+            {!full && (
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-12 rounded-xl md:hidden"
+                aria-label={t("pos.history")}
+                onClick={openHistory}
+              >
+                <History className="size-5" />
+              </Button>
+            )}
           </div>
           <BarcodeScanner
             open={camera}
@@ -1076,35 +1106,52 @@ function PosDay({ shopId }: { shopId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">{d === today ? t("pos.today") : t("pos.history")}</h3>
+        <label htmlFor="pos-day" className="font-semibold">
+          {d === today ? t("pos.today") : t("rep.date")}
+        </label>
         <Input
           type="date"
-          className="h-10 w-auto"
+          id="pos-day"
+          className="h-11 w-auto max-w-full bg-background"
           value={d}
           max={today}
           onChange={(e) => setD(e.target.value || today)}
         />
       </div>
+      {q.isPending ? (
+        <p>{t("common.loading")}</p>
+      ) : q.isError || q.data?.error || !day ? (
+        <p role="alert">{t("err.generic")}</p>
+      ) : null}
       {day && (
-        <div className="surface grid grid-cols-2 gap-3 p-4 sm:grid-cols-5">
+        <div className="surface space-y-2 p-3">
           <div className="col-span-2 sm:col-span-1">
-            <p className="text-xs text-muted-foreground">{t("pos.total")}</p>
+            <p className="text-xs text-muted-foreground">{t("rep.total")}</p>
             <p className="text-xl font-semibold tabular-nums">{formatMMK(day.revenue, lang)}</p>
             <p className="text-xs text-muted-foreground">
               {t("pos.sales_n", { n: day.count })}
               {day.voided ? ` · ${t("pos.voided_n", { n: day.voided })}` : ""}
             </p>
           </div>
-          {PAY_METHODS.map((m) => (
-            <div key={m}>
-              <p className="text-xs text-muted-foreground">{t(`pay.${m}` as TKey)}</p>
-              <p className="font-medium tabular-nums">{formatMMK(day.by_method[m] ?? 0, lang)}</p>
-            </div>
-          ))}
+          {day.count > 0 && (
+            <details>
+              <summary className="cursor-pointer py-2 font-semibold">{t("rep.by_method")}</summary>
+              <div className="grid grid-cols-2 gap-2">
+                {PAY_METHODS.map((m) => (
+                  <div key={m}>
+                    <p className="text-xs text-muted-foreground">{t(`pay.${m}` as TKey)}</p>
+                    <p className="font-medium tabular-nums">
+                      {formatMMK(day.by_method[m] ?? 0, lang)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
       )}
       {day && !day.sales.length ? (
-        <EmptyState text={t("pos.no_sales")} />
+        <p className="text-sm text-muted-foreground">{t("pos.no_sales")}</p>
       ) : (
         <ul className="surface divide-y shadow-marketplace">
           {(day?.sales ?? []).map((s) => (
@@ -1130,7 +1177,12 @@ function PosDay({ shopId }: { shopId: string }) {
                 </p>
               </Link>
               {s.status === "completed" && (
-                <Button size="sm" variant="ghost" onClick={() => setVoiding(s.id)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="min-h-11 text-destructive"
+                  onClick={() => setVoiding(s.id)}
+                >
                   <Ban className="size-4" />
                   {t("pos.void")}
                 </Button>

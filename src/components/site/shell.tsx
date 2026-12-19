@@ -280,7 +280,7 @@ function WorkspaceSwitcher({
   active: Workspace;
   customer?: boolean;
 }) {
-  const { roles, t } = useApp();
+  const { roles, session, t } = useApp();
   const c = useUnreadCounts();
   const offered = availableWorkspaces(roles);
   const merchant = offered.includes("shop");
@@ -330,7 +330,7 @@ function WorkspaceSwitcher({
             to="/"
             aria-current={current("market")}
             // Choosing Marketplace must stay there: skip the once-per-session move to My Shop.
-            onClick={() => sessionStorage.setItem("bm-owner-landed", "1")}
+            onClick={() => session && sessionStorage.setItem("bm-owner-landed", session.user.id)}
           >
             {row("market")}
           </Link>
@@ -570,13 +570,35 @@ export function Footer() {
 }
 
 export function PageShell({ children }: { children: ReactNode }) {
-  const { roles, session, authReady, rolesReady } = useApp();
+  const { roles, session, authReady, rolesReady, rolesFailed, t } = useApp();
+  const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const mobileHome = path === "/";
-  // Until the account's roles are known, My Shop and Admin show a neutral frame rather than
-  // shopping navigation that would be swapped out a moment later.
-  const unresolved =
-    (isShopPath(path) || isAdminPath(path)) && (!authReady || (!!session && rolesReady === false));
+  // Resolve the landing above both navigation and the route outlet. A redirect in
+  // Home's effect is too late: the shopping shell has already painted by then.
+  const owner = session?.user.id;
+  const signIn = path === "/auth" && (!authReady || !!owner);
+  const landing = mobileHome || isShopPath(path) || isAdminPath(path);
+  const failed = landing && !!owner && rolesFailed;
+  const publicVisit = useRouterState({
+    select: (s) => {
+      const search = s.location.search as { tab?: string; view?: string };
+      return !!(search.tab || search.view);
+    },
+  });
+  const redirect =
+    mobileHome &&
+    !publicVisit &&
+    authReady &&
+    rolesReady &&
+    !!owner &&
+    roles.includes("merchant") &&
+    sessionStorage.getItem("bm-owner-landed") !== owner;
+  useEffect(() => {
+    if (redirect) void navigate({ to: "/merchant", search: {}, replace: true });
+  }, [redirect, navigate]);
+  const waiting = landing && (!authReady || (!!owner && !rolesReady) || redirect || failed);
+  const unresolved = signIn || waiting;
   // Each workspace has its own navigation; shopping navigation stays on shopping pages.
   const workspace: Workspace | "pending" = unresolved ? "pending" : workspaceForPath(path, roles);
   const market = workspace === "market";
@@ -596,7 +618,15 @@ export function PageShell({ children }: { children: ReactNode }) {
       />
       <main className="page-main container-page min-w-0 flex-1 pb-8">
         {path === "/categories" && <MobileShortcuts selected="categories" />}
-        {children}
+        {failed ? (
+          <ErrorBox onRetry={() => window.location.reload()} />
+        ) : waiting ? (
+          <p role="status" className="py-16 text-center text-muted-foreground">
+            {t("common.loading")}
+          </p>
+        ) : (
+          children
+        )}
       </main>
       {/* My Shop and Admin end with their own content: no Marketplace footer or shopping tabs. */}
       {market && <Footer />}

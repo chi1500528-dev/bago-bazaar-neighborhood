@@ -200,7 +200,8 @@
 
 @utility container-page {
   width: 100%;
-  max-width: 80rem;
+  /* 110rem of content plus the existing 1.5rem gutters on either side. */
+  max-width: 113rem;
   margin-inline: auto;
   padding-inline: 1rem;
   @media (width >= 768px) {
@@ -599,9 +600,9 @@ input[type="date"] {
 .merchant-sidebar {
   top: calc(var(--shell-header-height) + 1rem);
 }
-@media (width >= 768px) {
+@media (width >= 1280px) {
   .inventory-row {
-    grid-template-columns: minmax(0, 2.2fr) 7rem 5rem 6rem minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr) 7rem 5rem 6rem 19rem;
   }
 }
 
@@ -917,6 +918,21 @@ html:lang(en) .homepage-hero-copy h1 {
     height: 1.25rem;
   }
 }
+@media (width >= 1280px) {
+  /* Equal side tracks center Search even when the workspace switcher is absent. */
+  .customer-topbar {
+    display: grid;
+    --side: 22rem;
+    column-gap: 1.25rem;
+    grid-template-columns: 203px calc(var(--side) - 203px - 1.25rem) minmax(0, 1fr) var(--side);
+  }
+  .customer-topbar > a {
+    justify-self: start;
+  }
+  .customer-topbar > nav:last-child {
+    justify-self: end;
+  }
+}
 @media (768px <= width < 1024px) {
   .customer-topbar {
     gap: 0.5rem;
@@ -960,5 +976,28 @@ html:lang(en) .homepage-hero-copy h1 {
   }
   html[data-chat-open="true"] .marketplace-bottom-nav {
     display: none;
+  }
+}
+
+@media print {
+  body:has(> .shop-qr-dialog .shop-qr-paper) > :not(.shop-qr-dialog),
+  .shop-qr-dialog:has(.shop-qr-paper) > :not(.shop-qr-paper) {
+    display: none !important;
+  }
+  .shop-qr-dialog:has(.shop-qr-paper) {
+    position: static;
+    translate: none;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    border: none;
+    box-shadow: none;
+    background: white;
+  }
+  .shop-qr-paper,
+  .shop-qr-paper * {
+    visibility: visible;
   }
 }

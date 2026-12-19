@@ -1,7 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { PackagePlus, ClipboardCheck } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import { PackagePlus, ClipboardCheck, MoreHorizontal, Pencil } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { formatMMK } from "@/lib/domain/rules";
 import {
@@ -39,17 +45,19 @@ export function StockActions({
   shopId,
   onChanged,
   compact = false,
+  onEdit,
 }: {
   product: P;
   shopId: string;
   onChanged?: () => void;
   compact?: boolean;
+  onEdit?: () => void;
 }) {
   const { t, lang, session } = useApp();
   const accountId = session?.user.id;
   const receiptScope =
     accountId && `bm.stock-receive.v1:${JSON.stringify([accountId, shopId, product.id])}`;
-  const [mode, setMode] = useState<"receive" | "adjust" | null>(null);
+  const [mode, setMode] = useState<"receive" | "adjust" | "cost" | null>(null);
   const cost = useQuery({
     queryKey: ["product-cost", product.id],
     queryFn: () => stock.cost(product.id),
@@ -65,34 +73,96 @@ export function StockActions({
           {t("stk.cost_now")}: {c == null ? t("stk.cost_unknown") : formatMMK(c, lang)}
         </p>
       </div>
-      <div className={compact ? "flex flex-wrap gap-2" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-auto min-h-11 whitespace-normal rounded-xl"
-          onClick={() => setMode("receive")}
-        >
-          <PackagePlus className="size-4" />
-          {t("stk.receive")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-auto min-h-11 whitespace-normal rounded-xl"
-          onClick={() => setMode("adjust")}
-        >
-          <ClipboardCheck className="size-4" />
-          {t("stk.adjust")}
-        </Button>
-      </div>
-      <CostEdit productId={product.id} current={c ?? null} />
+      {compact ? (
+        <div className="flex items-center justify-end gap-1">
+          <Button className="hidden xl:flex min-h-11 px-2" variant="outline" onClick={onEdit}>
+            <Pencil />
+            {t("common.edit")}
+          </Button>
+          <Button
+            className="hidden xl:flex min-h-11 px-2"
+            variant="outline"
+            onClick={() => setMode("receive")}
+          >
+            <PackagePlus />
+            {t("stk.receive")}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                className="size-11"
+                size="icon"
+                aria-label={t("inv.actions") + " · " + product.name}
+              >
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="min-h-11 xl:hidden" onSelect={() => onEdit?.()}>
+                <Pencil />
+                {t("common.edit")}
+              </DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 xl:hidden" onSelect={() => setMode("receive")}>
+                <PackagePlus />
+                {t("stk.receive")}
+              </DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => setMode("adjust")}>
+                <ClipboardCheck />
+                {t("stk.adjust")}
+              </DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => setMode("cost")}>
+                <Pencil />
+                {t("stk.set_cost")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-11 whitespace-normal rounded-xl"
+              onClick={() => setMode("receive")}
+            >
+              <PackagePlus className="size-4" />
+              {t("stk.receive")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-11 whitespace-normal rounded-xl"
+              onClick={() => setMode("adjust")}
+            >
+              <ClipboardCheck className="size-4" />
+              {t("stk.adjust")}
+            </Button>
+          </div>
+          <CostEdit productId={product.id} current={c ?? null} />
+        </>
+      )}
       <Dialog open={!!mode} onOpenChange={(o) => !o && setMode(null)}>
         <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto rounded-2xl">
           <DialogHeader>
             <DialogTitle>
-              {mode === "receive" ? t("stk.receive") : t("stk.adjust")} · {product.name}
+              {mode === "cost"
+                ? t("stk.set_cost")
+                : mode === "receive"
+                  ? t("stk.receive")
+                  : t("stk.adjust")}{" "}
+              · {product.name}
             </DialogTitle>
           </DialogHeader>
+          {mode === "cost" &&
+            (cost.isError || cost.data?.error ? (
+              <p role="alert">{t("err.generic")}</p>
+            ) : cost.isPending ? (
+              t("common.loading")
+            ) : (
+              <CostEdit productId={product.id} current={c ?? null} onSaved={() => setMode(null)} />
+            ))}
           {mode === "receive" && (
             <ReceiveForm
               key={receiptScope ?? "signed-out"}
@@ -440,10 +510,18 @@ function AdjustForm({ product, onDone }: { product: P; onDone: () => void }) {
   );
 }
 
-function CostEdit({ productId, current }: { productId: string; current: number | null }) {
+function CostEdit({
+  productId,
+  current,
+  onSaved,
+}: {
+  productId: string;
+  current: number | null;
+  onSaved?: () => void;
+}) {
   const { t } = useApp();
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!onSaved);
   const [v, setV] = useState("");
   useEffect(() => {
     setV(current == null ? "" : String(current));
@@ -456,6 +534,7 @@ function CostEdit({ productId, current }: { productId: string; current: number |
     }
     toast.success(t("account.saved"));
     setOpen(false);
+    onSaved?.();
     qc.invalidateQueries({ queryKey: ["product-cost", productId] });
   };
   if (!open)

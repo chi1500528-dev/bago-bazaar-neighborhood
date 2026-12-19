@@ -30,6 +30,7 @@ interface AppState {
   authReady: boolean;
   /** True once the signed-in account's roles are known (always true when signed out). */
   rolesReady: boolean;
+  rolesFailed: boolean;
   roles: Role[];
   cart: CartLine[];
   addToCart: (l: CartLine) => "ok" | "out_of_stock";
@@ -97,6 +98,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAuthReady(true);
     });
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "SIGNED_OUT") sessionStorage.removeItem("bm-owner-landed");
       setSession(s);
       if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
         if (event !== "SIGNED_OUT") qc.invalidateQueries();
@@ -174,6 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       session,
       authReady,
       rolesReady,
+      rolesFailed: roleResult.isError,
       roles,
       cart,
       addToCart: (l) => {
@@ -200,7 +203,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       removeLine: (id) => updateCart((lines) => lines.filter((line) => line.productId !== id)),
       confirmPurchase: (intent) => updateCart((lines) => subtractPurchase(lines, intent), true),
     }),
-    [lang, setLang, township, setTownship, session, authReady, rolesReady, roles, cart, updateCart],
+    [
+      lang,
+      setLang,
+      township,
+      setTownship,
+      session,
+      authReady,
+      rolesReady,
+      roleResult.isError,
+      roles,
+      cart,
+      updateCart,
+    ],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
