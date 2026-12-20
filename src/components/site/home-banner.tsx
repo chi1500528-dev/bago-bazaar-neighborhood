@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { type Banner, desktopArt, shopTarget } from "@/lib/domain/mobile-home";
-import { brandingAssets, artworkSources } from "@/lib/branding-assets";
+import "./market-banner.css";
 import { useApp } from "@/lib/app-state";
 import { promotionDestination } from "@/lib/domain/admin-content";
 import { MediaImg } from "./bits";
@@ -27,23 +27,17 @@ export function HomeBanner({
     "inline-flex min-h-10 max-w-full items-center gap-1 rounded-full bg-primary px-3 max-[370px]:px-2 py-1 text-xs font-bold text-primary-foreground";
   return (
     <div
-      data-desktop-banner={desktop || undefined}
+      data-desktop-banner={(desktop && banner.image_url !== desktopArt) || undefined}
+      data-market-street={banner.image_url === desktopArt || undefined}
       className="isolate grid w-full min-w-0 grid-cols-1 overflow-hidden rounded-2xl bg-[#f1f8e7]"
     >
       {banner.image_url === desktopArt ? (
         <img
-          src={brandingAssets.hero.desktop[0].src}
-          srcSet={artworkSources(brandingAssets.hero.desktop)}
-          sizes={
-            desktop
-              ? "(min-width: 1808px) 1760px, (min-width: 768px) calc(100vw - 48px), 100vw"
-              : "(max-width: 400px) 100vw, 480px"
-          }
-          width="1280"
-          height="480"
+          src="/bago-assets/market-street.svg"
           alt=""
           fetchPriority="high"
-          className="col-start-1 row-start-1 h-auto w-full self-center"
+          width="940"
+          height="210"
         />
       ) : (
         <MediaImg
@@ -64,7 +58,15 @@ export function HomeBanner({
               : "text-xl max-[370px]:text-lg leading-relaxed font-bold"
           }
         >
-          {pick(banner.title_my, banner.title_en)}
+          {banner.image_url === desktopArt && lang === "my"
+            ? pick(banner.title_my, banner.title_en)
+                ?.split(/(\s+)/)
+                .map((word, i) => (
+                  <span className="inline-block max-w-full whitespace-pre-wrap" key={i}>
+                    {word}
+                  </span>
+                ))
+            : pick(banner.title_my, banner.title_en)}
         </h2>
         {target &&
           (preview ? (
