@@ -11,9 +11,9 @@ export function countsTowardGuestLimit(status: OrderStatus) {
   return status !== "completed" && status !== "cancelled";
 }
 
-/** Phone numbers are compared by their digits only. */
+/** Match the server’s Myanmar international and national phone keys. */
 export function guestPhoneKey(phone: string) {
-  return phone.replace(/\D/g, "");
+  return phone.replace(/\D/g, "").replace(/^(?:00)?959/, "09");
 }
 
 type ExistingGuestOrder = { phone: string; status: OrderStatus; idempotencyKey: string };
@@ -60,7 +60,6 @@ export function guestStatusView(order: {
 }) {
   const phone = order.shop.phone?.trim();
   return {
-
     status: order.status,
     method: order.delivery_method,
     total: order.total,
