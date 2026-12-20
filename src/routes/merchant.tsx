@@ -183,6 +183,12 @@ function MerchantWorkspace({ uid }: { uid: string }) {
     }
   }, [uid]);
   const { orderShop } = Route.useSearch();
+  useEffect(() => {
+    if (orderShop && shops.data?.some((shop) => shop.id === orderShop)) {
+      setPicked(orderShop);
+      setCreating(false);
+    }
+  }, [orderShop, shops.data]);
   const navigateOrder = useNavigate({ from: "/merchant" });
   const pick = (id: string) => {
     if (orderShop) void navigateOrder({ search: { tab: "orders" }, replace: true });
