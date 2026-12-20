@@ -60,7 +60,7 @@ export function guestStatusView(order: {
 }) {
   const phone = order.shop.phone?.trim();
   return {
-    orderNo: order.order_no,
+
     status: order.status,
     method: order.delivery_method,
     total: order.total,

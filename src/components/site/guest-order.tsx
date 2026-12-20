@@ -123,7 +123,7 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
       {view && (
         <div className="space-y-3">
           <h2 className="font-bold">
-            {view.shopName} · #{view.orderNo}
+            {view.shopName}
           </h2>
           <p className="rounded-xl bg-primary-soft p-3 font-semibold">
             {t(`status.${view.status}`)} ·{" "}
@@ -145,7 +145,7 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
               to="/auth"
               search={{ returnTo: "/shops/" + view.shopSlug + "?chat=1" }}
             >
-              {en ? "Sign in to chat" : "စကားပြောရန် အကောင့်ဝင်ပါ"} · #{view.orderNo}
+              {en ? "Sign in to chat" : "စကားပြောရန် အကောင့်ဝင်ပါ"}
             </Link>
           )}
           {view.callShop && (
