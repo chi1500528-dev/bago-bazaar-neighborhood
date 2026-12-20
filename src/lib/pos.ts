@@ -1,3 +1,4 @@
+import type { Extras } from "./domain/ticket";
 // Typed access to the in-store checkout tables/functions (not yet in the generated
 // types), so calls go through these narrow untyped wrappers.
 import { supabase } from "@/integrations/supabase/client";
@@ -82,18 +83,24 @@ export const pos = {
       payment: PayMethod;
       cash: number | null;
       expectedTotal: number;
+      extras?: Extras;
       key: string;
     },
     accessToken: string,
   ) =>
-    rpc<CheckoutResult>("pos_checkout", {
-      p_shop_id: a.shopId,
-      p_items: a.items,
-      p_payment: a.payment,
-      p_cash_received: a.cash,
-      p_expected_total: a.expectedTotal,
-      p_idempotency_key: a.key,
-    }).setHeader("Authorization", `Bearer ${accessToken}`),
+    a.extras
+      ? rpc<CheckoutResult>("shop_reporting", { p_shop: a.shopId, op: "sell", args: a }).setHeader(
+          "Authorization",
+          `Bearer ${accessToken}`,
+        )
+      : rpc<CheckoutResult>("pos_checkout", {
+          p_shop_id: a.shopId,
+          p_items: a.items,
+          p_payment: a.payment,
+          p_cash_received: a.cash,
+          p_expected_total: a.expectedTotal,
+          p_idempotency_key: a.key,
+        }).setHeader("Authorization", `Bearer ${accessToken}`),
   void: (saleId: string, reason: string, returned: boolean) =>
     rpc<null>("pos_void_sale", { p_sale_id: saleId, p_reason: reason, p_items_returned: returned }),
   sale: async (id: string, accessToken: string) => {

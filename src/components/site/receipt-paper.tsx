@@ -10,6 +10,12 @@ export type PaperShop = {
   logo_url: string | null;
 };
 export type PaperSale = {
+  ticket_details?: {
+    modifier: string;
+    amount: number;
+    discountValue: number;
+    taxValue: number;
+  } | null;
   sale_number: number;
   created_at: string;
   status: string;

@@ -477,6 +477,7 @@ it.each([
 ] as const)("opens the %s report and retries a failed request", async (channel, label) => {
   vi.mocked(Route.useSearch).mockReturnValue({ tab: "reports", channel });
   mount();
+  fireEvent.click(await screen.findByRole("button",{name:"Receipts"}));
   const tab = await screen.findByRole("tab", { name: translate("en", label), selected: true });
   expect(tab).toBeVisible();
   fireEvent.click(await screen.findByRole("button", { name: translate("en", "common.retry") }));

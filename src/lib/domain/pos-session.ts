@@ -1,3 +1,4 @@
+import { amounts, validExtras, type Extras } from "./ticket";
 import { PAY_METHODS, type PayMethod } from "./rules";
 
 /** Platform-neutral POS session safety rules (no DOM/React). */
@@ -26,6 +27,7 @@ export function escapeExitsFullscreen(full: boolean, nestedModalOpen: boolean) {
 }
 
 export type CheckoutPayload = {
+  extras?: Extras;
   shopId: string;
   items: { product_id: string; quantity: number }[];
   payment: PayMethod;
@@ -87,7 +89,9 @@ export function decodePosRecovery(raw: string, accountId: string, shopId: string
         payload.items[i]?.quantity !== line.quantity,
     ) ||
     lines.reduce((total, line) => total + line.unitPrice * line.quantity, 0) !==
-      payload.expectedTotal
+      (payload.extras?.base ?? payload.expectedTotal) ||
+    (payload.extras &&
+      (!validExtras(payload.extras) || amounts(payload.extras).total !== payload.expectedTotal))
   ) {
     throw new Error("Invalid pending POS sale");
   }
