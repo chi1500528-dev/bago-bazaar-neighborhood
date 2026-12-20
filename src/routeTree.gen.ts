@@ -29,6 +29,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as AdminAccountRouteImport } from './routes/admin_.account'
+import { Route as ApiGuestOrderRouteImport } from './routes/api/guest-order'
 import { Route as CSlugRouteImport } from './routes/c.$slug'
 import { Route as MerchantAccountRouteImport } from './routes/merchant_.account'
 import { Route as OrdersIndexRouteImport } from './routes/orders.index'
@@ -36,6 +37,8 @@ import { Route as OrdersIdRouteImport } from './routes/orders.$id'
 import { Route as PIdRouteImport } from './routes/p.$id'
 import { Route as ReceiptIdRouteImport } from './routes/receipt.$id'
 import { Route as ShopsSlugRouteImport } from './routes/shops.$slug'
+import { Route as StaffChooseRouteImport } from './routes/staff.choose'
+import { Route as StaffWorkspaceSlugRouteImport } from './routes/staff.workspace.$slug'
 import { Route as ApiPublicSbSplatRouteImport } from './routes/api/public/sb/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -138,6 +141,11 @@ const AdminAccountRoute = AdminAccountRouteImport.update({
   path: '/admin/account',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGuestOrderRoute = ApiGuestOrderRouteImport.update({
+  id: '/api/guest-order',
+  path: '/api/guest-order',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CSlugRoute = CSlugRouteImport.update({
   id: '/c/$slug',
   path: '/c/$slug',
@@ -173,6 +181,16 @@ const ShopsSlugRoute = ShopsSlugRouteImport.update({
   path: '/shops/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StaffChooseRoute = StaffChooseRouteImport.update({
+  id: '/staff/choose',
+  path: '/staff/choose',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffWorkspaceSlugRoute = StaffWorkspaceSlugRouteImport.update({
+  id: '/staff/workspace/$slug',
+  path: '/staff/workspace/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSbSplatRoute = ApiPublicSbSplatRouteImport.update({
   id: '/api/public/sb/$',
   path: '/api/public/sb/$',
@@ -200,13 +218,16 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/admin/account': typeof AdminAccountRoute
+  '/api/guest-order': typeof ApiGuestOrderRoute
   '/c/$slug': typeof CSlugRoute
   '/merchant/account': typeof MerchantAccountRoute
   '/orders/$id': typeof OrdersIdRoute
   '/p/$id': typeof PIdRoute
   '/receipt/$id': typeof ReceiptIdRoute
   '/shops/$slug': typeof ShopsSlugRoute
+  '/staff/choose': typeof StaffChooseRoute
   '/orders/': typeof OrdersIndexRoute
+  '/staff/workspace/$slug': typeof StaffWorkspaceSlugRoute
   '/api/public/sb/$': typeof ApiPublicSbSplatRoute
 }
 export interface FileRoutesByTo {
@@ -230,13 +251,16 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/admin/account': typeof AdminAccountRoute
+  '/api/guest-order': typeof ApiGuestOrderRoute
   '/c/$slug': typeof CSlugRoute
   '/merchant/account': typeof MerchantAccountRoute
   '/orders/$id': typeof OrdersIdRoute
   '/p/$id': typeof PIdRoute
   '/receipt/$id': typeof ReceiptIdRoute
   '/shops/$slug': typeof ShopsSlugRoute
+  '/staff/choose': typeof StaffChooseRoute
   '/orders': typeof OrdersIndexRoute
+  '/staff/workspace/$slug': typeof StaffWorkspaceSlugRoute
   '/api/public/sb/$': typeof ApiPublicSbSplatRoute
 }
 export interface FileRoutesById {
@@ -261,13 +285,16 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/admin_/account': typeof AdminAccountRoute
+  '/api/guest-order': typeof ApiGuestOrderRoute
   '/c/$slug': typeof CSlugRoute
   '/merchant_/account': typeof MerchantAccountRoute
   '/orders/$id': typeof OrdersIdRoute
   '/p/$id': typeof PIdRoute
   '/receipt/$id': typeof ReceiptIdRoute
   '/shops/$slug': typeof ShopsSlugRoute
+  '/staff/choose': typeof StaffChooseRoute
   '/orders/': typeof OrdersIndexRoute
+  '/staff/workspace/$slug': typeof StaffWorkspaceSlugRoute
   '/api/public/sb/$': typeof ApiPublicSbSplatRoute
 }
 export interface FileRouteTypes {
@@ -293,13 +320,16 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/admin/account'
+    | '/api/guest-order'
     | '/c/$slug'
     | '/merchant/account'
     | '/orders/$id'
     | '/p/$id'
     | '/receipt/$id'
     | '/shops/$slug'
+    | '/staff/choose'
     | '/orders/'
+    | '/staff/workspace/$slug'
     | '/api/public/sb/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -323,13 +353,16 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/admin/account'
+    | '/api/guest-order'
     | '/c/$slug'
     | '/merchant/account'
     | '/orders/$id'
     | '/p/$id'
     | '/receipt/$id'
     | '/shops/$slug'
+    | '/staff/choose'
     | '/orders'
+    | '/staff/workspace/$slug'
     | '/api/public/sb/$'
   id:
     | '__root__'
@@ -353,13 +386,16 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/admin_/account'
+    | '/api/guest-order'
     | '/c/$slug'
     | '/merchant_/account'
     | '/orders/$id'
     | '/p/$id'
     | '/receipt/$id'
     | '/shops/$slug'
+    | '/staff/choose'
     | '/orders/'
+    | '/staff/workspace/$slug'
     | '/api/public/sb/$'
   fileRoutesById: FileRoutesById
 }
@@ -384,13 +420,16 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   WishlistRoute: typeof WishlistRoute
   AdminAccountRoute: typeof AdminAccountRoute
+  ApiGuestOrderRoute: typeof ApiGuestOrderRoute
   CSlugRoute: typeof CSlugRoute
   MerchantAccountRoute: typeof MerchantAccountRoute
   OrdersIdRoute: typeof OrdersIdRoute
   PIdRoute: typeof PIdRoute
   ReceiptIdRoute: typeof ReceiptIdRoute
   ShopsSlugRoute: typeof ShopsSlugRoute
+  StaffChooseRoute: typeof StaffChooseRoute
   OrdersIndexRoute: typeof OrdersIndexRoute
+  StaffWorkspaceSlugRoute: typeof StaffWorkspaceSlugRoute
   ApiPublicSbSplatRoute: typeof ApiPublicSbSplatRoute
 }
 
@@ -536,6 +575,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/guest-order': {
+      id: '/api/guest-order'
+      path: '/api/guest-order'
+      fullPath: '/api/guest-order'
+      preLoaderRoute: typeof ApiGuestOrderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/c/$slug': {
       id: '/c/$slug'
       path: '/c/$slug'
@@ -585,6 +631,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/staff/choose': {
+      id: '/staff/choose'
+      path: '/staff/choose'
+      fullPath: '/staff/choose'
+      preLoaderRoute: typeof StaffChooseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/workspace/$slug': {
+      id: '/staff/workspace/$slug'
+      path: '/staff/workspace/$slug'
+      fullPath: '/staff/workspace/$slug'
+      preLoaderRoute: typeof StaffWorkspaceSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/sb/$': {
       id: '/api/public/sb/$'
       path: '/api/public/sb/$'
@@ -616,13 +676,16 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   WishlistRoute: WishlistRoute,
   AdminAccountRoute: AdminAccountRoute,
+  ApiGuestOrderRoute: ApiGuestOrderRoute,
   CSlugRoute: CSlugRoute,
   MerchantAccountRoute: MerchantAccountRoute,
   OrdersIdRoute: OrdersIdRoute,
   PIdRoute: PIdRoute,
   ReceiptIdRoute: ReceiptIdRoute,
   ShopsSlugRoute: ShopsSlugRoute,
+  StaffChooseRoute: StaffChooseRoute,
   OrdersIndexRoute: OrdersIndexRoute,
+  StaffWorkspaceSlugRoute: StaffWorkspaceSlugRoute,
   ApiPublicSbSplatRoute: ApiPublicSbSplatRoute,
 }
 export const routeTree = rootRouteImport

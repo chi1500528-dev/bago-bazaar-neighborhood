@@ -5,11 +5,16 @@ import { afterEach, expect, it, vi } from "vitest";
 import { AppProvider, useApp } from "@/lib/app-state";
 import type { OrderIntent } from "@/lib/domain/checkout";
 
+vi.mock("@/lib/roles", () => ({ rolesQuery: () => ({ queryKey: ["roles"], enabled: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }),
     auth: {
-      getSession: async () => ({ data: { session: null } }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+      getSession: async () => ({ data: { session: { user: { id: "test" } } } }),
+      onAuthStateChange: (cb: (event: string, s: unknown) => void) => {
+        cb("INITIAL_SESSION", { user: { id: "test" } });
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      },
     },
   },
 }));
@@ -103,5 +108,24 @@ it("does not deduct a removed and re-added line or later increments", () => {
     view.result.current.addToCart(b);
     view.result.current.confirmPurchase(order);
   });
+  expect(view.result.current.cart).toMatchObject([a, b]);
+});
+
+it("keeps a TV at its merchandise price in a multi-shop cart", async () => {
+  const { cartTotals } = await import("@/lib/domain/rules");
+  const { result } = openCart();
+  act(() => {
+    result.current.addToCart({ ...a, name: "TV", unitPrice: 500000 });
+    result.current.addToCart(b);
+  });
+  expect(cartTotals(result.current.cart.filter((line) => line.shopId === "A"))).toEqual({
+    subtotal: 500000,
+    total: 500000,
+  });
+});
+
+it("refuses a recovery from a different account", () => {
+  const { view, order } = start();
+  expect(view.result.current.confirmPurchase({ ...order, accountId: "someone-else" })).toBe(false);
   expect(view.result.current.cart).toMatchObject([a, b]);
 });

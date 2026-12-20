@@ -56,7 +56,7 @@ export function guestStatusView(order: {
   delivery_method: "delivery" | "pickup";
   total: number;
   items: { name: string; quantity: number; line_total: number }[];
-  shop: { name: string; phone?: string | null };
+  shop: { name: string; slug?: string; phone?: string | null };
 }) {
   const phone = order.shop.phone?.trim();
   return {
@@ -70,6 +70,9 @@ export function guestStatusView(order: {
       lineTotal: i.line_total,
     })),
     shopName: order.shop.name,
+    ...(order.shop.slug && /^[a-z0-9-]+$/.test(order.shop.slug)
+      ? { shopSlug: order.shop.slug }
+      : {}),
     ...(phone ? { callShop: phone } : {}),
   };
 }

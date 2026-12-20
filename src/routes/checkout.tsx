@@ -1,3 +1,4 @@
+import { GuestCheckout } from "@/components/site/guest-order";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
@@ -38,6 +39,8 @@ export const Route = createFileRoute("/checkout")({
   validateSearch: z.object({ shop: z.string().optional() }),
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex,nofollow" },
+      { name: "referrer", content: "no-referrer" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { title: "Checkout · Bago Market" },
@@ -46,12 +49,19 @@ export const Route = createFileRoute("/checkout")({
       { property: "og:description", content: "Complete your Bago Market order." },
     ],
   }),
-  component: () => (
+  component: Entry,
+});
+function Entry() {
+  const { session, authReady } = useApp();
+  const { shop } = Route.useSearch();
+  if (authReady && !session && shop && shop === import.meta.env["VITE_GUEST_SHOP_ID"])
+    return <GuestCheckout key={shop} shopId={shop} />;
+  return (
     <RequireAuth>
       <Checkout />
     </RequireAuth>
-  ),
-});
+  );
+}
 
 type Recovery = OrderIntent | "unavailable" | null;
 const orderIdPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -195,19 +205,24 @@ function CheckoutForAccount({
     enabled: !!session,
     queryFn: fetchAddresses,
   });
-  const pickAddr = (a: Address) => {
+  const edited = useRef(new Set<keyof typeof form>());
+  function change(field: keyof typeof form, value: string) {
+    edited.current.add(field);
+    setForm((previous) => ({ ...previous, [field]: value }));
+  }
+  const pickAddr = (a: Address, automatic = false) => {
     setAddrId(a.id);
     setForm((f) => ({
       ...f,
-      name: a.recipient_name,
-      phone: a.phone,
-      township: a.township_id ?? "",
+      name: automatic && edited.current.has("name") ? f.name : a.recipient_name,
+      phone: automatic && edited.current.has("phone") ? f.phone : a.phone,
+      township: automatic && edited.current.has("township") ? f.township : (a.township_id ?? ""),
       address: a.address,
     }));
   };
   useEffect(() => {
     const d = addrs.data?.find((a) => a.is_default) ?? addrs.data?.[0];
-    if (d && addrId === null) pickAddr(d);
+    if (d && addrId === null) pickAddr(d, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addrs.data]);
 
@@ -228,8 +243,8 @@ function CheckoutForAccount({
         if (data)
           setForm((f) => ({
             ...f,
-            name: f.name || data.full_name || "",
-            phone: f.phone || data.phone || "",
+            name: edited.current.has("name") ? f.name : f.name || data.full_name || "",
+            phone: edited.current.has("phone") ? f.phone : f.phone || data.phone || "",
           }));
       });
   }, [session]);
@@ -497,7 +512,7 @@ function CheckoutForAccount({
   );
 
   return (
-    <div className="grid gap-6 py-6 lg:grid-cols-[1fr_22rem]">
+    <div className="mx-auto grid max-w-[77rem] gap-6 py-6 lg:grid-cols-[1fr_22rem]">
       <fieldset disabled={busy} className="min-w-0 space-y-6">
         <h1 className="text-2xl font-bold">{t("checkout.title")}</h1>
         <ol className="flex flex-wrap gap-3 text-sm">
@@ -560,7 +575,7 @@ function CheckoutForAccount({
                 autoComplete="name"
                 className="h-11"
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => change("name", e.target.value)}
               />,
             )}
             {field(
@@ -573,7 +588,7 @@ function CheckoutForAccount({
                 autoComplete="tel"
                 className="h-11"
                 value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                onChange={(e) => change("phone", e.target.value)}
               />,
             )}
           </div>
@@ -614,7 +629,7 @@ function CheckoutForAccount({
                   <select
                     id="township"
                     value={form.township}
-                    onChange={(e) => setForm({ ...form, township: e.target.value })}
+                    onChange={(e) => change("township", e.target.value)}
                     className="field-select w-full"
                   >
                     <option value="">—</option>
@@ -636,7 +651,7 @@ function CheckoutForAccount({
                       value={form.address}
                       onChange={(e) => {
                         setAddrId("");
-                        setForm({ ...form, address: e.target.value });
+                        change("address", e.target.value);
                       }}
                     />,
                   )}
@@ -675,7 +690,7 @@ function CheckoutForAccount({
                 id="note"
                 rows={2}
                 value={form.note}
-                onChange={(e) => setForm({ ...form, note: e.target.value })}
+                onChange={(e) => change("note", e.target.value)}
               />,
             )}
           </div>
@@ -723,15 +738,8 @@ function CheckoutForAccount({
           </ul>
         </CheckoutSection>
         <div className="space-y-1 border-t pt-3 text-sm">
-          <div className="flex justify-between">
-            <span>{t("cart.subtotal")}</span>
-            <span>{formatMMK(totals.subtotal, lang)}</span>
-          </div>
-          {method === "delivery" && (
-            <p className="text-xs text-muted-foreground">{t("cart.delivery_fee_note")}</p>
-          )}
           <div className="flex justify-between pt-1 text-base font-bold">
-            <span>{t(method === "delivery" ? "cart.subtotal" : "cart.total")}</span>
+            <span>{t("cart.total")}</span>
             <span className="text-price">{formatMMK(totals.total, lang)}</span>
           </div>
         </div>
@@ -752,15 +760,8 @@ function CheckoutForAccount({
       </aside>
       <StickyActionBar>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs text-muted-foreground">
-            {t(method === "delivery" ? "cart.subtotal" : "cart.total")}
-          </span>
+          <span className="block text-xs text-muted-foreground">{t("cart.total")}</span>
           <span className="text-lg font-bold text-price">{formatMMK(totals.total, lang)}</span>
-          {method === "delivery" && (
-            <span className="block text-xs leading-snug text-muted-foreground">
-              {t("cart.delivery_fee_pending")}
-            </span>
-          )}
         </span>
         <Button
           size="lg"

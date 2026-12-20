@@ -1,3 +1,4 @@
+import { GuestOrders } from "@/components/site/guest-order";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -26,6 +27,8 @@ type OrdersSearch = { tab?: "history"; status?: HistoryStatus; page?: number };
 export const Route = createFileRoute("/orders/")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex,nofollow" },
+      { name: "referrer", content: "no-referrer" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { title: "My orders · Bago Market" },
@@ -45,12 +48,23 @@ export const Route = createFileRoute("/orders/")({
       ...(Number.isInteger(page) && page > 1 ? { page } : {}),
     };
   },
-  component: () => (
+  component: Entry,
+});
+function Entry() {
+  const { session, authReady } = useApp();
+  if (
+    authReady &&
+    !session &&
+    (import.meta.env["VITE_GUEST_SHOP_ID"] ||
+      import.meta.env["VITE_GUEST_TRACKING_ENABLED"] === "true")
+  )
+    return <GuestOrders />;
+  return (
     <RequireAuth>
       <Orders />
     </RequireAuth>
-  ),
-});
+  );
+}
 
 function Orders() {
   const { t, session } = useApp();

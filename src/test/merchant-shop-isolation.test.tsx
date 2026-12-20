@@ -257,7 +257,12 @@ it("views saved details, validates changes, cancels and retains a failed save un
   mock.lookup.mockResolvedValue({ data: [{ ...shopA, address: "New street" }, shopB] });
   fireEvent.click(save());
   expect(await screen.findByText("New street")).toBeVisible();
-  for (const key of ["public_delivery_note", "public_pickup_note", "maps_embed_url", "maps_open_url"])
+  for (const key of [
+    "public_delivery_note",
+    "public_pickup_note",
+    "maps_embed_url",
+    "maps_open_url",
+  ])
     expect(mock.update.mock.calls.at(-1)?.[1]).not.toHaveProperty(key);
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 });
@@ -441,7 +446,7 @@ it("uses the Yangon day and matching statuses from the order shortcut", async ()
   const search = vi.mocked(Route.useSearch);
   search.mockReturnValue({ tab: "orders", orderView: "today" });
   const view = mount();
-  expect(await screen.findByRole("button", { name: "Today", pressed: true })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Today only", pressed: true })).toBeVisible();
   await waitFor(() =>
     expect(mock.summary).toHaveBeenCalledWith("orders", [
       ["eq", "shop_id", "shop-a"],
@@ -474,7 +479,7 @@ it.each([
   fireEvent.click(await screen.findByRole("button", { name: translate("en", "common.retry") }));
   const request = channel === "mkt" ? mock.onlineReport : mock.posReport;
   await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
-  expect(channel === "mkt" ? mock.posReport : mock.onlineReport).not.toHaveBeenCalled();
+  expect(channel === "mkt" ? mock.posReport : mock.onlineReport).toHaveBeenCalledOnce();
 });
 
 afterEach(() => {

@@ -1,3 +1,4 @@
+import { CatalogLoading } from "@/components/site/catalog-loading";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { SlidersHorizontal, X, Search } from "lucide-react";
@@ -252,9 +253,18 @@ export function ProductBrowser({
             ))}
           </div>
         )}
+        {query.isError && items.length > 0 && (
+          <ErrorBox
+            onRetry={() => (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
+          />
+        )}
         {query.isLoading ? (
-          <LoadingGrid n={8} />
-        ) : query.isError ? (
+          searchHeaderFilters ? (
+            <CatalogLoading kind="products" />
+          ) : (
+            <LoadingGrid n={8} />
+          )
+        ) : query.isError && !items.length ? (
           <ErrorBox onRetry={() => query.refetch()} />
         ) : items.length === 0 ? (
           <EmptyState

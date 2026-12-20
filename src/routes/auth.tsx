@@ -1,3 +1,4 @@
+import { useStaffLanding } from "@/lib/staff-access";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -35,11 +36,15 @@ export const Route = createFileRoute("/auth")({
 type Mode = "in" | "up" | "forgot";
 
 function AuthPage() {
-  const { t, session, roles, rolesReady } = useApp();
+  const { t, session, roles, rolesReady, rolesFailed } = useApp();
   const navigate = useNavigate();
   const { returnTo } = Route.useSearch();
   const [mode, setMode] = useState<Mode>("in");
+  const { waiting, failed, destination } = useStaffLanding(
+    !returnTo && mode !== "forgot" ? session?.user.id : undefined,
+  );
   const [google, setGoogle] = useState<"idle" | "starting" | "finishing">("idle");
+  const [ownerError, setOwnerError] = useState(false);
   const say = useRef(t);
   say.current = t;
   const googleHandled = useRef(false);
@@ -103,15 +108,19 @@ function AuthPage() {
   useEffect(() => {
     // Verifying a recovery code starts a session before the password write.
     if (!session || mode === "forgot") return;
+    if (rolesReady === false || rolesFailed) return;
     if (returnTo) {
-      sessionStorage.setItem("bm-owner-landed", "1");
+      sessionStorage.setItem("bm-owner-landed", session.user.id);
       void navigate({ href: returnTo, replace: true });
       return;
     }
     // Wait until the account's roles are known, so the first page shown is the right one.
-    if (!rolesReady) return;
+    if (!rolesReady || waiting || failed) return;
+    if (destination) {
+      void navigate({ href: destination, replace: true });
+      return;
+    }
     if (roles.includes("merchant")) {
-      sessionStorage.setItem("bm-owner-landed", "1");
       void navigate({ to: "/merchant", search: {}, replace: true });
       return;
     }
@@ -122,17 +131,34 @@ function AuthPage() {
       .select("id")
       .eq("owner_id", session.user.id)
       .limit(1)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (off) return;
+        if (error) {
+          setOwnerError(true);
+          return;
+        }
         if (data && data.length) {
-          sessionStorage.setItem("bm-owner-landed", "1");
           navigate({ to: "/merchant", search: {}, replace: true });
-        } else navigate({ to: "/", replace: true });
+        } else {
+          sessionStorage.setItem("bm-owner-landed", session.user.id);
+          void navigate({ to: "/", replace: true });
+        }
       });
     return () => {
       off = true;
     };
-  }, [session, navigate, returnTo, mode, roles, rolesReady]);
+  }, [
+    session,
+    navigate,
+    returnTo,
+    mode,
+    roles,
+    rolesReady,
+    rolesFailed,
+    waiting,
+    failed,
+    destination,
+  ]);
   const title =
     mode === "in"
       ? t("auth.title")
@@ -140,6 +166,8 @@ function AuthPage() {
         ? t("auth.signup_title")
         : t("auth.forgot_title");
   // Signed in: a neutral wait while the account is checked, then straight to the right page.
+  if (session && (rolesFailed || ownerError || failed) && mode !== "forgot")
+    return <Button onClick={() => window.location.reload()}>{t("common.retry")}</Button>;
   if (session && mode !== "forgot")
     return (
       <div className="mx-auto max-w-md px-1 py-24 text-center" role="status" aria-live="polite">

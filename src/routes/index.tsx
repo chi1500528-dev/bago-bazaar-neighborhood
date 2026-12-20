@@ -3,9 +3,7 @@ import { bannerQuery, shopFeedQuery } from "@/lib/home-feed";
 import { MobileHome, DesktopHome } from "@/components/site/mobile-home";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { siteUrl } from "@/lib/site";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { useApp } from "@/lib/app-state";
+import { createFileRoute } from "@tanstack/react-router";
 import { categoriesQuery, promosQuery, warm } from "@/lib/queries";
 
 export const Route = createFileRoute("/")({
@@ -39,13 +37,6 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { roles } = useApp();
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (!roles.includes("merchant") || sessionStorage.getItem("bm-owner-landed")) return;
-    sessionStorage.setItem("bm-owner-landed", "1");
-    navigate({ to: "/merchant", search: {}, replace: true });
-  }, [roles, navigate]);
   const mobile = useMediaQuery("(max-width: 767px)");
   const search = Route.useSearch();
   return mobile ? <MobileHome {...search} /> : <DesktopHome {...search} />;

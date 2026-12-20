@@ -1,11 +1,12 @@
 import { mapEmbed, mapLink, type PublicShopFields } from "@/lib/domain/shop-location";
+import { ShoppingIcon } from "@/components/site/shopping-icon";
 import { ChatInbox } from "@/components/site/chat";
 import { useUnreadCounts } from "@/lib/notify";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  MessageCircle,
+  Users,
+  SlidersHorizontal,
   Package,
-  Receipt,
   Settings2,
   Eye,
   Store,
@@ -19,14 +20,15 @@ import {
   Camera,
   Printer,
   Barcode,
-  Link2,
+  Share2,
   ChevronDown,
   CalendarDays,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { siteUrl } from "@/lib/site";
+import { StaffManagement } from "@/components/site/staff-management";
+import { ShareShop } from "@/components/site/share-shop";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { categoriesQuery, shopCategoriesQuery, townshipsQuery } from "@/lib/queries";
@@ -97,25 +99,11 @@ type ShopRow = Database["public"]["Tables"]["shops"]["Row"] & PublicShopFields;
 type ProductRow = Database["public"]["Tables"]["products"]["Row"];
 type DraftState = { dirty: boolean; busy: boolean };
 const emptyDraftState: DraftState = { dirty: false, busy: false };
-const TABS = ["sell", "orders", "products", "reports", "chat", "shop"] as const;
+const TABS = ["sell", "orders", "products", "reports", "chat", "shop", "staff"] as const;
 type Tab = (typeof TABS)[number];
 type OrderView = "today" | "pending";
 type ReportChannel = "pos" | "mkt";
 type MerchantSearch = { tab?: Tab; low?: boolean; orderView?: OrderView; channel?: ReportChannel };
-
-/** Copies the shop's public address (never a My Shop address) for sharing. */
-async function copyShopLink(
-  slug: string,
-  t: (key: "merchant.link_copied" | "merchant.link_copy_failed", vars?: { url: string }) => string,
-) {
-  const url = siteUrl(`/shops/${encodeURIComponent(slug)}`);
-  try {
-    await navigator.clipboard.writeText(url);
-    toast.success(t("merchant.link_copied"));
-  } catch {
-    toast.error(t("merchant.link_copy_failed", { url }), { duration: 15000 });
-  }
-}
 
 export const Route = createFileRoute("/merchant")({
   head: () => ({
@@ -268,6 +256,8 @@ function Dash({
 }) {
   const { t } = useApp();
   const { tab, orderView, channel, low } = Route.useSearch();
+  const [sharing, setSharing] = useState<string | null>(null);
+  const canShare = s.status === "approved" && s.is_active && !!s.slug;
   const [shopDraft, setShopDraft] = useState(emptyDraftState);
   const [receiptDraft, setReceiptDraft] = useState(emptyDraftState);
   const canLeaveShop = () => {
@@ -295,14 +285,22 @@ function Dash({
       id: "orders" as const,
       label: t("merchant.orders"),
       sub: t("merchant.tile_orders"),
-      icon: Receipt,
+      icon: () => (
+        <span className="[&_svg]:size-4">
+          <ShoppingIcon name="orders" />
+        </span>
+      ),
       n: alerts.newOrders,
     },
     {
       id: "chat" as const,
       label: t("chat.title"),
       sub: t("merchant.tile_chat"),
-      icon: MessageCircle,
+      icon: () => (
+        <span className="[&_svg]:size-4">
+          <ShoppingIcon name="chat" />
+        </span>
+      ),
       n: alerts.shopMessages,
     },
     {
@@ -320,11 +318,19 @@ function Dash({
       icon: Settings2,
       n: 0,
     },
+    { id: "staff" as const, label: t("staff.title"), sub: "", icon: Users, n: 0 },
   ];
+
   const active: Tab = tab ?? "sell";
   const onSell = active === "sell";
   const shopActions = (
     <>
+      <DropdownMenuItem asChild className="min-h-11">
+        <Link to="/merchant" search={{ tab: "staff" }}>
+          <Users aria-hidden className="size-4" />
+          {t("staff.title")}
+        </Link>
+      </DropdownMenuItem>
       {s.status === "approved" && (
         <DropdownMenuItem asChild className="min-h-11">
           <Link to="/shops/$slug" params={{ slug: s.slug }}>
@@ -333,10 +339,10 @@ function Dash({
           </Link>
         </DropdownMenuItem>
       )}
-      {s.status === "approved" && (
-        <DropdownMenuItem className="min-h-11" onSelect={() => copyShopLink(s.slug, t)}>
-          <Link2 aria-hidden className="size-4" />
-          {t("merchant.copy_link")}
+      {canShare && (
+        <DropdownMenuItem className="min-h-11" onSelect={() => setSharing(s.id)}>
+          <Share2 aria-hidden className="size-4" />
+          {t("merchant.share")}
         </DropdownMenuItem>
       )}
       {shops.length === 1 && (
@@ -348,7 +354,10 @@ function Dash({
     </>
   );
   return (
-    <div className="mx-auto min-w-0 max-w-7xl py-4 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-5 md:py-6">
+    <div className="mx-auto min-w-0 py-4 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-5 md:py-6">
+      {canShare && sharing === s.id && (
+        <ShareShop key={s.slug} slug={s.slug} name={s.name} close={() => setSharing(null)} />
+      )}
       <aside className="hidden md:block">
         <div className="merchant-sidebar surface sticky space-y-3 p-3 shadow-marketplace">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -399,14 +408,14 @@ function Dash({
                 {t("merchant.view_customer")}
               </Link>
             )}
-            {s.status === "approved" && (
+            {canShare && (
               <button
                 type="button"
-                onClick={() => copyShopLink(s.slug, t)}
+                onClick={() => setSharing(s.id)}
                 className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-muted"
               >
-                <Link2 className="size-4" />
-                {t("merchant.copy_link")}
+                <Share2 className="size-4" />
+                {t("merchant.share")}
               </button>
             )}
             {shops.length === 1 && (
@@ -453,7 +462,8 @@ function Dash({
           className={`merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden ${onSell || active === "products" ? "merchant-tabs-unpinned" : ""}`}
         >
           <div className="grid grid-cols-3 gap-1 py-2">
-            {TABS.map((id) => tiles.find((x) => x.id === id))
+            {TABS.filter((id) => id !== "staff")
+              .map((id) => tiles.find((x) => x.id === id))
               .filter((x) => x !== undefined)
               .map((x) => {
                 const on = x.id === active;
@@ -510,8 +520,9 @@ function Dash({
             initialChannel={channel ?? "pos"}
           />
         )}
+        {active === "staff" && <StaffManagement key={s.id} shop={s.id} />}
         {active === "shop" && (
-          <div className="space-y-6">
+          <div className="mx-auto max-w-[62rem] space-y-6">
             <ShopForm shop={s} onDraftState={setShopDraft} />
             <ReceiptSettingsCard shopId={s.id} shop={s} onDraftState={setReceiptDraft} />
           </div>
@@ -617,7 +628,6 @@ function ShopForm({
       opening_hours: f.opening_hours || null,
       offers_delivery: f.offers_delivery,
       offers_pickup: f.offers_pickup,
-      delivery_fee: shop?.delivery_fee ?? 0,
       ...(publicFields
         ? ({
             public_delivery_note: f.public_delivery_note.trim() || null,
@@ -1062,22 +1072,57 @@ function MerchantProducts({
         <div
           role="group"
           aria-label={t("filter.title")}
-          className="storefront-scroll flex gap-2 overflow-x-auto overscroll-x-contain md:flex-wrap"
+          className="flex gap-1 md:flex-wrap md:gap-2"
         >
           {INVENTORY_FILTERS.map((v) => (
             <button
               key={v}
               type="button"
+              aria-label={filterLabel[v]}
               aria-pressed={filter === v}
               onClick={() => {
                 setFilter(v);
                 setPage(0);
               }}
-              className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-sm ${filter === v ? "border-primary bg-primary/10 font-medium text-primary" : "bg-card"}`}
+              className={`min-h-11 min-w-0 rounded-full border px-1 py-1 text-xs md:px-3 md:text-sm ${v === "active" || v === "hidden" ? "hidden md:block" : "flex-1 md:flex-none"} ${filter === v ? "border-primary bg-primary/10 font-medium text-primary" : "bg-card"}`}
             >
-              {filterLabel[v]}
+              <span className="hidden md:inline">{filterLabel[v]}</span>
+              <span className="md:hidden">
+                {v === "low"
+                  ? t("inv.short_low")
+                  : v === "out"
+                    ? t("inv.short_out")
+                    : filterLabel[v]}
+              </span>
             </button>
           ))}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant={filter === "active" || filter === "hidden" ? "default" : "outline"}
+                className="size-11 shrink-0 md:hidden"
+                size="icon"
+                aria-label={t("filter.title") + " · " + filterLabel[filter]}
+              >
+                <SlidersHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {(["active", "hidden"] as const).map((v) => (
+                <DropdownMenuItem
+                  className="min-h-11"
+                  key={v}
+                  onSelect={() => {
+                    setFilter(v);
+                    setPage(0);
+                  }}
+                >
+                  {filterLabel[v]}
+                  {filter === v && <Check />}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       {q.isError ? (
@@ -1092,12 +1137,12 @@ function MerchantProducts({
             {t("inv.count", { n: q.data!.count })}
           </p>
           <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
-            <div className="inventory-row hidden border-b bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground md:grid">
+            <div className="inventory-row hidden border-b bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground xl:grid">
               <span>{t("merchant.products")}</span>
               <span>{t("merchant.price")}</span>
               <span>{t("merchant.stock")}</span>
               <span>{t("inv.online")}</span>
-              <span />
+              <span className="text-right">{t("inv.actions")}</span>
             </div>
             <ul className="divide-y">
               {q.data!.rows.map((p) => (
@@ -1110,12 +1155,11 @@ function MerchantProducts({
                         className="size-11 shrink-0 rounded-lg border border-border/70 bg-card"
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{p.name}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {p.sku || p.barcode || ""}
-                          <span className="md:hidden">
+                        <p className="line-clamp-2 wrap-anywhere text-sm font-medium">{p.name}</p>
+                        <p className="text-xs text-muted-foreground wrap-anywhere">
+                          {p.sku || p.barcode}
+                          <span className="xl:hidden">
                             {p.sku || p.barcode ? " · " : ""}
-                            {formatMMK(p.sale_price ?? p.price, lang)} ·{" "}
                             {p.is_active ? t("common.active") : t("merchant.hidden")}
                           </span>
                         </p>
@@ -1124,11 +1168,11 @@ function MerchantProducts({
                         )}
                       </div>
                     </div>
-                    <span className="hidden text-sm font-medium tabular-nums md:block">
+                    <span className="text-sm font-semibold tabular-nums wrap-anywhere max-xl:pl-[3.375rem]">
                       {formatMMK(p.sale_price ?? p.price, lang)}
                     </span>
                     <span
-                      className={`w-fit rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
+                      className={`w-fit max-xl:justify-self-end rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
                         p.stock <= 0
                           ? "bg-destructive/10 text-destructive"
                           : isLowStock(p)
@@ -1136,22 +1180,19 @@ function MerchantProducts({
                             : "bg-primary-soft text-primary"
                       }`}
                     >
-                      <span className="md:hidden">{t("merchant.stock")}: </span>
+                      <span className="xl:hidden">{t("merchant.stock")}: </span>
                       {p.stock}
                     </span>
-                    <span className="hidden text-sm md:block">
+                    <span className="hidden text-sm xl:block">
                       {p.is_active ? t("common.active") : t("merchant.hidden")}
                     </span>
-                    <div className="col-span-2 flex flex-wrap items-center gap-2 md:col-span-1 md:justify-end">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="min-h-10"
-                        onClick={() => setEditing(p)}
-                      >
-                        {t("common.edit")}
-                      </Button>
-                      <StockActions shopId={shop.id} product={p} compact />
+                    <div className="flex justify-end max-xl:col-start-2 max-xl:row-start-1 max-xl:self-start">
+                      <StockActions
+                        shopId={shop.id}
+                        product={p}
+                        compact
+                        onEdit={() => setEditing(p)}
+                      />
                     </div>
                   </div>
                 </li>
@@ -1641,46 +1682,48 @@ function MerchantOrders({
   const settling = totalPages !== undefined && page >= Math.max(totalPages, 1);
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <h2 className="min-w-0 text-xl font-bold text-heading md:text-2xl">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 md:gap-3">
+        <h2 className="hidden min-w-0 text-xl font-bold text-heading md:block md:text-2xl">
           {t("merchant.orders")}
         </h2>
         <button
           type="button"
           aria-pressed={today}
+          aria-label={t("orders.today_only")}
           onClick={() => {
             setToday(!today);
             show({});
           }}
-          className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm ${today ? "border-primary bg-primary/10 font-medium text-primary" : "border-hairline bg-card"}`}
+          className={`inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-xl border md:px-3 text-sm ${today ? "border-primary bg-primary text-primary-foreground md:bg-primary/10 md:text-primary" : "border-hairline bg-card"}`}
         >
           <CalendarDays aria-hidden className="size-4" />
-          {t("rep.today")}
+          <span className="hidden md:inline">{t("rep.today")}</span>
         </button>
+        <div className="order-first min-w-0 md:order-last md:col-span-2 max-md:[&_button]:px-0.5 max-md:[&_button]:text-xs max-md:[&_button]:flex-wrap max-md:[&_button]:gap-0.5">
+          <OrderTabs
+            variant="underline"
+            label={t("orders.tabs")}
+            value={active}
+            onChange={(id) => show({ tab: id })}
+            tabs={[
+              { id: "new", label: t("orders.tab_new"), count: counts.data?.new },
+              {
+                id: "progress",
+                label: t("orders.progress"),
+                count: today ? counts.data?.progress : undefined,
+              },
+              {
+                id: "history",
+                label: t("orders.tab_history"),
+                count: today ? counts.data?.history : undefined,
+              },
+            ]}
+          />
+        </div>
       </div>
-      <OrderTabs
-        variant="underline"
-        label={t("orders.tabs")}
-        value={active}
-        onChange={(id) => show({ tab: id })}
-        tabs={[
-          { id: "new", label: t("orders.tab_new"), count: counts.data?.new },
-          {
-            id: "progress",
-            label: t("orders.progress"),
-            count: today ? counts.data?.progress : undefined,
-          },
-          {
-            id: "history",
-            label: t("orders.tab_history"),
-            count: today ? counts.data?.history : undefined,
-          },
-        ]}
-      />
       {active === "history" && (
         <HistoryStatusFilter value={only} onChange={(status) => show({ only: status })} />
       )}
-      {today && <p className="text-xs text-muted-foreground">{t("rep.tz_note")}</p>}
       {q.isPending || settling ? (
         <p className="py-8 text-sm text-muted-foreground">{t("common.loading")}</p>
       ) : q.isError ? (
@@ -1845,7 +1888,7 @@ function ShopCategories({ shopId }: { shopId: string }) {
                   variant="ghost"
                   className="size-8"
                   onClick={() => setEdit(null)}
-                  aria-label="Cancel"
+                  aria-label={t("common.cancel")}
                 >
                   <X className="size-4" />
                 </Button>

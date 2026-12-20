@@ -1,0 +1,11 @@
+# Merchandise-only order release
+
+The application calls public.place_order. The repository migration 20261029170000 declares a zero-fee check. Live enforcement and the deployed function remain unverified. A default alone cannot prevent a nonzero value. Keep delivery_method and the delivery address. Do not reconcile existing receipts by rewriting them.
+
+1. Before rollout compare the deployed definition, grants and overloads with 20261118042105 and verify the shop constraint. Capture the exact previous function for recovery. Rehearse on a disposable clone. The tested local fixture deliberately permitted a nonzero merchant fee to exercise this guard.
+2. Skip the patch entirely if the live database guarantees merchandise-only totals. If it does not, with separate approval use supabase/pending/merchandise-only.sql for that matching function only. An unexpected definition aborts. A database already running another checkout function requires its own comparison. Do not install checkout-price-and-replay.sql as part of this step. That separate draft still reads the shop fee and must be reconciled before any future use.
+3. Verify both methods, address validation, replay, stock and completed merchandise subtotals before deploying the client. The API signature is unchanged. A missing merchandise subtotal must block a combined total. Preserve separately stored legacy charges on receipts and historical exports.
+4. On failure hold the client. Compare supabase/pending/merchandise-only.rollback.sql with the prior definition and use it only for the exact reviewed patch. Keep orders intact and restore the saved function only if the shop zero-fee guard is present. Otherwise pause checkout until the function is corrected. No data rollback or new charge on old orders.
+
+## Local evidence
+An isolated PostgreSQL-compatible PGlite fixture with the repository place_order and orders_report_range bodies used two shops with nonzero configured fees. A pre-patch delivery retained its 509,000 MMK total including 9,000 delivery. New delivery and pickup each recorded 500,000 with no courier charge. Completed merchandise was 1,500,000 versus stored value 1,509,000. Retry, wrong-shop rejection, address validation, stock, repeated-patch rejection and exact function restoration passed. This fixture does not establish hosted schema parity.
