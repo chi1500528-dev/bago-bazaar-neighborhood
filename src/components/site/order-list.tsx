@@ -1,3 +1,4 @@
+import {orderTime} from "@/lib/order-events";
 import { ArrowLeft, ArrowRight, ChevronRight, Store, Truck } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { formatMMK, HISTORY_STATUSES, type HistoryStatus } from "@/lib/domain/rules";
@@ -122,11 +123,7 @@ export function OrderCardBody({
           {t(delivery ? "orders.delivery" : "orders.pickup")}
         </span>
         <span className="tabular-nums">
-          {new Date(createdAt).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
-            timeZone: "Asia/Yangon",
-            dateStyle: "medium",
-            timeStyle: "short",
-          })}
+          {orderTime(createdAt,lang)}
         </span>
       </div>
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-2">

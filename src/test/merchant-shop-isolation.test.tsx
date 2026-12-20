@@ -224,7 +224,7 @@ it("offers Retry for an inventory failure and hides unrelated rows while a new s
   await waitFor(() => expect(mock.page).toHaveBeenCalledTimes(3));
   expect(screen.queryByText("Fixture kettle")).toBeNull();
   await act(() => finishSearch({ error: null, count: 0, data: [] }));
-  expect(await screen.findByText(translate("en", "product.empty"))).toBeVisible();
+  expect(await screen.findByText(translate("en", "pos.no_results"))).toBeVisible();
 });
 const shopA = shop("shop-a", "Shop A", "Address A");
 const shopB = shop("shop-b", "Shop B", "Address B");
@@ -313,7 +313,7 @@ it("uses scanned input for shop inventory only and preserves manual input on can
   fireEvent.click(screen.getByText("Read barcode"));
   expect(input).toHaveValue("123456");
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(await screen.findByText(translate("en", "product.empty"))).toBeVisible();
+  expect(await screen.findByText(translate("en", "pos.no_results"))).toBeVisible();
   expect(mock.page).toHaveBeenLastCalledWith(
     "products",
     expect.arrayContaining([

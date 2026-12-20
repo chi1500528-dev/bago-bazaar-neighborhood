@@ -1,3 +1,4 @@
+import {orderTime} from "@/lib/order-events";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -213,7 +214,7 @@ export function OrderDetail({
           <h1 className="text-xl font-bold">{t("orders.number", { n: o.order_no })}</h1>
           <p className="text-sm text-muted-foreground">
             {o.shops?.name} ·{" "}
-            {new Date(o.created_at).toLocaleString(lang === "my" ? "my-MM" : "en-GB")}
+            {t("orders.placed_time")} · {orderTime(o.created_at,lang)}
           </p>
         </div>
         <StatusBadge status={status} />
@@ -289,7 +290,7 @@ export function OrderDetail({
               <li key={h.id} className="flex justify-between gap-3">
                 <span>{t(`status.${h.status}` as "status.pending")}</span>
                 <span className="text-xs text-muted-foreground">
-                  {new Date(h.created_at).toLocaleString(lang === "my" ? "my-MM" : "en-GB")}
+                  {t("orders.status_time")} · {orderTime(h.created_at,lang)}
                 </span>
               </li>
             ))}

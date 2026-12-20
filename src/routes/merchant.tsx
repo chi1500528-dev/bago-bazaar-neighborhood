@@ -2,7 +2,7 @@ import { mapEmbed, mapLink, type PublicShopFields } from "@/lib/domain/shop-loca
 import { ShoppingIcon } from "@/components/site/shopping-icon";
 import { ChatInbox } from "@/components/site/chat";
 import { useUnreadCounts } from "@/lib/notify";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import {
   Users,
   SlidersHorizontal,
@@ -103,7 +103,7 @@ const TABS = ["sell", "orders", "products", "reports", "chat", "shop", "staff"] 
 type Tab = (typeof TABS)[number];
 type OrderView = "today" | "pending";
 type ReportChannel = "pos" | "mkt";
-type MerchantSearch = { tab?: Tab; low?: boolean; orderView?: OrderView; channel?: ReportChannel };
+type MerchantSearch = {orderShop?:string; orderId?:string; tab?: Tab; low?: boolean; orderView?: OrderView; channel?: ReportChannel };
 
 export const Route = createFileRoute("/merchant")({
   head: () => ({
@@ -123,6 +123,7 @@ export const Route = createFileRoute("/merchant")({
     ],
   }),
   validateSearch: (s: Record<string, unknown>): MerchantSearch => ({
+    ...(s["tab"]==="orders" && typeof s["orderShop"]==="string" && typeof s["orderId"]==="string"?{orderShop:s["orderShop"],orderId:s["orderId"]}:{}),
     tab: TABS.includes(s["tab"] as Tab) ? (s["tab"] as Tab) : "sell",
     ...(s["low"] === true || s["low"] === "1" || s["low"] === 1 ? { low: true } : {}),
     ...(s["tab"] === "orders" && (s["orderView"] === "today" || s["orderView"] === "pending")
@@ -169,7 +170,9 @@ function MerchantWorkspace({ uid }: { uid: string }) {
       // Shop selection still works when the browser does not allow storage.
     }
   }, [uid]);
+  const {orderShop}=Route.useSearch(); const navigateOrder=useNavigate({from:"/merchant"});
   const pick = (id: string) => {
+    if(orderShop)void navigateOrder({search:{tab:"orders"},replace:true});
     setPicked(id);
     setCreating(false);
     try {
@@ -198,7 +201,7 @@ function MerchantWorkspace({ uid }: { uid: string }) {
         <ShopForm onCreated={(id) => pick(id)} />
       </div>
     );
-  const s = list.find((x) => x.id === picked) ?? list[0]!;
+  const s = list.find((x) => x.id === (orderShop??picked)) ?? list[0]!;
   return <Dash key={s.id} s={s} shops={list} onPick={pick} onNew={() => setCreating(true)} />;
 }
 
@@ -255,7 +258,7 @@ function Dash({
   onNew: () => void;
 }) {
   const { t } = useApp();
-  const { tab, orderView, channel, low } = Route.useSearch();
+  const { orderId,orderShop,tab, orderView, channel, low } = Route.useSearch();
   const [sharing, setSharing] = useState<string | null>(null);
   const canShare = s.status === "approved" && s.is_active && !!s.slug;
   const [shopDraft, setShopDraft] = useState(emptyDraftState);
@@ -500,7 +503,7 @@ function Dash({
         )}
         {active === "orders" && (
           <MerchantOrders
-            key={orderView ?? "default"}
+            key={orderId??orderView ?? "default"} initialOrder={orderShop===s.id?orderId:undefined}
             shopId={s.id}
             initialView={orderView ?? null}
           />
@@ -1569,10 +1572,10 @@ function ProductForm({
 
 const MERCHANT_ORDER_PAGE_SIZE = 25;
 
-function MerchantOrders({
+function MerchantOrders({initialOrder,
   shopId,
   initialView,
-}: {
+}: { initialOrder?:string|undefined;
   shopId: string;
   initialView: OrderView | null;
 }) {
@@ -1584,7 +1587,7 @@ function MerchantOrders({
   const [today, setToday] = useState(initialView === "today");
   const [only, setOnly] = useState<HistoryStatus | null>(null);
   const [page, setPage] = useState(0);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialOrder??null);
   const counts = useQuery({
     queryKey: ["shop-orders", shopId, "counts", today],
     queryFn: async (): Promise<Partial<Record<MerchantOrderTab, number>>> => {
@@ -1677,7 +1680,7 @@ function MerchantOrders({
       ? "orders.none_new"
       : active === "progress"
         ? "orders.none_progress"
-        : "orders.no_history",
+        : today ? "orders.empty_today" : "orders.no_history",
   );
   const settling = totalPages !== undefined && page >= Math.max(totalPages, 1);
   return (
@@ -1948,7 +1951,7 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
     const h = suffix ? Number(hour) % 12 + (suffix.toLowerCase() === "pm" ? 12 : 0) : Number(hour);
     return String(h).padStart(2,"0") + ":" + minutes;
   };
-  const [open,close] = m.length >= 2 ? [norm(m[0]),norm(m[1])] : ["08:00","20:00"];
+  const [open,close] = m.length >= 2 ? [norm(m[0]!),norm(m[1]!)] : ["08:00","20:00"];
   const options = [...new Set([...HOUR_OPTS, open, close])].sort();
   const allDay = value.trim() === ALL_DAY;
   const set = (o: string, c: string) => onChange(`${o} – ${c}`);
