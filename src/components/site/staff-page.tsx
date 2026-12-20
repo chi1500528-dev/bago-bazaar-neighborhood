@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { RequireAuth, WorkspaceSwitcher } from "./shell";
+import { RequireAuth, WorkspaceHeader } from "./shell";
 import { useApp } from "@/lib/app-state";
 import { translate, type TKey } from "@/lib/i18n/dict";
 import { formatMMK, type OrderStatus } from "@/lib/domain/rules";
@@ -31,21 +31,7 @@ export function StaffPage({ slug }: { slug: string }) {
     }
   }, [session, selected, shops.isFetching, shops.isError]);
   return (
-    <main className="min-h-screen bg-page-canvas px-4 pb-16 pt-[calc(1.5rem+env(safe-area-inset-top))]">
-      <RequireAuth>
-        <div className="mx-auto max-w-4xl space-y-5">
-          <header className="flex items-center justify-between gap-3">
-            <div className="min-w-0 wrap-anywhere">
-              <p className="text-sm font-medium text-primary">{t("staff.workspace")}</p>
-              {selected && (
-                <>
-                  <h1 className="text-xl font-bold">{selected.shop}</h1>
-                  <p className="text-sm text-muted-foreground">{selected.name}</p>
-                </>
-              )}
-            </div>
-            <WorkspaceSwitcher active="staff" staffSlug={slug} />
-          </header>
+    <RequireAuth><WorkspaceHeader workspace="staff" staffSlug={slug}/><main className="min-h-screen bg-page-canvas"><div className="container-page">
           {shops.isPending ? (
             <p>{t("common.loading")}</p>
           ) : shops.isError ? (
@@ -58,8 +44,7 @@ export function StaffPage({ slug }: { slug: string }) {
             <p>{t("staff.noAccess")}</p>
           )}
         </div>
-      </RequireAuth>
-    </main>
+      </main></RequireAuth>
   );
 }
 function StaffOrders({ slug }: { slug: string }) {

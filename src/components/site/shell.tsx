@@ -395,7 +395,7 @@ export function WorkspaceSwitcher({
 }
 
 /** My Shop and Admin show their own tools only: no search, wishlist or cart. */
-function WorkspaceHeader({ workspace }: { workspace: "shop" | "admin" | "pending" }) {
+export function WorkspaceHeader({ workspace,staffSlug }: { workspace: "shop" | "admin" | "pending" | "staff";staffSlug?:string }) {
   return (
     <header
       className="site-header sticky top-0 z-40 border-b border-border/70 bg-surface print:hidden"
@@ -408,8 +408,8 @@ function WorkspaceHeader({ workspace }: { workspace: "shop" | "admin" | "pending
           />
         </div>
         <nav className="ml-auto flex shrink-0 items-center gap-1">
-          {workspace !== "pending" && <WorkspaceSwitcher active={workspace} />}
-          {workspace !== "pending" && <AccountMenu workspace={workspace} />}
+          {workspace === "staff" && staffSlug ? <WorkspaceSwitcher active="staff" staffSlug={staffSlug}/> : workspace !== "pending" && workspace !== "staff" && <WorkspaceSwitcher active={workspace} />}
+          {workspace !== "pending" && workspace!=="staff" && <AccountMenu workspace={workspace} />}
         </nav>
       </div>
     </header>

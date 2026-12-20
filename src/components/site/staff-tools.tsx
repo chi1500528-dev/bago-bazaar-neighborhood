@@ -1,3 +1,4 @@
+import {ShopShell} from "./shop-shell";import {ShoppingIcon} from "./shopping-icon";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
   ClipboardList,
@@ -36,13 +37,13 @@ import {
 import { toast } from "sonner";
 
 const icons = {
-  orders: ClipboardList,
+  orders: ()=> <span className="[&_svg]:size-4"><ShoppingIcon name="orders"/></span>,
   manage: ListChecks,
   pos: Store,
   products: Package,
   stock: Boxes,
   reports: ChartColumn,
-  chat: MessagesSquare,
+  chat: ()=> <span className="[&_svg]:size-4"><ShoppingIcon name="chat"/></span>,
 };
 export function StaffTools({
   shop,
@@ -58,31 +59,14 @@ export function StaffTools({
   const [tab, set] = useState<Tool>();
   const selected = tab && allowed.includes(tab) ? tab : allowed[0];
   if (!selected) return <p>{t("staff.none")}</p>;
-  return (
-    <>
-      <nav aria-label={t("staff.workspace")} className="flex gap-2 flex-wrap">
-        {allowed.map((k) => {
-          const Icon = icons[k];
-          return (
-            <Button
-              key={k}
-              variant={selected === k ? "default" : "outline"}
-              className="rounded-full min-h-11 h-auto whitespace-normal"
-              aria-pressed={selected === k}
-              onClick={() => set(k)}
-            >
-              <Icon />
-              {t(toolLabels[k])}
-            </Button>
-          );
-        })}
-      </nav>
+ const identity=<div className="wrap-anywhere"><h1 className="font-semibold">{shop.shop}</h1><p className="text-sm text-muted-foreground">{shop.name} · {t("staff.workspace")}</p></div>
+ return (<ShopShell<Tool> active={selected} tiles={allowed.map(id=>({id,icon:icons[id],label:t(toolLabels[id]),n:0}))} Item={({id,...props})=><button type="button" onClick={()=>set(id)} {...props}/>} identity={identity} header={<div className="mb-2 border-b pb-2 md:hidden">{identity}</div>}>
       {selected === "orders" ? (
         children
       ) : (
         <Panel key={selected} tool={selected} shop={shop} account={account} />
       )}
-    </>
+    </ShopShell>
   );
 }
 

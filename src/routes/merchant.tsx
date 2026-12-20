@@ -1,3 +1,4 @@
+import {ShopShell,type ShopItem} from "@/components/site/shop-shell";
 import { mapEmbed, mapLink, type PublicShopFields } from "@/lib/domain/shop-location";
 import { ShoppingIcon } from "@/components/site/shopping-icon";
 import { ChatInbox } from "@/components/site/chat";
@@ -246,6 +247,7 @@ function ShopSwitcher({
   );
 }
 
+function OwnerItem({id,...props}:ShopItem<Tab>){return <Link to="/merchant" search={{tab:id}} {...props}/> }
 function Dash({
   s,
   shops,
@@ -357,50 +359,41 @@ function Dash({
     </>
   );
   return (
-    <div className="mx-auto min-w-0 py-4 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-5 md:py-6">
-      {canShare && sharing === s.id && (
-        <ShareShop key={s.slug} slug={s.slug} name={s.name} close={() => setSharing(null)} />
-      )}
-      <aside className="hidden md:block">
-        <div className="merchant-sidebar surface sticky space-y-3 p-3 shadow-marketplace">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="size-10 shrink-0 overflow-hidden rounded-lg border bg-muted">
+<ShopShell<Tab> Item={OwnerItem} active={active} tiles={TABS.flatMap(id=>tiles.filter(x=>x.id===id))} identity={<>            <div className="size-10 shrink-0 overflow-hidden rounded-lg border bg-muted">
               <MediaImg path={s.logo_url} alt="" className="size-full" />
             </div>
             <div className="min-w-0">
               <p className="wrap-anywhere text-sm font-semibold">{s.name}</p>
               {s.status !== "approved" && <StatusBadge status={s.status} kind="shop" />}
-            </div>
+            </div></>} header={<>        {shops.length > 1 && <ShopSwitcher s={s} shops={shops} onPick={openShop} onNew={openNew} />}
+        <div className="mb-2 flex items-center gap-3 border-b pb-2 md:hidden">
+          <div className="size-11 shrink-0 overflow-hidden rounded-xl border bg-muted">
+            <MediaImg path={s.logo_url} alt="" className="size-full" />
           </div>
-          <nav aria-label={t("nav.my_shop")} className="grid gap-0.5">
-            {TABS.map((id) => tiles.find((x) => x.id === id))
-              .filter((x) => x !== undefined)
-              .map((x) => {
-                const on = x.id === active;
-                return (
-                  <Link
-                    key={x.id}
-                    to="/merchant"
-                    search={{ tab: x.id }}
-                    aria-current={on ? "page" : undefined}
-                    className={`flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium transition ${
-                      on
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    <x.icon className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">{x.label}</span>
-                    {x.n > 0 && (
-                      <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
-                        {x.n}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-          </nav>
-          <div className="grid gap-1 border-t border-border/70 pt-2">
+          <div className="min-w-0 flex-1">
+            <h1 className="wrap-anywhere font-display text-xl font-semibold md:text-2xl">
+              {s.name}
+            </h1>
+            {s.status !== "approved" && <StatusBadge status={s.status} kind="shop" />}
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" aria-label={t("merchant.more_actions")}>
+                <MoreHorizontal aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">{shopActions}</DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        {s.status === "pending" && (
+          <p className="mb-4 rounded-md bg-gold-soft p-3 text-sm text-gold-foreground">
+            {t("merchant.pending_note")}
+          </p>
+        )}
+</>} extra={<>      {canShare && sharing === s.id && (
+        <ShareShop key={s.slug} slug={s.slug} name={s.name} close={() => setSharing(null)} />
+      )}
+</>} actions={          <div className="grid gap-1 border-t border-border/70 pt-2">
             {s.status === "approved" && (
               <Link
                 to="/shops/$slug"
@@ -431,72 +424,7 @@ function Dash({
                 {t("merchant.new_shop")}
               </button>
             )}
-          </div>
-        </div>
-      </aside>
-      <div className="min-w-0">
-        {shops.length > 1 && <ShopSwitcher s={s} shops={shops} onPick={openShop} onNew={openNew} />}
-        <div className="mb-2 flex items-center gap-3 border-b pb-2 md:hidden">
-          <div className="size-11 shrink-0 overflow-hidden rounded-xl border bg-muted">
-            <MediaImg path={s.logo_url} alt="" className="size-full" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="wrap-anywhere font-display text-xl font-semibold md:text-2xl">
-              {s.name}
-            </h1>
-            {s.status !== "approved" && <StatusBadge status={s.status} kind="shop" />}
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label={t("merchant.more_actions")}>
-                <MoreHorizontal aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">{shopActions}</DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        {s.status === "pending" && (
-          <p className="mb-4 rounded-md bg-gold-soft p-3 text-sm text-gold-foreground">
-            {t("merchant.pending_note")}
-          </p>
-        )}
-        <nav
-          aria-label={t("nav.my_shop")}
-          className={`merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden ${onSell || active === "products" ? "merchant-tabs-unpinned" : ""}`}
-        >
-          <div className="grid grid-cols-3 gap-1 py-2">
-            {TABS.filter((id) => id !== "staff")
-              .map((id) => tiles.find((x) => x.id === id))
-              .filter((x) => x !== undefined)
-              .map((x) => {
-                const on = x.id === active;
-                return (
-                  <Link
-                    key={x.id}
-                    to="/merchant"
-                    search={{ tab: x.id }}
-                    aria-current={on ? "page" : undefined}
-                    className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-center text-xs font-medium leading-snug transition ${
-                      on
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    <span className="flex items-center gap-1">
-                      <x.icon aria-hidden className="size-4" />
-                      {x.n > 0 && (
-                        <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
-                          {x.n}
-                        </span>
-                      )}
-                    </span>
-                    <span className="max-w-full wrap-anywhere">{x.label}</span>
-                  </Link>
-                );
-              })}
-          </div>
-        </nav>
-        {onSell && (
+          </div>}>        {onSell && (
           <div className="pos-page min-w-0">
             <PosSell shopId={s.id} />
           </div>
@@ -530,8 +458,7 @@ function Dash({
             <ReceiptSettingsCard shopId={s.id} shop={s} onDraftState={setReceiptDraft} />
           </div>
         )}
-      </div>
-    </div>
+</ShopShell>
   );
 }
 
