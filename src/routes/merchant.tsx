@@ -1130,18 +1130,18 @@ function MerchantProducts({
       ) : q.isLoading || pageOutOfRange ? (
         <LoadingGrid />
       ) : (q.data?.rows ?? []).length === 0 ? (
-        <EmptyState text={t("product.empty")} />
+        filter !== "all" || term ? <div className="text-center"><EmptyState text={t("pos.no_results")} /><Button variant="outline" onClick={() => {setSearch("");setFilter("all");setPage(0)}}>{t("filter.clear")}</Button></div> : <EmptyState text={t("product.empty")} />
       ) : (
         <>
           <p className="mb-2 text-xs text-muted-foreground">
             {t("inv.count", { n: q.data!.count })}
           </p>
           <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
-            <div className="inventory-row hidden border-b bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground xl:grid">
+            <div className="inventory-row gap-x-3 hidden border-b bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground xl:grid">
               <span>{t("merchant.products")}</span>
-              <span>{t("merchant.price")}</span>
-              <span>{t("merchant.stock")}</span>
-              <span>{t("inv.online")}</span>
+              <span className="text-right">{t("merchant.price")}</span>
+              <span className="text-center">{t("merchant.stock")}</span>
+              <span className="text-center">{t("inv.online")}</span>
               <span className="text-right">{t("inv.actions")}</span>
             </div>
             <ul className="divide-y">
@@ -1168,11 +1168,11 @@ function MerchantProducts({
                         )}
                       </div>
                     </div>
-                    <span className="text-sm font-semibold tabular-nums wrap-anywhere max-xl:pl-[3.375rem]">
+                    <span className="text-sm font-semibold tabular-nums wrap-anywhere xl:text-right max-xl:pl-[3.375rem]">
                       {formatMMK(p.sale_price ?? p.price, lang)}
                     </span>
                     <span
-                      className={`w-fit max-xl:justify-self-end rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
+                      className={`w-fit xl:justify-self-center max-xl:justify-self-end rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
                         p.stock <= 0
                           ? "bg-destructive/10 text-destructive"
                           : isLowStock(p)
@@ -1183,7 +1183,7 @@ function MerchantProducts({
                       <span className="xl:hidden">{t("merchant.stock")}: </span>
                       {p.stock}
                     </span>
-                    <span className="hidden text-sm xl:block">
+                    <span className="hidden text-sm xl:block xl:text-center">
                       {p.is_active ? t("common.active") : t("merchant.hidden")}
                     </span>
                     <div className="flex justify-end max-xl:col-start-2 max-xl:row-start-1 max-xl:self-start">
@@ -1943,10 +1943,13 @@ const ALL_DAY = "24/7";
 /** Opening hours as two time pickers + quick presets; stored as "08:00 – 20:00" (or "24/7"). */
 function HoursPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t } = useApp();
-  const m = value.match(/(\d{1,2}):(\d{2}).*?(\d{1,2}):(\d{2})/);
-  const norm = (h: string, mm: string) => `${h.padStart(2, "0")}:${mm}`;
-  const open = m ? norm(m[1]!, m[2]!) : "08:00";
-  const close = m ? norm(m[3]!, m[4]!) : "20:00";
+  const m = [...value.matchAll(/(\d{1,2}):(\d{2})\s*([ap]m)?/gi)];
+  const norm = ([, hour, minutes, suffix]: RegExpMatchArray) => {
+    const h = suffix ? Number(hour) % 12 + (suffix.toLowerCase() === "pm" ? 12 : 0) : Number(hour);
+    return String(h).padStart(2,"0") + ":" + minutes;
+  };
+  const [open,close] = m.length >= 2 ? [norm(m[0]),norm(m[1])] : ["08:00","20:00"];
+  const options = [...new Set([...HOUR_OPTS, open, close])].sort();
   const allDay = value.trim() === ALL_DAY;
   const set = (o: string, c: string) => onChange(`${o} – ${c}`);
   const sel = "h-10 rounded-md border bg-card px-2 text-sm tabular-nums disabled:opacity-50";
@@ -1960,7 +1963,7 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
           value={open}
           onChange={(e) => set(e.target.value, close)}
         >
-          {HOUR_OPTS.map((h) => (
+          {options.map((h) => (
             <option key={h}>{h}</option>
           ))}
         </select>
@@ -1972,7 +1975,7 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
           value={close}
           onChange={(e) => set(open, e.target.value)}
         >
-          {HOUR_OPTS.map((h) => (
+          {options.map((h) => (
             <option key={h}>{h}</option>
           ))}
         </select>
@@ -1987,7 +1990,7 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
             key={o}
             type="button"
             onClick={() => set(o!, c!)}
-            className={`rounded-full border px-3 py-1 text-xs tabular-nums ${!allDay && open === o && close === c && m ? "border-primary bg-primary-soft text-primary" : "bg-card"}`}
+            className={`rounded-full border px-3 py-1 text-xs tabular-nums ${!allDay && open === o && close === c && m.length >= 2 ? "border-primary bg-primary-soft text-primary" : "bg-card"}`}
           >
             {o} – {c}
           </button>
