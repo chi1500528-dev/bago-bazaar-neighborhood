@@ -1,3 +1,4 @@
+import { ShopTotals } from "./shop-parts";
 import { ReportMenu, LedgerRows, useLedger } from "./ledger";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -151,22 +152,7 @@ function ReportRange({
               <p className="text-2xl font-bold text-price wrap-anywhere">
                 {formatMMK(total, lang)}
               </p>
-              <div className="mt-3 grid grid-cols-2 gap-2 border-t pt-3 text-sm wrap-anywhere">
-                <div>
-                  {t("pos.tab")}
-                  <b className="block">{formatMMK(a.completed_total - tax, lang)}</b>
-                  <span className="text-xs text-muted-foreground">
-                    {t("rep.tickets", { n: a.completed_count })}
-                  </span>
-                </div>
-                <div>
-                  {t("merchant.orders")}
-                  <b className="block">{formatMMK(b.merchandise_subtotal, lang)}</b>
-                  <span className="text-xs text-muted-foreground">
-                    {t("rep.orders_n", { n: b.completed_count })}
-                  </span>
-                </div>
-              </div>
+              <ShopTotals a={a} b={b} tax={tax} />{" "}
             </>
           ) : (
             <p role="status">

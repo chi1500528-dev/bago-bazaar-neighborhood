@@ -1,3 +1,4 @@
+import { ShopBubble } from "./shop-parts";
 import { ShoppingIcon } from "./shopping-icon";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -341,39 +342,26 @@ function Thread({
                   </span>
                 </div>
               )}
-              <div
-                data-chat-message={message.id}
-                className={cn("flex flex-col", mine ? "items-end" : "items-start")}
+              <ShopBubble
+                id={message.id}
+                mine={mine}
+                at={message.created_at}
+                time={fmt(message.created_at)}
               >
-                <div
-                  className={cn(
-                    "max-w-[82%] whitespace-pre-line break-words rounded-[1.25rem] px-4 py-2.5 text-sm leading-relaxed md:max-w-[70%]",
-                    mine
-                      ? "rounded-br-md bg-primary text-primary-foreground"
-                      : "rounded-bl-md border border-hairline bg-card text-foreground shadow-soft",
-                  )}
-                >
-                  {message.body}
-                  {message.product_id && (
-                    <Link
-                      to="/p/$id"
-                      params={{ id: message.product_id }}
-                      className={cn(
-                        "mt-1 block text-xs underline",
-                        mine ? "text-primary-foreground/90" : "text-primary",
-                      )}
-                    >
-                      {t("chat.view_product")}
-                    </Link>
-                  )}
-                </div>
-                <time
-                  dateTime={message.created_at}
-                  className="mt-0.5 px-1.5 text-[11px] text-muted-foreground"
-                >
-                  {fmt(message.created_at)}
-                </time>
-              </div>
+                {message.body}
+                {message.product_id && (
+                  <Link
+                    to="/p/$id"
+                    params={{ id: message.product_id }}
+                    className={cn(
+                      "mt-1 block text-xs underline",
+                      mine ? "text-primary-foreground/90" : "text-primary",
+                    )}
+                  >
+                    {t("chat.view_product")}
+                  </Link>
+                )}
+              </ShopBubble>{" "}
             </Fragment>
           );
         })}

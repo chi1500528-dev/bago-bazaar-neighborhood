@@ -1,4 +1,4 @@
-import {orderTime} from "@/lib/order-events";
+import { orderTime } from "@/lib/order-events";
 import { ArrowLeft, ArrowRight, ChevronRight, Store, Truck } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { formatMMK, HISTORY_STATUSES, type HistoryStatus } from "@/lib/domain/rules";
@@ -90,6 +90,7 @@ export function orderCardClass(selected: boolean) {
 }
 
 export function OrderCardBody({
+  expanded = false,
   orderNo,
   name,
   status,
@@ -97,6 +98,7 @@ export function OrderCardBody({
   createdAt,
   total,
 }: {
+  expanded?: boolean;
   orderNo: number;
   name: string | null | undefined;
   status: string;
@@ -122,18 +124,18 @@ export function OrderCardBody({
           <Icon className="size-3.5 shrink-0" aria-hidden />
           {t(delivery ? "orders.delivery" : "orders.pickup")}
         </span>
-        <span className="tabular-nums">
-          {orderTime(createdAt,lang)}
-        </span>
+        <span className="tabular-nums">{orderTime(createdAt, lang)}</span>
       </div>
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-2">
         <span className="text-base font-semibold tabular-nums text-price">
           {formatMMK(total, lang)}
         </span>
-        <span className="inline-flex min-h-9 items-center gap-0.5 text-sm font-medium text-primary">
-          {t("merchant.order_open")}
-          <ChevronRight className="size-4 shrink-0" aria-hidden />
-        </span>
+        {!expanded && (
+          <span className="inline-flex min-h-9 items-center gap-0.5 text-sm font-medium text-primary">
+            {t("merchant.order_open")}
+            <ChevronRight className="size-4 shrink-0" aria-hidden />
+          </span>
+        )}
       </div>
     </>
   );

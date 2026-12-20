@@ -1,9 +1,10 @@
+import { OrderCardBody } from "./order-list";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RequireAuth, WorkspaceHeader } from "./shell";
 import { useApp } from "@/lib/app-state";
-import { translate, type TKey } from "@/lib/i18n/dict";
+import { type TKey } from "@/lib/i18n/dict";
 import { formatMMK, type OrderStatus } from "@/lib/domain/rules";
 import { StaffTools } from "./staff-tools";
 import { staffAccess, useStaffShops } from "@/lib/staff-access";
@@ -31,7 +32,10 @@ export function StaffPage({ slug }: { slug: string }) {
     }
   }, [session, selected, shops.isFetching, shops.isError]);
   return (
-    <RequireAuth><WorkspaceHeader workspace="staff" staffSlug={slug}/><main className="min-h-screen bg-page-canvas"><div className="container-page">
+    <RequireAuth>
+      <WorkspaceHeader workspace="staff" staffSlug={slug} />
+      <main className="min-h-screen bg-page-canvas">
+        <div className="container-page">
           {shops.isPending ? (
             <p>{t("common.loading")}</p>
           ) : shops.isError ? (
@@ -44,7 +48,8 @@ export function StaffPage({ slug }: { slug: string }) {
             <p>{t("staff.noAccess")}</p>
           )}
         </div>
-      </main></RequireAuth>
+      </main>
+    </RequireAuth>
   );
 }
 function StaffOrders({ slug }: { slug: string }) {
@@ -119,16 +124,15 @@ function StaffOrders({ slug }: { slug: string }) {
       )}
       {rows.map((o) => (
         <article className="surface space-y-3 p-4" key={o.order_no}>
-          <div className="flex flex-wrap justify-between gap-2 font-semibold">
-            <h3>{translate(lang, "orders.number", { n: o.order_no })}</h3>
-            <span className="text-primary">{t(`status.${o.status}`)}</span>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {new Date(o.created_at).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
-              timeZone: "Asia/Yangon",
-            })}{" "}
-            · {t(o.delivery_method === "pickup" ? "orders.pickup" : "orders.delivery")}
-          </p>
+          <OrderCardBody
+            expanded
+            orderNo={o.order_no}
+            name={null}
+            status={o.status}
+            delivery={o.delivery_method === "delivery"}
+            createdAt={o.created_at}
+            total={o.total}
+          />
           <ul className="space-y-2 border-y py-3 text-sm">
             {o.items?.map((i, n) => (
               <li className="flex justify-between gap-3 wrap-anywhere" key={n}>
@@ -139,7 +143,6 @@ function StaffOrders({ slug }: { slug: string }) {
               </li>
             ))}
           </ul>
-          <p className="text-right font-bold text-price">{formatMMK(o.total, lang)}</p>
         </article>
       ))}
       {more && (

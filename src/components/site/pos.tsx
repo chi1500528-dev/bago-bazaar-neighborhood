@@ -1,3 +1,4 @@
+import { ShopTender } from "./shop-parts";
 import { amounts, validExtras } from "@/lib/domain/ticket";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "@tanstack/react-router";
@@ -880,31 +881,7 @@ function PosSellSession({
           <span className="font-semibold">{t("pos.total")}</span>
           <b className="text-2xl tabular-nums text-price">{formatMMK(total, lang)}</b>
         </div>
-        <p id="pos-pay" tabIndex={-1} className="sr-only">
-          {t("pos.pay")}
-        </p>
-        <div
-          role="group"
-          aria-labelledby="pos-pay"
-          className="grid grid-cols-4 gap-1.5 md:grid-cols-2 lg:grid-cols-4"
-        >
-          {PAY_METHODS.map((m) => (
-            <Button
-              variant={method === m ? "default" : "outline"}
-              key={m}
-              type="button"
-              aria-pressed={method === m}
-              className="min-h-11 whitespace-normal rounded-xl px-1.5 text-sm font-medium"
-              disabled={locked}
-              onClick={() => {
-                setMethod(m);
-                if (m !== "cash") setCash("");
-              }}
-            >
-              {t(`pay.${m}` as TKey)}
-            </Button>
-          ))}
-        </div>
+        <ShopTender method={method} setMethod={setMethod} setCash={setCash} locked={locked} />
         {method === "cash" && (
           <div className="space-y-2">
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
