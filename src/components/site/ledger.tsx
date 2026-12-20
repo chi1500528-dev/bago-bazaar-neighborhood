@@ -144,6 +144,7 @@ export function LedgerRows({
     }
   }
   const unassigned = my ? "မသတ်မှတ်ထား" : "Unassigned";
+  const units = new Map<string, number>();
   const sums = new Map<string, number>();
   const add = (k: string, n: number) => sums.set(k, (sums.get(k) ?? 0) + n);
   let known = true,
@@ -152,7 +153,10 @@ export function LedgerRows({
   const line = (l: Line, value: number) => {
     if (l.cost === null) known = false;
     else cost += l.cost * l.qty;
-    if (view === 1) add(l.name, value);
+    if (view === 1) {
+      add(l.name, value);
+      units.set(l.name, (units.get(l.name) ?? 0) + l.qty);
+    }
     if (view === 2) add(l.category || unassigned, value);
   };
   for (const l of data.online) {
@@ -221,6 +225,7 @@ export function LedgerRows({
             </Button>
           </div>
           {failed && <p role="alert">{t("err.generic")}</p>}
+          {!data.shifts.length && <p>{my ? "အလုပ်ချိန်မှတ်တမ်း မရှိပါ" : "No shifts recorded"}</p>}
           {data.shifts.map((s) => (
             <div key={s.id} className="border-t py-2 text-sm tabular-nums">
               {new Date(s.opened).toLocaleString(my ? "my-MM" : "en-GB", {
@@ -243,7 +248,10 @@ export function LedgerRows({
             key={name}
             className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-t pt-2 text-sm"
           >
-            <span className="wrap-anywhere">{name}</span>
+            <span className="wrap-anywhere">
+              {name}
+              {view === 1 ? " × " + units.get(name) : ""}
+            </span>
             <b className="tabular-nums">{money(n)}</b>
           </div>
         ))

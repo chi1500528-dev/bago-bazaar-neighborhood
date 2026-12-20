@@ -13,6 +13,8 @@ export type PaperSale = {
   ticket_details?: {
     modifier: string;
     amount: number;
+    discount: number | null;
+    rate: number | null;
     discountValue: number;
     taxValue: number;
   } | null;
@@ -86,6 +88,32 @@ export function ReceiptPaper({
         </div>
       ))}
       <div className="my-2 border-t border-dashed" />
+      {sale.ticket_details && (
+        <>
+          {sale.ticket_details.modifier && (
+            <p className="flex justify-between">
+              <span>{sale.ticket_details.modifier}</span>
+              <span>+{formatMMK(sale.ticket_details.amount, s.lang)}</span>
+            </p>
+          )}
+          {sale.ticket_details.discount != null && (
+            <p className="flex justify-between">
+              <span>
+                {s.lang === "my" ? "လျှော့ဈေး" : "Discount"} {sale.ticket_details.discount}%
+              </span>
+              <span>−{formatMMK(sale.ticket_details.discountValue, s.lang)}</span>
+            </p>
+          )}
+          {sale.ticket_details.rate != null && (
+            <p className="flex justify-between">
+              <span>
+                {s.lang === "my" ? "အခွန်" : "Tax"} {sale.ticket_details.rate}%
+              </span>
+              <span>+{formatMMK(sale.ticket_details.taxValue, s.lang)}</span>
+            </p>
+          )}
+        </>
+      )}
       <p className="flex justify-between font-bold">
         <span>{t("pos.total")}</span>
         <span>{formatMMK(sale.total, s.lang)}</span>
