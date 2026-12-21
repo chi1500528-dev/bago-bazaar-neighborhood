@@ -315,7 +315,9 @@ export function Promotions(scope: AdminScope) {
   const live = currentBanner(q.data ?? [], Date.now());
   const replacement = (id: string) => {
     const next = currentBanner(q.data ?? [], Date.now(), id);
-    return next ? t("feed.next") + " · " + pick(next.title_my, next.title_en) : t("feed.none");
+    return next
+      ? t("feed.next") + " · " + pick(next.title_my, next.title_en)
+      : t("feed.defaultBanner");
   };
   const save = async () => {
     if (!edit || inFlight.current || uploading) return;
@@ -421,8 +423,8 @@ export function Promotions(scope: AdminScope) {
         + {t("feed.banner")}
       </Button>
       <section className="mb-4 w-full max-w-[358px] space-y-2">
-        <h2 className="font-semibold">{t(live ? "feed.live" : "feed.none")}</h2>
-        {live && <HomeBanner banner={live} preview />}
+        <h2 className="font-semibold">{t(live ? "feed.live" : "feed.defaultBanner")}</h2>
+        <HomeBanner banner={live} preview />
       </section>
       {!q.data?.length ? (
         <EmptyState text={t("common.none_yet")} />
