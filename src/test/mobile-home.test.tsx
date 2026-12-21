@@ -191,7 +191,7 @@ it.each([
     await screen.findByText(t("feed.empty"));
   },
 );
-it("previews the current banner, replaces only on success and confirms deletion with no fallback", async () => {
+it("previews the current banner, replaces only on success and restores the default after deleting the last promotion", async () => {
   state.lang = "en";
   let row: Record<string, unknown> | null = {
     id: "one",
@@ -264,17 +264,20 @@ it("previews the current banner, replaces only on success and confirms deletion 
       image_url: expect.stringMatching(/^home-banners\/a\//),
     }),
   );
+  expect(await screen.findByRole("heading", { name: "New image" })).toBeVisible();
+  expect(document.querySelector(".centre-store")).toBeNull();
   fireEvent.click(await screen.findByText("Delete"));
   const confirm = within(screen.getByRole("alertdialog"));
-  expect(confirm.getByText("Home will have no banner.")).toBeVisible();
+  expect(confirm.getByText("Default banner · Shopping Centre")).toBeVisible();
   expect(row).not.toBeNull();
   fireEvent.click(confirm.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(row).toBeNull());
-  await screen.findByText("Home will have no banner.");
+  await screen.findByText("Default banner · Shopping Centre");
+  expect(document.querySelector(".centre-store")).toBeInTheDocument();
   vi.restoreAllMocks();
 });
 
-it("collapses an empty banner slot and loads bounded pages without duplicating the lookahead shop", async () => {
+it("shows the default when no promotion is scheduled and loads bounded pages without duplicating the lookahead shop", async () => {
   state.lang = "en";
   const ranges = vi.fn(),
     limits = vi.fn();
@@ -314,8 +317,9 @@ it("collapses an empty banner slot and loads bounded pages without duplicating t
   mount(<MobileHome />);
   await screen.findByText("Shop 5");
   expect(screen.queryByText("Shop 6")).toBeNull();
-  expect(screen.queryByText("Explore shops")).toBeNull();
-  expect(screen.getByRole("navigation").nextElementSibling?.querySelector("article")).toBeTruthy();
+  expect(await screen.findByText("Explore shops")).toBeVisible();
+  expect(document.querySelector(".centre-store")).toBeInTheDocument();
+  expect(screen.getByRole("navigation").nextElementSibling).toHaveClass("market-centre");
   fireEvent.click(screen.getByText("Load more"));
   await screen.findByText("Shop 6");
   expect(screen.getAllByRole("article")).toHaveLength(7);

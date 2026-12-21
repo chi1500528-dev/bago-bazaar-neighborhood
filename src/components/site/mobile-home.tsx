@@ -18,7 +18,8 @@ import { ShopFeedCard } from "./shop-feed-card";
 
 function BannerSlot({ desktop }: { desktop: boolean }) {
   const q = useQuery(bannerQuery);
-  return q.data ? <HomeBanner desktop={desktop} banner={q.data} /> : null;
+  if (q.isPending) return null;
+  return <HomeBanner desktop={desktop} banner={q.data ?? undefined} />;
 }
 
 function ShopList({ tab, open, desktop }: { tab: Tab; open: Open; desktop: boolean }) {

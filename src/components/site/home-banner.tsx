@@ -96,15 +96,15 @@ function ShoppingCentreArt() {
   );
 }
 
-// Only the original @desktop seed gets the new copy. Keep the owner's own headlines.
+// Use localized copy for the built-in fallback and the original @desktop seed.
 const originalTitles = new Set(["Shop local in Bago", "ပဲခူးမှာ ဈေးဝယ်မယ်", "ပဲခူးမှာ စျေးဝယ်မယ်"]);
 
 export function HomeBanner({
-  banner,
+  banner = { image_url: desktopArt, link: shopTarget },
   preview = false,
   desktop = false,
 }: {
-  banner: Partial<Banner>;
+  banner?: Partial<Banner>;
   preview?: boolean;
   desktop?: boolean;
 }) {
@@ -136,7 +136,7 @@ export function HomeBanner({
     ));
 
   if (isCentre) {
-    const isDefault = originalTitles.has(title);
+    const isDefault = !title || originalTitles.has(title);
     return (
       <div className="market-centre" lang={lang}>
         <div className="centre-banner">
