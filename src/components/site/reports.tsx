@@ -1,3 +1,5 @@
+import { ShopTotals } from "./shop-parts";
+import { ReportMenu, LedgerRows, useLedger } from "./ledger";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Info, CheckCircle2, AlertTriangle } from "lucide-react";
@@ -12,15 +14,14 @@ import {
   ordersCsv,
   RANGE_PRESETS,
   exportLimited,
-  sortTop,
   EXPORT_ROW_CAP,
   type RangePreset,
   type DayRange,
 } from "@/lib/domain/reports";
 import { SalesDetails } from "./sales-details";
 import { merchandiseSales } from "@/lib/domain/sales";
-import { reportRanking } from "@/lib/report-items";
-import { reports, type TopRow } from "@/lib/reports";
+
+import { reports } from "@/lib/reports";
 import { notInstalled } from "@/lib/pos";
 import { stock } from "@/lib/stock";
 import { profitView } from "@/lib/domain/stock";
@@ -114,7 +115,8 @@ function ReportRange({
   setChannel: (value: string) => void;
 }) {
   const { t, lang } = useApp();
-  const [open, setOpen] = useState(false);
+  const [view, setView] = useState(0);
+  const ledger = useLedger(shopId, range);
   const pos = useQuery({
     queryKey: ["rep-pos", shopId, range.start, range.end],
     queryFn: () => reports.pos(shopId, range),
@@ -125,81 +127,88 @@ function ReportRange({
   });
   const a = pos.data?.data,
     b = online.data?.data;
-  const total =
+  const original =
     pos.isError || online.isError || pos.data?.error || online.data?.error
       ? null
       : merchandiseSales(a, b);
-  const ranking = useQuery({
-    queryKey: ["rep-ranking", shopId, range, pos.dataUpdatedAt, online.dataUpdatedAt],
-    enabled: open && total !== null,
-    queryFn: ({ signal }) => reportRanking(shopId, a!, b!, signal),
-  });
+  const snapshot = ledger.data;
+  const tax = snapshot?.sales.reduce((n, s) => n + (s.tax ?? 0), 0) ?? 0;
+  const reconciled =
+    snapshot &&
+    a &&
+    b &&
+    snapshot.sales.length === a.completed_count &&
+    snapshot.sales.reduce((n, s) => n + s.paid, 0) === a.completed_total &&
+    snapshot.online.reduce((n, s) => n + s.amount, 0) === b.merchandise_subtotal;
+  const total = original === null || !reconciled ? null : original - tax;
   return (
     <>
-      <section className="surface p-4">
-        <h2 className="font-semibold">{t("rep.total")}</h2>
-        {total !== null && a && b ? (
-          <>
-            <p className="text-2xl font-bold text-price wrap-anywhere">{formatMMK(total, lang)}</p>
-            <div className="mt-3 grid grid-cols-2 gap-2 border-t pt-3 text-sm wrap-anywhere">
-              <div>
-                {t("pos.tab")}
-                <b className="block">{formatMMK(a.completed_total, lang)}</b>
-                <span className="text-xs text-muted-foreground">
-                  {t("rep.tickets", { n: a.completed_count })}
-                </span>
-              </div>
-              <div>
-                {t("merchant.orders")}
-                <b className="block">{formatMMK(b.merchandise_subtotal, lang)}</b>
-                <span className="text-xs text-muted-foreground">
-                  {t("rep.orders_n", { n: b.completed_count })}
-                </span>
-              </div>
-            </div>
-          </>
-        ) : (
-          <p role="status">
-            {t(pos.isPending || online.isPending ? "common.loading" : "err.generic")}
-          </p>
-        )}
-      </section>
-      <details className="surface px-4" onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary className="cursor-pointer py-3 font-semibold">{t("rep.rank")}</summary>
-        {open &&
-          (total === null || ranking.isError || ranking.data === null ? (
-            <p className="pb-3 text-sm">{t("rep.incomplete")}</p>
-          ) : ranking.isPending ? (
-            t("common.loading")
-          ) : ranking.data.length ? (
-            <Top rows={ranking.data} />
+      <ReportMenu view={view} set={setView} />
+      {view === 0 && (
+        <section className="surface p-4">
+          <h2 className="font-semibold">{t("rep.total")}</h2>
+          {total !== null && a && b ? (
+            <>
+              <p className="text-2xl font-bold text-price wrap-anywhere">
+                {formatMMK(total, lang)}
+              </p>
+              <ShopTotals a={a} b={b} tax={tax} />{" "}
+            </>
           ) : (
-            <p className="pb-3">{t("rep.empty")}</p>
-          ))}
-      </details>
-      <h2 className="font-semibold">{t("rep.details")}</h2>
-      <Tabs value={channel} onValueChange={setChannel}>
-        <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl">
-          <TabsTrigger
-            value="pos"
-            className="min-h-11 whitespace-normal rounded-xl leading-relaxed"
-          >
-            {t("rep.pos")}
-          </TabsTrigger>
-          <TabsTrigger
-            value="mkt"
-            className="min-h-11 whitespace-normal rounded-xl leading-relaxed"
-          >
-            {t("rep.mkt")}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="pos">
-          <PosReportView shopId={shopId} range={range} />
-        </TabsContent>
-        <TabsContent value="mkt">
-          <OrdersReportView shopId={shopId} range={range} />
-        </TabsContent>
-      </Tabs>
+            <p role="status">
+              {t(pos.isPending || online.isPending ? "common.loading" : "err.generic")}
+            </p>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">
+            {lang === "my"
+              ? "အွန်လိုင်းအော်ဒါ ပြီးစီးခြင်းသည် ငွေလက်ခံပြီးကြောင်း မဆိုလိုပါ။"
+              : "Completed online orders reflect fulfilment. Payment is unconfirmed."}
+          </p>
+        </section>
+      )}
+      {view !== 5 &&
+        (snapshot && reconciled ? (
+          <LedgerRows
+            view={view}
+            shop={shopId}
+            data={snapshot}
+            refresh={() => void ledger.refetch()}
+          />
+        ) : ledger.isPending ? (
+          t("common.loading")
+        ) : (
+          <ErrorBox
+            onRetry={() => {
+              void ledger.refetch();
+              void pos.refetch();
+              void online.refetch();
+            }}
+          />
+        ))}
+      {view === 5 && (
+        <Tabs value={channel} onValueChange={setChannel}>
+          <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl">
+            <TabsTrigger
+              value="pos"
+              className="min-h-11 whitespace-normal rounded-xl leading-relaxed"
+            >
+              {t("rep.pos")}
+            </TabsTrigger>
+            <TabsTrigger
+              value="mkt"
+              className="min-h-11 whitespace-normal rounded-xl leading-relaxed"
+            >
+              {t("rep.mkt")}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="pos">
+            <PosReportView shopId={shopId} range={range} />
+          </TabsContent>
+          <TabsContent value="mkt">
+            <OrdersReportView shopId={shopId} range={range} />
+          </TabsContent>
+        </Tabs>
+      )}
     </>
   );
 }
@@ -218,33 +227,6 @@ function Note({
       <Info className="mt-0.5 size-4 shrink-0" />
       {children}
     </p>
-  );
-}
-
-function Top({ rows }: { rows: (TopRow & { id: string })[] }) {
-  const { t, lang } = useApp();
-  if (!rows.length) return null;
-  return (
-    <div className="pb-3 wrap-anywhere">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-muted-foreground">
-            <th className="py-1 font-normal"></th>
-            <th className="font-normal text-right">{t("rep.qty")}</th>
-            <th className="font-normal text-right">{t("rep.amount")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {sortTop(rows).map((r) => (
-            <tr key={r.id} className="border-t">
-              <td className="py-1.5 pr-2">{r.name}</td>
-              <td className="text-right tabular-nums">{r.qty}</td>
-              <td className="pl-2 text-right tabular-nums">{formatMMK(r.total, lang)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
@@ -320,7 +302,6 @@ function PosReportView({ shopId, range }: { shopId: string; range: DayRange }) {
         )}
         <Note>{t("rep.void_note")}</Note>
       </div>
-      <ProfitPanel shopId={shopId} range={range} channel="pos" />
 
       {d.sales.length === 0 ? (
         <EmptyState text={t("rep.empty")} />

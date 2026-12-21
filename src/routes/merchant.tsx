@@ -1,8 +1,10 @@
+import { InventoryFigures } from "@/components/site/shop-parts";
+import { ShopShell, type ShopItem } from "@/components/site/shop-shell";
 import { mapEmbed, mapLink, type PublicShopFields } from "@/lib/domain/shop-location";
 import { ShoppingIcon } from "@/components/site/shopping-icon";
 import { ChatInbox } from "@/components/site/chat";
 import { useUnreadCounts } from "@/lib/notify";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import {
   Users,
   SlidersHorizontal,
@@ -35,7 +37,6 @@ import { categoriesQuery, shopCategoriesQuery, townshipsQuery } from "@/lib/quer
 import {
   formatMMK,
   slugify,
-  isLowStock,
   LOW_STOCK_AT,
   defaultMerchantOrderTab,
   merchantTabCounts,
@@ -103,7 +104,14 @@ const TABS = ["sell", "orders", "products", "reports", "chat", "shop", "staff"] 
 type Tab = (typeof TABS)[number];
 type OrderView = "today" | "pending";
 type ReportChannel = "pos" | "mkt";
-type MerchantSearch = { tab?: Tab; low?: boolean; orderView?: OrderView; channel?: ReportChannel };
+type MerchantSearch = {
+  orderShop?: string;
+  orderId?: string;
+  tab?: Tab;
+  low?: boolean;
+  orderView?: OrderView;
+  channel?: ReportChannel;
+};
 
 export const Route = createFileRoute("/merchant")({
   head: () => ({
@@ -123,6 +131,11 @@ export const Route = createFileRoute("/merchant")({
     ],
   }),
   validateSearch: (s: Record<string, unknown>): MerchantSearch => ({
+    ...(s["tab"] === "orders" &&
+    typeof s["orderShop"] === "string" &&
+    typeof s["orderId"] === "string"
+      ? { orderShop: s["orderShop"], orderId: s["orderId"] }
+      : {}),
     tab: TABS.includes(s["tab"] as Tab) ? (s["tab"] as Tab) : "sell",
     ...(s["low"] === true || s["low"] === "1" || s["low"] === 1 ? { low: true } : {}),
     ...(s["tab"] === "orders" && (s["orderView"] === "today" || s["orderView"] === "pending")
@@ -169,7 +182,16 @@ function MerchantWorkspace({ uid }: { uid: string }) {
       // Shop selection still works when the browser does not allow storage.
     }
   }, [uid]);
+  const { orderShop } = Route.useSearch();
+  useEffect(() => {
+    if (orderShop && shops.data?.some((shop) => shop.id === orderShop)) {
+      setPicked(orderShop);
+      setCreating(false);
+    }
+  }, [orderShop, shops.data]);
+  const navigateOrder = useNavigate({ from: "/merchant" });
   const pick = (id: string) => {
+    if (orderShop) void navigateOrder({ search: { tab: "orders" }, replace: true });
     setPicked(id);
     setCreating(false);
     try {
@@ -198,7 +220,7 @@ function MerchantWorkspace({ uid }: { uid: string }) {
         <ShopForm onCreated={(id) => pick(id)} />
       </div>
     );
-  const s = list.find((x) => x.id === picked) ?? list[0]!;
+  const s = list.find((x) => x.id === (orderShop ?? picked)) ?? list[0]!;
   return <Dash key={s.id} s={s} shops={list} onPick={pick} onNew={() => setCreating(true)} />;
 }
 
@@ -243,6 +265,9 @@ function ShopSwitcher({
   );
 }
 
+function OwnerItem({ id, ...props }: ShopItem<Tab>) {
+  return <Link to="/merchant" search={{ tab: id }} {...props} />;
+}
 function Dash({
   s,
   shops,
@@ -255,7 +280,7 @@ function Dash({
   onNew: () => void;
 }) {
   const { t } = useApp();
-  const { tab, orderView, channel, low } = Route.useSearch();
+  const { orderId, orderShop, tab, orderView, channel, low } = Route.useSearch();
   const [sharing, setSharing] = useState<string | null>(null);
   const canShare = s.status === "approved" && s.is_active && !!s.slug;
   const [shopDraft, setShopDraft] = useState(emptyDraftState);
@@ -354,181 +379,130 @@ function Dash({
     </>
   );
   return (
-    <div className="mx-auto min-w-0 py-4 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-5 md:py-6">
-      {canShare && sharing === s.id && (
-        <ShareShop key={s.slug} slug={s.slug} name={s.name} close={() => setSharing(null)} />
-      )}
-      <aside className="hidden md:block">
-        <div className="merchant-sidebar surface sticky space-y-3 p-3 shadow-marketplace">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="size-10 shrink-0 overflow-hidden rounded-lg border bg-muted">
-              <MediaImg path={s.logo_url} alt="" className="size-full" />
-            </div>
-            <div className="min-w-0">
-              <p className="wrap-anywhere text-sm font-semibold">{s.name}</p>
-              {s.status !== "approved" && <StatusBadge status={s.status} kind="shop" />}
-            </div>
-          </div>
-          <nav aria-label={t("nav.my_shop")} className="grid gap-0.5">
-            {TABS.map((id) => tiles.find((x) => x.id === id))
-              .filter((x) => x !== undefined)
-              .map((x) => {
-                const on = x.id === active;
-                return (
-                  <Link
-                    key={x.id}
-                    to="/merchant"
-                    search={{ tab: x.id }}
-                    aria-current={on ? "page" : undefined}
-                    className={`flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium transition ${
-                      on
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    <x.icon className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">{x.label}</span>
-                    {x.n > 0 && (
-                      <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
-                        {x.n}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-          </nav>
-          <div className="grid gap-1 border-t border-border/70 pt-2">
-            {s.status === "approved" && (
-              <Link
-                to="/shops/$slug"
-                params={{ slug: s.slug }}
-                className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm hover:bg-muted"
-              >
-                <Eye className="size-4" />
-                {t("merchant.view_customer")}
-              </Link>
-            )}
-            {canShare && (
-              <button
-                type="button"
-                onClick={() => setSharing(s.id)}
-                className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-muted"
-              >
-                <Share2 className="size-4" />
-                {t("merchant.share")}
-              </button>
-            )}
-            {shops.length === 1 && (
-              <button
-                type="button"
-                onClick={openNew}
-                className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-muted"
-              >
-                <Plus className="size-4" />
-                {t("merchant.new_shop")}
-              </button>
-            )}
-          </div>
-        </div>
-      </aside>
-      <div className="min-w-0">
-        {shops.length > 1 && <ShopSwitcher s={s} shops={shops} onPick={openShop} onNew={openNew} />}
-        <div className="mb-2 flex items-center gap-3 border-b pb-2 md:hidden">
-          <div className="size-11 shrink-0 overflow-hidden rounded-xl border bg-muted">
+    <ShopShell<Tab>
+      Item={OwnerItem}
+      active={active}
+      tiles={TABS.flatMap((id) => tiles.filter((x) => x.id === id))}
+      identity={
+        <>
+          {" "}
+          <div className="size-10 shrink-0 overflow-hidden rounded-lg border bg-muted">
             <MediaImg path={s.logo_url} alt="" className="size-full" />
           </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="wrap-anywhere font-display text-xl font-semibold md:text-2xl">
-              {s.name}
-            </h1>
+          <div className="min-w-0">
+            <p className="wrap-anywhere text-sm font-semibold">{s.name}</p>
             {s.status !== "approved" && <StatusBadge status={s.status} kind="shop" />}
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label={t("merchant.more_actions")}>
-                <MoreHorizontal aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">{shopActions}</DropdownMenuContent>
-          </DropdownMenu>
+        </>
+      }
+      header={
+        <>
+          {" "}
+          {shops.length > 1 && (
+            <ShopSwitcher s={s} shops={shops} onPick={openShop} onNew={openNew} />
+          )}
+          <div className="mb-2 flex items-center gap-3 border-b pb-2 md:hidden">
+            <div className="size-11 shrink-0 overflow-hidden rounded-xl border bg-muted">
+              <MediaImg path={s.logo_url} alt="" className="size-full" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="wrap-anywhere font-display text-xl font-semibold md:text-2xl">
+                {s.name}
+              </h1>
+              {s.status !== "approved" && <StatusBadge status={s.status} kind="shop" />}
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label={t("merchant.more_actions")}>
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">{shopActions}</DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          {s.status === "pending" && (
+            <p className="mb-4 rounded-md bg-gold-soft p-3 text-sm text-gold-foreground">
+              {t("merchant.pending_note")}
+            </p>
+          )}
+        </>
+      }
+      extra={
+        <>
+          {" "}
+          {canShare && sharing === s.id && (
+            <ShareShop key={s.slug} slug={s.slug} name={s.name} close={() => setSharing(null)} />
+          )}
+        </>
+      }
+      actions={
+        <div className="grid gap-1 border-t border-border/70 pt-2">
+          {s.status === "approved" && (
+            <Link
+              to="/shops/$slug"
+              params={{ slug: s.slug }}
+              className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm hover:bg-muted"
+            >
+              <Eye className="size-4" />
+              {t("merchant.view_customer")}
+            </Link>
+          )}
+          {canShare && (
+            <button
+              type="button"
+              onClick={() => setSharing(s.id)}
+              className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-muted"
+            >
+              <Share2 className="size-4" />
+              {t("merchant.share")}
+            </button>
+          )}
+          {shops.length === 1 && (
+            <button
+              type="button"
+              onClick={openNew}
+              className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-muted"
+            >
+              <Plus className="size-4" />
+              {t("merchant.new_shop")}
+            </button>
+          )}
         </div>
-        {s.status === "pending" && (
-          <p className="mb-4 rounded-md bg-gold-soft p-3 text-sm text-gold-foreground">
-            {t("merchant.pending_note")}
-          </p>
-        )}
-        <nav
-          aria-label={t("nav.my_shop")}
-          className={`merchant-tabs sticky z-20 mb-4 min-w-0 border-b border-hairline bg-page-canvas md:hidden ${onSell || active === "products" ? "merchant-tabs-unpinned" : ""}`}
-        >
-          <div className="grid grid-cols-3 gap-1 py-2">
-            {TABS.filter((id) => id !== "staff")
-              .map((id) => tiles.find((x) => x.id === id))
-              .filter((x) => x !== undefined)
-              .map((x) => {
-                const on = x.id === active;
-                return (
-                  <Link
-                    key={x.id}
-                    to="/merchant"
-                    search={{ tab: x.id }}
-                    aria-current={on ? "page" : undefined}
-                    className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-center text-xs font-medium leading-snug transition ${
-                      on
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    <span className="flex items-center gap-1">
-                      <x.icon aria-hidden className="size-4" />
-                      {x.n > 0 && (
-                        <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
-                          {x.n}
-                        </span>
-                      )}
-                    </span>
-                    <span className="max-w-full wrap-anywhere">{x.label}</span>
-                  </Link>
-                );
-              })}
-          </div>
-        </nav>
-        {onSell && (
-          <div className="pos-page min-w-0">
-            <PosSell shopId={s.id} />
-          </div>
-        )}
-        {active === "orders" && (
-          <MerchantOrders
-            key={orderView ?? "default"}
-            shopId={s.id}
-            initialView={orderView ?? null}
-          />
-        )}
-        {active === "chat" && <ChatInbox side="shop" shopId={s.id} />}
-        {active === "products" && (
-          <MerchantProducts
-            key={low ? "low" : "all"}
-            shop={s}
-            initialFilter={low ? "low" : "all"}
-          />
-        )}
-        {active === "reports" && (
-          <MerchantReports
-            key={channel ?? "default"}
-            shopId={s.id}
-            initialChannel={channel ?? "pos"}
-          />
-        )}
-        {active === "staff" && <StaffManagement key={s.id} shop={s.id} />}
-        {active === "shop" && (
-          <div className="mx-auto max-w-[62rem] space-y-6">
-            <ShopForm shop={s} onDraftState={setShopDraft} />
-            <ReceiptSettingsCard shopId={s.id} shop={s} onDraftState={setReceiptDraft} />
-          </div>
-        )}
-      </div>
-    </div>
+      }
+    >
+      {" "}
+      {onSell && (
+        <div className="pos-page min-w-0">
+          <PosSell shopId={s.id} />
+        </div>
+      )}
+      {active === "orders" && (
+        <MerchantOrders
+          key={orderId ?? orderView ?? "default"}
+          initialOrder={orderShop === s.id ? orderId : undefined}
+          shopId={s.id}
+          initialView={orderView ?? null}
+        />
+      )}
+      {active === "chat" && <ChatInbox side="shop" shopId={s.id} />}
+      {active === "products" && (
+        <MerchantProducts key={low ? "low" : "all"} shop={s} initialFilter={low ? "low" : "all"} />
+      )}
+      {active === "reports" && (
+        <MerchantReports
+          key={channel ?? "default"}
+          shopId={s.id}
+          initialChannel={channel ?? "pos"}
+        />
+      )}
+      {active === "staff" && <StaffManagement key={s.id} shop={s.id} />}
+      {active === "shop" && (
+        <div className="mx-auto max-w-[62rem] space-y-6">
+          <ShopForm shop={s} onDraftState={setShopDraft} />
+          <ReceiptSettingsCard shopId={s.id} shop={s} onDraftState={setReceiptDraft} />
+        </div>
+      )}
+    </ShopShell>
   );
 }
 
@@ -1130,18 +1104,34 @@ function MerchantProducts({
       ) : q.isLoading || pageOutOfRange ? (
         <LoadingGrid />
       ) : (q.data?.rows ?? []).length === 0 ? (
-        <EmptyState text={t("product.empty")} />
+        filter !== "all" || term ? (
+          <div className="text-center">
+            <EmptyState text={t("pos.no_results")} />
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearch("");
+                setFilter("all");
+                setPage(0);
+              }}
+            >
+              {t("filter.clear")}
+            </Button>
+          </div>
+        ) : (
+          <EmptyState text={t("product.empty")} />
+        )
       ) : (
         <>
           <p className="mb-2 text-xs text-muted-foreground">
             {t("inv.count", { n: q.data!.count })}
           </p>
           <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
-            <div className="inventory-row hidden border-b bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground xl:grid">
+            <div className="inventory-row gap-x-3 hidden border-b bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground xl:grid">
               <span>{t("merchant.products")}</span>
-              <span>{t("merchant.price")}</span>
-              <span>{t("merchant.stock")}</span>
-              <span>{t("inv.online")}</span>
+              <span className="text-right">{t("merchant.price")}</span>
+              <span className="text-center">{t("merchant.stock")}</span>
+              <span className="text-center">{t("inv.online")}</span>
               <span className="text-right">{t("inv.actions")}</span>
             </div>
             <ul className="divide-y">
@@ -1168,22 +1158,8 @@ function MerchantProducts({
                         )}
                       </div>
                     </div>
-                    <span className="text-sm font-semibold tabular-nums wrap-anywhere max-xl:pl-[3.375rem]">
-                      {formatMMK(p.sale_price ?? p.price, lang)}
-                    </span>
-                    <span
-                      className={`w-fit max-xl:justify-self-end rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
-                        p.stock <= 0
-                          ? "bg-destructive/10 text-destructive"
-                          : isLowStock(p)
-                            ? "bg-gold-soft text-gold-foreground"
-                            : "bg-primary-soft text-primary"
-                      }`}
-                    >
-                      <span className="xl:hidden">{t("merchant.stock")}: </span>
-                      {p.stock}
-                    </span>
-                    <span className="hidden text-sm xl:block">
+                    <InventoryFigures p={p} />{" "}
+                    <span className="hidden text-sm xl:block xl:text-center">
                       {p.is_active ? t("common.active") : t("merchant.hidden")}
                     </span>
                     <div className="flex justify-end max-xl:col-start-2 max-xl:row-start-1 max-xl:self-start">
@@ -1570,9 +1546,11 @@ function ProductForm({
 const MERCHANT_ORDER_PAGE_SIZE = 25;
 
 function MerchantOrders({
+  initialOrder,
   shopId,
   initialView,
 }: {
+  initialOrder?: string | undefined;
   shopId: string;
   initialView: OrderView | null;
 }) {
@@ -1584,7 +1562,7 @@ function MerchantOrders({
   const [today, setToday] = useState(initialView === "today");
   const [only, setOnly] = useState<HistoryStatus | null>(null);
   const [page, setPage] = useState(0);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialOrder ?? null);
   const counts = useQuery({
     queryKey: ["shop-orders", shopId, "counts", today],
     queryFn: async (): Promise<Partial<Record<MerchantOrderTab, number>>> => {
@@ -1677,7 +1655,9 @@ function MerchantOrders({
       ? "orders.none_new"
       : active === "progress"
         ? "orders.none_progress"
-        : "orders.no_history",
+        : today
+          ? "orders.empty_today"
+          : "orders.no_history",
   );
   const settling = totalPages !== undefined && page >= Math.max(totalPages, 1);
   return (
@@ -1943,10 +1923,15 @@ const ALL_DAY = "24/7";
 /** Opening hours as two time pickers + quick presets; stored as "08:00 – 20:00" (or "24/7"). */
 function HoursPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t } = useApp();
-  const m = value.match(/(\d{1,2}):(\d{2}).*?(\d{1,2}):(\d{2})/);
-  const norm = (h: string, mm: string) => `${h.padStart(2, "0")}:${mm}`;
-  const open = m ? norm(m[1]!, m[2]!) : "08:00";
-  const close = m ? norm(m[3]!, m[4]!) : "20:00";
+  const m = [...value.matchAll(/(\d{1,2}):(\d{2})\s*([ap]m)?/gi)];
+  const norm = ([, hour, minutes, suffix]: RegExpMatchArray) => {
+    const h = suffix
+      ? (Number(hour) % 12) + (suffix.toLowerCase() === "pm" ? 12 : 0)
+      : Number(hour);
+    return String(h).padStart(2, "0") + ":" + minutes;
+  };
+  const [open, close] = m.length >= 2 ? [norm(m[0]!), norm(m[1]!)] : ["08:00", "20:00"];
+  const options = [...new Set([...HOUR_OPTS, open, close])].sort();
   const allDay = value.trim() === ALL_DAY;
   const set = (o: string, c: string) => onChange(`${o} – ${c}`);
   const sel = "h-10 rounded-md border bg-card px-2 text-sm tabular-nums disabled:opacity-50";
@@ -1960,7 +1945,7 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
           value={open}
           onChange={(e) => set(e.target.value, close)}
         >
-          {HOUR_OPTS.map((h) => (
+          {options.map((h) => (
             <option key={h}>{h}</option>
           ))}
         </select>
@@ -1972,7 +1957,7 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
           value={close}
           onChange={(e) => set(open, e.target.value)}
         >
-          {HOUR_OPTS.map((h) => (
+          {options.map((h) => (
             <option key={h}>{h}</option>
           ))}
         </select>
@@ -1987,7 +1972,7 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
             key={o}
             type="button"
             onClick={() => set(o!, c!)}
-            className={`rounded-full border px-3 py-1 text-xs tabular-nums ${!allDay && open === o && close === c && m ? "border-primary bg-primary-soft text-primary" : "bg-card"}`}
+            className={`rounded-full border px-3 py-1 text-xs tabular-nums ${!allDay && open === o && close === c && m.length >= 2 ? "border-primary bg-primary-soft text-primary" : "bg-card"}`}
           >
             {o} – {c}
           </button>

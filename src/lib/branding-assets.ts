@@ -15,6 +15,8 @@ export const brandingAssets = {
   darkBackgroundLogo: asset("brand/bago-market-logo-horizontal-ivory.png", 1642, 324),
   icon: asset("brand/bago-market-app-icon-512.png", 512, 512),
   hero: {
+    centre: asset("hero/shopping-centre.webp", 600, 400),
+    gifts: asset("hero/shopping-gifts.webp", 768, 512),
     desktop: [
       asset("hero/desktop-1280.webp", 1280, 480),
       asset("hero/desktop-1920.webp", 1920, 720),

@@ -53,20 +53,28 @@ it("allows lookup only during wind-down and strips customer data", async () => {
   vi.stubEnv("GUEST_TRACKING_ENABLED", "true");
   vi.stubEnv("GUEST_CHECKOUT_SHOP_ID", "");
   expect((await send(order)).status).toBe(404);
-  rpc
-    .mockResolvedValueOnce({ data: true })
-    .mockResolvedValueOnce({
-      data: {
-        order_no: 17,
-        shop: { name: "Shop" },
-        items: [],
-        phone: "private",
-        address: "private",
-        recipient_name: "private",
-      },
-    });
+  rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({
+    data: {
+      order_no: 17,
+      shop: { name: "Shop" },
+      items: [],
+      phone: "private",
+      address: "private",
+      recipient_name: "private",
+    },
+  });
   const r = await send({ action: "find", code: order.code });
   expect(r.status).toBe(200);
-  expect(await r.text()).not.toContain("private");
+  const result = await r.text();
+  expect(result).not.toContain("private");
+  expect(result).not.toContain("orderNo");
   expect(JSON.stringify(rpc.mock.calls)).not.toContain(order.code);
+});
+
+it("rejects ordinary order numbers and malformed tracking tokens before lookup", async () => {
+  vi.stubEnv("GUEST_TRACKING_ENABLED", "true");
+  for (const code of ["17", "bad-code"]) {
+    expect((await send({ action: "find", code })).status).toBe(400);
+  }
+  expect(rpc).not.toHaveBeenCalled();
 });

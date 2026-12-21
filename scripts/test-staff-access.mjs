@@ -557,6 +557,103 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
     );
   }
   console.log("PASS private schema, RLS, table and function privileges");
+  if (process.argv.includes("--reports")) {
+    stage = "report migration";
+    sql(
+      content(
+        "supabase/migrations/" +
+          readdirSync(repo + "/supabase/migrations").find((f) => f.startsWith("20261114101231")),
+      )
+        .split("ALTER TABLE public.products ADD COLUMN shop_category_id")[0]
+        .split("GRANT SELECT")[0] +
+        "alter table products add column if not exists shop_category_id uuid;",
+    );
+    sql(content("supabase/pending/reporting.sql"));
+    stage = "latte";
+    const latte = sql(
+      "insert into products(shop_id,name,price,stock) values('" +
+        shopB +
+        "','Latte',5000,10) returning id",
+    );
+    sql(
+      "insert into shop_categories(shop_id,name) values('" +
+        shopB +
+        "','Coffee'); update products set shop_category_id=(select id from shop_categories limit 1) where id='" +
+        latte +
+        "';insert into product_costs(product_id,shop_id,cost_price,updated_by)values('" +
+        latte +
+        "','" +
+        shopB +
+        "',2400,'" +
+        ob.id +
+        "')",
+    );
+    const report = (op, args) => {
+      try {
+        return JSON.parse(
+          sql(
+            "set request.jwt.claim.sub='" +
+              ob.id +
+              "';set role authenticated;select public.shop_reporting('" +
+              shopB +
+              "','" +
+              op +
+              "','" +
+              JSON.stringify(args) +
+              "')",
+          ),
+        );
+      } catch (e) {
+        console.error(String(e.stderr).split("\n")[0]);
+        throw e;
+      }
+    };
+    report("open", { cash: 50000 });
+    const bill = {
+      items: [{ product_id: latte, quantity: 1 }],
+      payment: "cash",
+      cash: 5670,
+      expectedTotal: 5670,
+      key: "latte-single",
+      extras: { base: 5000, modifier: "Extra shot", amount: 1000, discount: 10, rate: 5 },
+    };
+    stage = "sale";
+    assert.equal(report("sell", bill).total, 5670);
+    assert.equal(report("sell", bill).replayed, true);
+    stage = "reconcile";
+    const range = { start: day, end: day };
+    const result = report("read", range);
+    assert.equal(result.sales.length, 1);
+    const [r] = result.sales;
+    assert.deepEqual(
+      [
+        r.net,
+        r.tax,
+        r.discount,
+        r.paid,
+        r.net - r.items[0].cost,
+        r.items[0].category,
+        r.actor,
+        r.method,
+        r.options.amount,
+        r.items[0].qty,
+      ],
+      [5400, 270, 600, 5670, 3000, "Coffee", ob.id, "cash", 1000, 1],
+    );
+    report("close", { id: r.shift, cash: 55670 });
+    assert.equal(report("read", range).shifts[0].expected, 55670);
+    assert.throws(() =>
+      sql(
+        "set request.jwt.claim.sub='" +
+          oa.id +
+          "';set role authenticated;select public.shop_reporting('" +
+          shopB +
+          "','read','{}')",
+      ),
+    );
+    sql(content("supabase/pending/reporting.rollback.sql"));
+    console.log("PASS isolated Latte sale, replay, ten dimensions, cash close and rollback");
+  }
   stage = "rollback";
   sql(content("supabase/pending/staff-access.rollback.sql"));
   assert.equal(sql("select count(*) from staff_access.members"), "4");

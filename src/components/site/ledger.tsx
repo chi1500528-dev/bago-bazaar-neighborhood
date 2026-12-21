@@ -1,0 +1,267 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useApp } from "@/lib/app-state";
+import { formatMMK } from "@/lib/domain/rules";
+import type { DayRange } from "@/lib/domain/reports";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { Extras } from "@/lib/domain/ticket";
+
+const names = {
+  en: [
+    "Sales summary",
+    "Sales by item",
+    "Sales by category",
+    "Sales by employee",
+    "Sales by payment type",
+    "Receipts",
+    "Sales by modifier",
+    "Discounts",
+    "Taxes",
+    "Shifts",
+  ],
+  my: [
+    "အရောင်းအနှစ်ချုပ်",
+    "ပစ္စည်းအလိုက်",
+    "အမျိုးအစားအလိုက်",
+    "ဝန်ထမ်းအလိုက်",
+    "ငွေပေးချေမှုအလိုက်",
+    "ပြေစာများ",
+    "ထပ်ဆောင်းပစ္စည်းအလိုက်",
+    "လျှော့ဈေးများ",
+    "အခွန်များ",
+    "အလုပ်ချိန်များ",
+  ],
+};
+type Line = {
+  name: string;
+  qty: number;
+  amount: number;
+  category: string | null;
+  cost: number | null;
+};
+type Ticket = {
+  paid: number;
+  net: number;
+  number: number;
+  discount: number | null;
+  tax: number | null;
+  method: string;
+  options: Extras | null;
+  actor: string | null;
+  cashier: string | null;
+  items: Line[];
+};
+type Shift = {
+  id: string;
+  opened: string;
+  closed: string | null;
+  opening: number;
+  expected: number | null;
+  counted: number | null;
+};
+type Snapshot = { sales: Ticket[]; online: Line[]; shifts: Shift[] };
+async function call(shop: string, op: string, args: object) {
+  const { data, error } = await (
+    supabase.rpc as unknown as (
+      name: string,
+      p: object,
+    ) => Promise<{ data: Snapshot; error: unknown }>
+  )("shop_reporting", { p_shop: shop, op, args });
+  if (error || !data) throw Error("Report unavailable");
+  return data;
+}
+export function useLedger(shop: string, range: DayRange) {
+  return useQuery({
+    queryKey: ["ledger", shop, range],
+    queryFn: () => call(shop, "read", range),
+    retry: false,
+  });
+}
+export function ReportMenu({ view, set }: { view: number; set: (n: number) => void }) {
+  const { lang, t } = useApp();
+  const list = names[lang === "my" ? "my" : "en"];
+  return (
+    <>
+      <select
+        className="h-11 w-full rounded-xl border bg-card px-3 lg:hidden"
+        aria-label={t("rep.tab")}
+        value={view}
+        onChange={(e) => set(Number(e.target.value))}
+      >
+        {list.map((x, i) => (
+          <option key={i} value={i}>
+            {x}
+          </option>
+        ))}
+      </select>
+      <nav aria-label={t("rep.tab")} className="hidden flex-wrap gap-1 lg:flex">
+        {list.map((x, i) => (
+          <Button
+            key={i}
+            variant={view === i ? "default" : "outline"}
+            size="sm"
+            aria-pressed={view === i}
+            onClick={() => set(i)}
+          >
+            {x}
+          </Button>
+        ))}
+      </nav>
+    </>
+  );
+}
+export function LedgerRows({
+  view,
+  data,
+  shop,
+  refresh,
+}: {
+  view: number;
+  data: Snapshot;
+  shop: string;
+  refresh: () => void;
+}) {
+  const { lang, t } = useApp(),
+    my = lang === "my",
+    money = (n: number) => formatMMK(n, lang);
+  const [cash, set] = useState(""),
+    [busy, lock] = useState(false),
+    [failed, error] = useState(false);
+  const active = data.shifts.find((s) => !s.closed);
+  async function shift() {
+    lock(true);
+    error(false);
+    try {
+      await call(shop, active ? "close" : "open", { cash: Number(cash), id: active?.id });
+      set("");
+      refresh();
+    } catch {
+      error(true);
+    } finally {
+      lock(false);
+    }
+  }
+  const unassigned = my ? "မသတ်မှတ်ထား" : "Unassigned";
+  const units = new Map<string, number>();
+  const sums = new Map<string, number>();
+  const add = (k: string, n: number) => sums.set(k, (sums.get(k) ?? 0) + n);
+  let known = true,
+    cost = 0,
+    net = 0;
+  const line = (l: Line, value: number) => {
+    if (l.cost === null) known = false;
+    else cost += l.cost * l.qty;
+    if (view === 1) {
+      add(l.name, value);
+      units.set(l.name, (units.get(l.name) ?? 0) + l.qty);
+    }
+    if (view === 2) add(l.category || unassigned, value);
+  };
+  for (const l of data.online) {
+    net += l.amount;
+    line(l, l.amount);
+  }
+  for (const s of data.sales) {
+    net += s.net;
+    const base = s.items.reduce((n, i) => n + i.amount, 0);
+    let left = s.net;
+    s.items.forEach((l, i) => {
+      const value = i === s.items.length - 1 ? left : Math.floor((l.amount * s.net) / base);
+      left -= value;
+      line(l, value);
+    });
+    if (view === 3)
+      add(
+        s.actor
+          ? (s.cashier ?? (my ? "ငွေကိုင်" : "Cashier")) + " · " + s.actor.slice(0, 8)
+          : unassigned,
+        s.net,
+      );
+    if (view === 4) add(t(("pay." + s.method) as "pay.cash"), s.paid);
+    if (view === 6 && s.options?.modifier) add(s.options.modifier, s.options.amount);
+    if (view === 7 && s.discount !== null)
+      add("#" + s.number + " · " + s.options?.discount + "%", s.discount);
+    if (view === 8 && s.tax !== null) add("#" + s.number + " · " + s.options?.rate + "%", s.tax);
+  }
+  if (view === 0 && net === 0) return null;
+  if (view === 0) {
+    add(my ? "အသားတင်ရောင်းအား" : "Net sales", net);
+    if (known) {
+      add(my ? "ရောင်းကုန်တန်ဖိုး" : "Recorded cost of goods", cost);
+      add(my ? "အကြမ်းအမြတ်" : "Gross profit", net - cost);
+    }
+  }
+  const rows = [...sums].sort((a, b) => b[1] - a[1]).slice(0, view === 1 ? 10 : undefined);
+  return (
+    <section className="surface space-y-3 p-4">
+      <h2 className="font-semibold">
+        {names[my ? "my" : "en"][view]}
+        {view === 1 ? " · Top 10" : ""}
+      </h2>
+      {view === 9 ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              className="max-w-48"
+              type="number"
+              min={0}
+              placeholder={my ? "ငွေသား (ကျပ်)" : "Cash (MMK)"}
+              value={cash}
+              onChange={(e) => set(e.target.value)}
+            />
+            <Button
+              disabled={busy || !cash || Number(cash) < 0 || !Number.isSafeInteger(Number(cash))}
+              onClick={shift}
+            >
+              {active
+                ? my
+                  ? "အလုပ်ချိန်ပိတ်"
+                  : "Close shift"
+                : my
+                  ? "အလုပ်ချိန်ဖွင့်"
+                  : "Open shift"}
+            </Button>
+          </div>
+          {failed && <p role="alert">{t("err.generic")}</p>}
+          {!data.shifts.length && <p>{my ? "အလုပ်ချိန်မှတ်တမ်း မရှိပါ" : "No shifts recorded"}</p>}
+          {data.shifts.map((s) => (
+            <div key={s.id} className="border-t py-2 text-sm tabular-nums">
+              {new Date(s.opened).toLocaleString(my ? "my-MM" : "en-GB", {
+                timeZone: "Asia/Yangon",
+              })}{" "}
+              · {my ? "အဖွင့်" : "Opening"} {money(s.opening)}
+              {s.expected !== null && s.counted !== null && (
+                <p>
+                  {my ? "ရှိရမည့်ငွေ" : "Expected"} {money(s.expected)} ·{" "}
+                  {my ? "ရေတွက်ငွေ" : "Counted"} {money(s.counted)} ·{" "}
+                  {my ? "ကွာခြားချက်" : "Difference"} {money(s.counted - s.expected)}
+                </p>
+              )}
+            </div>
+          ))}
+        </>
+      ) : (
+        rows.map(([name, n]) => (
+          <div
+            key={name}
+            className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-t pt-2 text-sm"
+          >
+            <span className="wrap-anywhere">
+              {name}
+              {view === 1 ? " × " + units.get(name) : ""}
+            </span>
+            <b className="tabular-nums">{money(n)}</b>
+          </div>
+        ))
+      )}
+      {((!rows.length && view !== 9) || (!known && view === 0)) && (
+        <p className="text-muted-foreground">
+          {my ? "မှတ်တမ်းမပြည့်စုံပါ" : "Not recorded or incomplete"}
+        </p>
+      )}
+      {view === 4 && <p>{my ? "ကောင်တာမှ လက်ခံရငွေ သီးသန့်" : "Counter POS collections only"}</p>}
+    </section>
+  );
+}

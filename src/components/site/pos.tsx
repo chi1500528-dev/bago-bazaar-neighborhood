@@ -1,3 +1,5 @@
+import { ShopTender } from "./shop-parts";
+import { amounts, validExtras } from "@/lib/domain/ticket";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -226,10 +228,19 @@ function PosSellSession({
     qRef.current = next;
     setQ(next);
   };
+  const blank = { modifier: "", amount: "", discount: "", rate: "" };
+  const [adjust, setAdjust] = useState(blank);
   const showPending = useCallback(
     (record: PendingPosSale) => {
       pending.current = record;
       lockRef.current = "uncertain";
+      const e = record.payload.extras;
+      setAdjust({
+        modifier: e?.modifier ?? "",
+        amount: String(e?.amount || ""),
+        discount: String(e?.discount ?? ""),
+        rate: String(e?.rate ?? ""),
+      });
       updateLines(record.lines);
       setMethod(record.payload.payment);
       setCash(record.payload.cash === null ? "" : String(record.payload.cash));
@@ -295,7 +306,19 @@ function PosSellSession({
     focusSearch();
   }, []);
 
-  const total = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
+  const base = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
+  const extras = {
+    base,
+    modifier: adjust.modifier.trim(),
+    amount: Number(adjust.amount),
+    discount: adjust.discount ? Number(adjust.discount) : null,
+    rate: adjust.rate ? Number(adjust.rate) : null,
+  };
+  const adjusted = lines.length > 0 && Object.values(adjust).some(Boolean);
+  const { total, discount, tax } = amounts({ ...extras, amount: lines.length ? extras.amount : 0 });
+  useEffect(() => {
+    if (!lines.length) setAdjust({ modifier: "", amount: "", discount: "", rate: "" });
+  }, [lines.length]);
   const received = method === "cash" && cash ? Number(cash) : null;
   const change = cashChange(method, total, received);
   const needle = q.trim().toLowerCase();
@@ -566,6 +589,7 @@ function PosSellSession({
       let record = pending.current;
       if (!record) {
         if (
+          !validExtras(extras) ||
           !Number.isSafeInteger(total) ||
           total <= 0 ||
           (received !== null && !Number.isSafeInteger(received))
@@ -581,6 +605,7 @@ function PosSellSession({
             payment: method,
             cash: received,
             expectedTotal: total,
+            ...(adjusted ? { extras } : {}),
             key: crypto.randomUUID(),
           },
           lines: draft,
@@ -663,10 +688,13 @@ function PosSellSession({
       }
       await release(record);
       if (!mounted.current) return;
+      setAdjust(blank);
       setDone({ id: data.sale_id, n: data.sale_number, change: data.change_due });
       updateLines([]);
       setCash("");
       setChanged([]);
+      for (const key of ["ledger", "rep-pos"])
+        void qc.invalidateQueries({ queryKey: [key, shopId] });
       qc.invalidateQueries({ queryKey: ["pos-day", shopId] });
       qc.invalidateQueries({ queryKey: ["pos-products", shopId] });
       qc.invalidateQueries({ queryKey: ["my-products", shopId] });
@@ -815,35 +843,45 @@ function PosSellSession({
         )}
       </div>
       <div className="shrink-0 space-y-3">
+        {lines.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-sm text-primary">
+              {lang === "my" ? "ထပ်ဆောင်း၊ လျှော့ဈေးနှင့် အခွန်" : "Modifier, discount and tax"}
+            </summary>
+            <div className="grid grid-cols-2 gap-2">
+              {(["modifier", "amount", "discount", "rate"] as const).map((k, i) => (
+                <label className="text-xs" key={k}>
+                  {
+                    (lang === "my"
+                      ? ["ထပ်ဆောင်းအမည်", "တန်ဖိုး (ကျပ်)", "လျှော့ဈေး %", "အခွန် %"]
+                      : ["Modifier", "Amount (MMK)", "Discount %", "Tax %"])[i]
+                  }
+                  <input
+                    className="block w-full rounded-md border bg-card p-2"
+                    type={i ? "number" : "text"}
+                    min={0}
+                    step={i > 1 ? "0.01" : "1"}
+                    disabled={locked}
+                    value={adjust[k]}
+                    onChange={(e) => setAdjust({ ...adjust, [k]: e.target.value })}
+                  />
+                </label>
+              ))}
+            </div>
+          </details>
+        )}
+        {adjusted && (
+          <div className="text-xs">
+            {validExtras(extras)
+              ? [adjust.modifier + " +" + extras.amount, "−" + discount, "+" + tax].join(" · ")
+              : t("err.generic")}
+          </div>
+        )}
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 border-y border-border/70 py-2.5">
           <span className="font-semibold">{t("pos.total")}</span>
           <b className="text-2xl tabular-nums text-price">{formatMMK(total, lang)}</b>
         </div>
-        <p id="pos-pay" tabIndex={-1} className="sr-only">
-          {t("pos.pay")}
-        </p>
-        <div
-          role="group"
-          aria-labelledby="pos-pay"
-          className="grid grid-cols-4 gap-1.5 md:grid-cols-2 lg:grid-cols-4"
-        >
-          {PAY_METHODS.map((m) => (
-            <Button
-              variant={method === m ? "default" : "outline"}
-              key={m}
-              type="button"
-              aria-pressed={method === m}
-              className="min-h-11 whitespace-normal rounded-xl px-1.5 text-sm font-medium"
-              disabled={locked}
-              onClick={() => {
-                setMethod(m);
-                if (m !== "cash") setCash("");
-              }}
-            >
-              {t(`pay.${m}` as TKey)}
-            </Button>
-          ))}
-        </div>
+        <ShopTender method={method} setMethod={setMethod} setCash={setCash} locked={locked} />
         {method === "cash" && (
           <div className="space-y-2">
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">

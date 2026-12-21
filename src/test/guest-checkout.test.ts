@@ -5,6 +5,7 @@ import {
   GUEST_OPEN_ORDER_LIMIT,
   guestContactErrors,
   guestOrderAllowed,
+  guestPhoneKey,
   guestStatusView,
 } from "@/lib/domain/guest-checkout";
 import { authReturnPath, shopChatReturn } from "@/lib/domain/auth-return";
@@ -99,4 +100,9 @@ it("returns to a shop or product only to reopen its chat", () => {
   expect(authReturnPath("/checkout")).toBe("/checkout");
   expect(authReturnPath("/orders")).toBe("/orders");
   expect(authReturnPath("/wishlist")).toBe("/wishlist");
+});
+
+it("groups equivalent Myanmar mobile numbers across checkout formats", () => {
+  for (const n of ["+95 9123456789", "00959123456789", "09 123456789"])
+    expect(guestPhoneKey(n)).toBe("09123456789");
 });

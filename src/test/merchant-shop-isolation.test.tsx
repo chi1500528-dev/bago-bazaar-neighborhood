@@ -224,7 +224,7 @@ it("offers Retry for an inventory failure and hides unrelated rows while a new s
   await waitFor(() => expect(mock.page).toHaveBeenCalledTimes(3));
   expect(screen.queryByText("Fixture kettle")).toBeNull();
   await act(() => finishSearch({ error: null, count: 0, data: [] }));
-  expect(await screen.findByText(translate("en", "product.empty"))).toBeVisible();
+  expect(await screen.findByText(translate("en", "pos.no_results"))).toBeVisible();
 });
 const shopA = shop("shop-a", "Shop A", "Address A");
 const shopB = shop("shop-b", "Shop B", "Address B");
@@ -234,10 +234,12 @@ async function editShop() {
   fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
 }
 it("views saved details, validates changes, cancels and retains a failed save until retry", async () => {
+  const record = {...shopA, opening_hours:"9:00 AM–9:00 PM"}; mock.lookup.mockResolvedValue({data:[record,shopB]});
   mount();
   expect(await screen.findByText("Address A")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   await editShop();
+  expect(screen.getByLabelText("Closes")).toHaveValue("21:00");
   const save = () => screen.getByRole("button", { name: "Save" });
   expect(save()).toBeDisabled();
   const name = screen.getByDisplayValue("Shop A");
@@ -254,9 +256,10 @@ it("views saved details, validates changes, cancels and retains a failed save un
   fireEvent.click(save());
   await waitFor(() => expect(mock.alert).toHaveBeenCalled());
   expect(screen.getByDisplayValue("New street")).toBeVisible();
-  mock.lookup.mockResolvedValue({ data: [{ ...shopA, address: "New street" }, shopB] });
+  mock.lookup.mockResolvedValue({ data: [{ ...record, address: "New street" }, shopB] });
   fireEvent.click(save());
   expect(await screen.findByText("New street")).toBeVisible();
+  expect(mock.update.mock.calls.at(-1)?.[1].opening_hours).toBe(record.opening_hours); expect(screen.getByText(record.opening_hours)).toBeVisible();
   for (const key of [
     "public_delivery_note",
     "public_pickup_note",
@@ -310,7 +313,7 @@ it("uses scanned input for shop inventory only and preserves manual input on can
   fireEvent.click(screen.getByText("Read barcode"));
   expect(input).toHaveValue("123456");
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(await screen.findByText(translate("en", "product.empty"))).toBeVisible();
+  expect(await screen.findByText(translate("en", "pos.no_results"))).toBeVisible();
   expect(mock.page).toHaveBeenLastCalledWith(
     "products",
     expect.arrayContaining([
@@ -474,6 +477,7 @@ it.each([
 ] as const)("opens the %s report and retries a failed request", async (channel, label) => {
   vi.mocked(Route.useSearch).mockReturnValue({ tab: "reports", channel });
   mount();
+  fireEvent.click(await screen.findByRole("button",{name:"Receipts"}));
   const tab = await screen.findByRole("tab", { name: translate("en", label), selected: true });
   expect(tab).toBeVisible();
   fireEvent.click(await screen.findByRole("button", { name: translate("en", "common.retry") }));

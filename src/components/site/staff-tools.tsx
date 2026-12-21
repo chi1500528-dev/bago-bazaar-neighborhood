@@ -1,15 +1,8 @@
+import { ShopTender, ShopTotals, ShopBubble, InventoryFigures } from "./shop-parts";
+import { ShopShell } from "./shop-shell";
+import { ShoppingIcon } from "./shopping-icon";
 import { useEffect, useState, useRef, type ReactNode } from "react";
-import {
-  ClipboardList,
-  Package,
-  Boxes,
-  ChartColumn,
-  MessagesSquare,
-  Store,
-  ListChecks,
-  RefreshCw,
-  Trash2,
-} from "lucide-react";
+import { Package, Boxes, BarChart3, Store, ListChecks, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,7 +20,6 @@ import {
   effectivePrice,
   merchantNextStatuses,
   yangonDay,
-  PAY_METHODS,
   cashChange,
   type PayMethod,
   type OrderStatus,
@@ -36,13 +28,21 @@ import {
 import { toast } from "sonner";
 
 const icons = {
-  orders: ClipboardList,
+  orders: () => (
+    <span className="[&_svg]:size-4">
+      <ShoppingIcon name="orders" />
+    </span>
+  ),
   manage: ListChecks,
   pos: Store,
   products: Package,
   stock: Boxes,
-  reports: ChartColumn,
-  chat: MessagesSquare,
+  reports: BarChart3,
+  chat: () => (
+    <span className="[&_svg]:size-4">
+      <ShoppingIcon name="chat" />
+    </span>
+  ),
 };
 export function StaffTools({
   shop,
@@ -58,31 +58,28 @@ export function StaffTools({
   const [tab, set] = useState<Tool>();
   const selected = tab && allowed.includes(tab) ? tab : allowed[0];
   if (!selected) return <p>{t("staff.none")}</p>;
+  const identity = (
+    <div className="wrap-anywhere">
+      <h1 className="font-semibold">{shop.shop}</h1>
+      <p className="text-sm text-muted-foreground">
+        {shop.name} · {t("staff.workspace")}
+      </p>
+    </div>
+  );
   return (
-    <>
-      <nav aria-label={t("staff.workspace")} className="flex gap-2 flex-wrap">
-        {allowed.map((k) => {
-          const Icon = icons[k];
-          return (
-            <Button
-              key={k}
-              variant={selected === k ? "default" : "outline"}
-              className="rounded-full min-h-11 h-auto whitespace-normal"
-              aria-pressed={selected === k}
-              onClick={() => set(k)}
-            >
-              <Icon />
-              {t(toolLabels[k])}
-            </Button>
-          );
-        })}
-      </nav>
+    <ShopShell<Tool>
+      active={selected}
+      tiles={allowed.map((id) => ({ id, icon: icons[id], label: t(toolLabels[id]), n: 0 }))}
+      Item={({ id, ...props }) => <button type="button" onClick={() => set(id)} {...props} />}
+      identity={identity}
+      header={<div className="mb-2 border-b pb-2 md:hidden">{identity}</div>}
+    >
       {selected === "orders" ? (
         children
       ) : (
         <Panel key={selected} tool={selected} shop={shop} account={account} />
       )}
-    </>
+    </ShopShell>
   );
 }
 
@@ -340,20 +337,12 @@ function Panel({
                 <strong className="text-lg text-price">
                   {t("pos.total")} · {amount(total)}
                 </strong>
-                <label>
-                  {t("pos.pay")}
-                  <select
-                    className="block w-full bg-card text-foreground rounded-xl border p-3"
-                    value={pay}
-                    onChange={(e) => method(e.target.value as PayMethod)}
-                  >
-                    {PAY_METHODS.map((m) => (
-                      <option key={m} value={m}>
-                        {t(`pay.${m}`)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <ShopTender
+                  method={pay}
+                  setMethod={method}
+                  setCash={receive}
+                  locked={busy || !!pending}
+                />
                 {pay === "cash" && (
                   <label>
                     {t("pos.received")}
@@ -418,21 +407,18 @@ function Panel({
                   />
                 </label>
                 <h3>{t("staff.sales")}</h3>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {(["pos", "online"] as const).map((k) => {
-                    const stats = query.data?.[k];
-                    return (
-                      stats && (
-                        <article key={k} className="surface grid gap-2 p-5">
-                          <h3>
-                            {t(k === "pos" ? "pos.tab" : "merchant.orders")} · {stats.count}
-                          </h3>
-                          <strong className="text-2xl text-price">{amount(stats.total)}</strong>
-                        </article>
-                      )
-                    );
-                  })}
-                </div>
+                {query.data?.pos && query.data?.online && (
+                  <ShopTotals
+                    a={{
+                      completed_total: query.data.pos.total,
+                      completed_count: query.data.pos.count,
+                    }}
+                    b={{
+                      merchandise_subtotal: query.data.online.total,
+                      completed_count: query.data.online.count,
+                    }}
+                  />
+                )}
               </>
             )}
             {tool === "manage" &&
@@ -481,10 +467,13 @@ function Panel({
                 {(visible as Product[]).map((p) => (
                   <article className="surface min-w-0 grid gap-3 p-4 wrap-anywhere" key={p.id}>
                     <h3 className="font-semibold">{p.name}</h3>
-                    {tool !== "stock" && (
-                      <p className="text-price font-semibold">{amount(effectivePrice(p))}</p>
-                    )}
-                    {tool !== "products" && <p>{t("pos.stock_n", { n: p.stock })}</p>}
+                    <div className="flex items-center justify-between [&_span]:pl-0">
+                      <InventoryFigures
+                        price={tool !== "stock"}
+                        stock={tool !== "products"}
+                        p={{ ...p, price: effectivePrice(p), sale_price: null }}
+                      />
+                    </div>
                     {tool === "pos" ? (
                       <Button
                         disabled={
@@ -600,23 +589,18 @@ function Panel({
                   </div>
                   <div className="grid gap-2">
                     {[...(visible as Message[])].reverse().map((msg) => (
-                      <p
+                      <ShopBubble
                         key={msg.id}
-                        className={
-                          "max-w-[85%] whitespace-pre-wrap wrap-anywhere rounded-2xl p-3 " +
-                          (msg.customer
-                            ? "bg-card justify-self-start"
-                            : "bg-primary-soft justify-self-end")
-                        }
+                        id={msg.id}
+                        mine={!msg.customer}
+                        at={msg.created_at}
+                        time={new Date(msg.created_at).toLocaleString(
+                          lang === "my" ? "my-MM" : "en-GB",
+                          { timeZone: "Asia/Yangon" },
+                        )}
                       >
                         {msg.body}
-                        <time className="block text-xs mt-2 text-muted-foreground">
-                          {new Date(msg.created_at).toLocaleString(
-                            lang === "my" ? "my-MM" : "en-GB",
-                            { timeZone: "Asia/Yangon" },
-                          )}
-                        </time>
-                      </p>
+                      </ShopBubble>
                     ))}
                   </div>
                   <form

@@ -1,3 +1,4 @@
+import { orderBaseline } from "./order-events";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -75,6 +76,7 @@ type OrderLite = {
   customer_id: string;
   status: string;
   recipient_name: string;
+  created_at: string;
   updated_at: string;
 };
 type Feed = {
@@ -83,6 +85,7 @@ type Feed = {
   convs: Conversation[];
   olderConvs: Conversation[];
   olderCheckedAt: number;
+  placements: { id: string; shop_id: string; created_at: string; order_no: number }[];
   orders: OrderLite[];
 };
 const recentCount = 100;
@@ -107,21 +110,52 @@ export function useNotifyFeed() {
         .eq("owner_id", me!)
         .setHeader("Authorization", authorization)
         .abortSignal(signal);
+      if (shops.error || !shops.data) throw shops.error ?? Error("Missing shops");
       const myShops = (shops.data ?? []).map((s) => s.id);
       let oq = supabase
         .from("orders")
-        .select("id, shop_id, customer_id, status, recipient_name, updated_at")
+        .select("id, shop_id, customer_id, status, recipient_name, created_at, updated_at")
         .order("updated_at", { ascending: false })
         .limit(100);
       oq = myShops.length
         ? oq.or(`customer_id.eq.${me},shop_id.in.(${myShops.join(",")})`)
         : oq.eq("customer_id", me!);
-      const [convs, orders] = await Promise.all([
+      const [convs, orders, latest] = await Promise.all([
         getConversationPage(token, null, { direction: "latest" }, signal, recentCount).catch(
           () => previous?.convs ?? [],
         ),
         oq.setHeader("Authorization", authorization).abortSignal(signal),
+        Promise.all(
+          myShops.map(async (shop) => {
+            // Stable placement order, independent of the status-change window.
+            const since = previous?.placements.find((p) => p.shop_id === shop)?.created_at;
+            const result: Feed["placements"] = [];
+            for (let offset = 0; ; offset += 100) {
+              let q = supabase
+                .from("orders")
+                .select("id,shop_id,created_at,order_no")
+                .eq("shop_id", shop);
+              if (since) q = q.gte("created_at", since);
+              const { data, error } = await q
+                .order("created_at", { ascending: false })
+                .order("id")
+                .range(offset, offset + 99)
+                .setHeader("Authorization", authorization)
+                .abortSignal(signal);
+              if (error || !data) throw error ?? Error("Missing placements");
+              result.push(...data);
+              if (
+                data.length < 100 ||
+                (!since &&
+                  !previous?.myShops.includes(shop) &&
+                  result[0]?.created_at !== result.at(-1)?.created_at)
+              )
+                return result;
+            }
+          }),
+        ),
       ]);
+      if (orders.error || !orders.data) throw orders.error ?? Error("Missing orders");
       const boundary = convs.at(-1);
       const latestIds = new Set(convs.map((row) => row.id));
       let olderCheckedAt = previous?.olderCheckedAt ?? 0;
@@ -152,6 +186,7 @@ export function useNotifyFeed() {
         convs,
         olderConvs,
         olderCheckedAt,
+        placements: latest.flat(),
         orders: (orders.data ?? []) as OrderLite[],
       };
     },
@@ -202,6 +237,7 @@ export function Notifier() {
   const { t } = useApp();
   const navigate = useNavigate();
   const feed = useNotifyFeed();
+  const baseline = useRef(orderBaseline());
   const prev = useRef<{ me: string; msg: Map<string, string>; ord: Map<string, string> } | null>(
     null,
   );
@@ -223,9 +259,14 @@ export function Notifier() {
 
   useEffect(() => {
     const f = feed.data;
-    if (!f) return;
+    if (!f) {
+      prev.current = null;
+      baseline.current = orderBaseline();
+      return;
+    }
     const msg = new Map(f.convs.map((c) => [c.id, c.last_message_at]));
     const ord = new Map(f.orders.map((o) => [o.id, o.status]));
+    const fresh = baseline.current(f.me, f.myShops, f.placements);
     const p = prev.current;
     prev.current = { me: f.me, msg, ord };
     if (!p || p.me !== f.me) return; // first load: no alerts for old items
@@ -252,15 +293,24 @@ export function Notifier() {
         sound ??= "message";
       }
     }
+    for (const o of f.placements) {
+      if (!fresh.delete(o.id)) continue;
+      toast.success(`${t("notify.new_order")} · ${"#" + o.order_no}`, {
+        action: {
+          label: t("notify.open"),
+          onClick: () =>
+            navigate({
+              to: "/merchant",
+              search: { tab: "orders", orderShop: o.shop_id, orderId: o.id },
+            }),
+        },
+      });
+      sound = "order";
+    }
     for (const o of f.orders) {
       const before = p.ord.get(o.id);
       const mine = f.myShops.includes(o.shop_id);
-      if (mine && before === undefined) {
-        toast.success(`${t("notify.new_order")} · ${o.recipient_name}`, {
-          action: { label: t("notify.open"), onClick: () => navigate({ to: "/merchant" }) },
-        });
-        sound = "order";
-      } else if (o.customer_id === f.me && !mine && before !== undefined && before !== o.status) {
+      if (o.customer_id === f.me && !mine && before !== undefined && before !== o.status) {
         toast(`${t("notify.order_update")}: ${t(`status.${o.status}` as "status.pending")}`, {
           action: {
             label: t("notify.open"),
