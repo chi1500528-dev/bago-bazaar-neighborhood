@@ -129,3 +129,18 @@ it("refuses a recovery from a different account", () => {
   expect(view.result.current.confirmPurchase({ ...order, accountId: "someone-else" })).toBe(false);
   expect(view.result.current.cart).toMatchObject([a, b]);
 });
+
+it("clears only the cart in use and leaves another account's cart alone", () => {
+  const other = { ...a, productId: "other", name: "Other account" };
+  localStorage.setItem("bm.cart.other-account", JSON.stringify([other]));
+  const view = openCart();
+  act(() => {
+    view.result.current.addToCart(a);
+    view.result.current.addToCart(b);
+  });
+  expect(view.result.current.cart).toHaveLength(2);
+  act(() => view.result.current.clearCart());
+  expect(view.result.current.cart).toEqual([]);
+  expect(openCart().result.current.cart).toEqual([]);
+  expect(JSON.parse(localStorage.getItem("bm.cart.other-account")!)).toMatchObject([other]);
+});

@@ -62,6 +62,18 @@ export function cartTotals(lines: CartLine[]) {
   return { subtotal, total: subtotal };
 }
 
+/**
+ * Cart numbers shown to customers: `lines` (distinct products) for the Cart title and every Cart
+ * badge, `units` for the summary and each shop's Checkout button, `shops` for the summary.
+ */
+export function cartCounts(lines: readonly Pick<CartLine, "shopId" | "quantity">[]) {
+  return {
+    lines: lines.length,
+    units: lines.reduce((n, line) => n + line.quantity, 0),
+    shops: new Set(lines.map((line) => line.shopId)).size,
+  };
+}
+
 /** Next statuses a merchant may set. Mirrors public.update_order_status. */
 export function merchantNextStatuses(status: OrderStatus, method: DeliveryMethod): OrderStatus[] {
   switch (status) {

@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Minus, Plus, Store, Trash2 } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import { useCartShop } from "@/lib/queries";
 import { useApp } from "@/lib/app-state";
-import { cartTotals, formatMMK, type CartLine } from "@/lib/domain/rules";
+import { cartCounts, cartTotals, formatMMK, type CartLine } from "@/lib/domain/rules";
 import { EmptyState, MediaImg } from "@/components/site/bits";
 import { Button } from "@/components/ui/button";
+import { QtyStepper } from "@/components/site/qty-stepper";
+import { ShoppingIcon } from "@/components/site/shopping-icon";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({
@@ -21,7 +23,7 @@ export const Route = createFileRoute("/cart")({
 });
 
 function CartPage() {
-  const { t, cart } = useApp();
+  const { t, lang, cart } = useApp();
   if (cart.length === 0)
     return (
       <div className="py-10">
@@ -41,15 +43,44 @@ function CartPage() {
     lines.push(line);
     groups.set(line.shopId, lines);
   }
+  const counts = cartCounts(cart);
+  const row = "flex items-baseline justify-between gap-3 text-sm";
   return (
-    <div className="space-y-5 py-6">
-      <div>
-        <h1 className="mb-1 text-xl font-bold">{t("cart.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("cart.one_shop_hint")}</p>
+    <div className="mx-auto max-w-5xl space-y-3 pt-3 desk:pt-5">
+      <p className="text-xs leading-relaxed text-muted-foreground desk:text-sm">
+        {t("cart.one_shop_hint")}
+      </p>
+      <div className="grid items-start gap-3 desk:grid-cols-[minmax(0,1fr)_19rem] desk:gap-5">
+        <div className="min-w-0 space-y-3">
+          {Array.from(groups, ([shopId, lines]) => (
+            <ShopCart key={shopId} shopId={shopId} cart={lines} />
+          ))}
+        </div>
+        {/* Information only: every shop is checked out with its own button. */}
+        <aside
+          aria-label={t("cart.summary")}
+          className="hidden space-y-2 rounded-2xl border border-hairline bg-card p-4 desk:sticky desk:top-[calc(var(--shell-header-height)+1rem)] desk:block"
+        >
+          <h2 className="text-base font-bold text-heading">{t("cart.summary")}</h2>
+          <p className={row}>
+            <span className="text-muted-foreground">{t("cart.shop_count")}</span>
+            <span className="tabular-nums">{t("cart.n_shops", { n: counts.shops })}</span>
+          </p>
+          <p className={row}>
+            <span className="text-muted-foreground">{t("cart.unit_count")}</span>
+            <span className="tabular-nums">{t("cart.n_units", { n: counts.units })}</span>
+          </p>
+          <p className={row + " border-t border-hairline pt-2 font-bold"}>
+            <span>{t("cart.value")}</span>
+            <span className="text-lg tabular-nums text-price">
+              {formatMMK(cartTotals(cart).subtotal, lang)}
+            </span>
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t("cart.per_shop_note")}
+          </p>
+        </aside>
       </div>
-      {Array.from(groups, ([shopId, lines]) => (
-        <ShopCart key={shopId} shopId={shopId} cart={lines} />
-      ))}
     </div>
   );
 }
@@ -58,109 +89,118 @@ function ShopCart({ shopId, cart }: { shopId: string; cart: CartLine[] }) {
   const { t, lang, setQty, removeLine } = useApp();
   const shop = useCartShop(shopId);
   const totals = cartTotals(cart);
+  const units = cartCounts(cart).units;
   return (
     <section
       aria-label={shop.data?.name}
-      className="grid gap-3 border-t pt-5 first-of-type:border-0 first-of-type:pt-0 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6"
+      className="overflow-hidden rounded-2xl border border-hairline bg-card"
     >
-      <div className="min-w-0">
-        {shop.isLoading && <p>{t("common.loading")}</p>}
-        {shop.isSuccess && !shop.data && <p role="alert">{t("checkout.shop_unavailable")}</p>}
-        {shop.data && (
-          <Link
-            to="/shops/$slug"
-            params={{ slug: shop.data.slug }}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-border/60 bg-sage/60 p-3 hover:border-primary/40"
-          >
-            <Store className="size-5 shrink-0 text-primary" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs text-muted-foreground">{t("cart.from_shop")}</span>
-              <span className="block truncate font-medium">{shop.data.name}</span>
-            </span>
-          </Link>
+      <div className="flex min-h-12 min-w-0 items-center gap-2 border-b border-hairline px-3 desk:px-4">
+        <span className="shrink-0 text-primary [&_svg]:size-[18px]">
+          <ShoppingIcon name="shop" />
+        </span>
+        {shop.isLoading && <p className="text-sm">{t("common.loading")}</p>}
+        {shop.isSuccess && !shop.data && (
+          <p role="alert" className="text-sm">
+            {t("checkout.shop_unavailable")}
+          </p>
         )}
         {shop.isError && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm" role="alert">
+          <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
             <span className="text-destructive">{t("common.error")}</span>
             <Button variant="outline" size="sm" onClick={() => void shop.refetch()}>
               {t("common.retry")}
             </Button>
           </div>
         )}
-        <ul className="mt-3 divide-y rounded-2xl border bg-card">
-          {cart.map((l) => (
-            <li key={l.productId} className="flex gap-3 p-3">
+        {shop.data && (
+          <>
+            <h2 className="min-w-0 flex-1 truncate text-sm font-bold text-heading desk:text-base">
+              {shop.data.name}
+            </h2>
+            <Link
+              to="/shops/$slug"
+              params={{ slug: shop.data.slug }}
+              className="inline-flex min-h-11 shrink-0 items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
+            >
+              {t("product.visit_shop")}
+              <ChevronRight aria-hidden className="size-3.5" />
+            </Link>
+          </>
+        )}
+      </div>
+      <ul className="divide-y divide-hairline">
+        {cart.map((l) => (
+          <li
+            key={l.productId}
+            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 desk:px-4"
+          >
+            <Link
+              to="/p/$id"
+              params={{ id: l.productId }}
+              tabIndex={-1}
+              aria-hidden
+              className="row-span-2 desk:row-span-1"
+            >
               <MediaImg
                 path={l.image}
-                alt={l.name}
-                className="size-16 shrink-0 rounded-md sm:size-20"
+                alt=""
+                className="size-14 shrink-0 rounded-xl border border-hairline bg-surface object-contain desk:size-16"
               />
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <Link
-                  to="/p/$id"
-                  params={{ id: l.productId }}
-                  className="line-clamp-2 text-sm font-medium"
-                >
-                  {l.name}
-                </Link>
-                <span className="text-sm font-bold tabular-nums text-price">
-                  {formatMMK(l.unitPrice, lang)}
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    × {l.quantity} = {formatMMK(l.unitPrice * l.quantity, lang)}
-                  </span>
-                </span>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center rounded-md border">
-                    <button
-                      className="grid size-10 place-items-center"
-                      onClick={() => setQty(l.productId, l.quantity - 1)}
-                      aria-label={t("pos.decrease")}
-                    >
-                      <Minus className="size-4" />
-                    </button>
-                    <span className="w-8 text-center text-sm">{l.quantity}</span>
-                    <button
-                      className="grid size-10 place-items-center"
-                      onClick={() => setQty(l.productId, l.quantity + 1)}
-                      aria-label={t("pos.increase")}
-                    >
-                      <Plus className="size-4" />
-                    </button>
-                  </div>
-                  <button
-                    onClick={() => removeLine(l.productId)}
-                    className="flex min-h-11 items-center gap-1 px-2 text-xs text-muted-foreground hover:text-destructive"
-                  >
-                    <Trash2 className="size-4" />
-                    {t("cart.remove")}
-                  </button>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <aside className="surface h-fit space-y-3 p-5 lg:sticky lg:top-24">
-        <h2 className="font-bold">{t("checkout.summary")}</h2>
-        <div className="flex justify-between text-sm">
-          <span>{t("cart.subtotal")}</span>
-          <span className="font-medium">{formatMMK(totals.subtotal, lang)}</span>
+            </Link>
+            <div className="col-span-2 min-w-0 desk:col-span-1">
+              <Link
+                to="/p/$id"
+                params={{ id: l.productId }}
+                title={l.name}
+                className="block truncate text-sm font-medium hover:text-primary"
+              >
+                {l.name}
+              </Link>
+              <p className="hidden text-sm font-bold tabular-nums text-price desk:block">
+                {formatMMK(l.unitPrice, lang)}
+              </p>
+            </div>
+            <p className="min-w-0 truncate text-sm font-bold tabular-nums text-price desk:hidden">
+              {formatMMK(l.unitPrice, lang)}
+            </p>
+            <div className="flex items-center gap-1">
+              <QtyStepper
+                value={l.quantity}
+                max={l.stock}
+                onChange={(next) => setQty(l.productId, next)}
+              />
+              <button
+                type="button"
+                onClick={() => removeLine(l.productId)}
+                aria-label={t("cart.remove") + " · " + l.name}
+                className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <Trash2 aria-hidden className="size-4" />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="flex min-w-0 items-center justify-between gap-3 border-t border-hairline bg-primary-soft/50 px-3 py-2.5 desk:px-4">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{t("cart.shop_subtotal")}</p>
+          <p className="truncate text-base font-bold tabular-nums text-heading">
+            {formatMMK(totals.subtotal, lang)}
+          </p>
         </div>
-        {shop.data?.offers_delivery && (
-          <p className="text-xs text-muted-foreground">{t("cart.delivery_fee_note")}</p>
-        )}
         {shop.data && (
-          <Button asChild size="lg" className="w-full">
+          <Button asChild className="h-10 shrink-0 rounded-full px-4 text-sm font-bold">
             <Link
               to="/checkout"
               search={{ shop: shopId }}
               aria-label={t("cart.checkout") + " · " + shop.data.name}
             >
-              {t("cart.checkout")}
+              {t("cart.checkout_n", { n: units })}
             </Link>
           </Button>
         )}
-      </aside>
+      </div>
     </section>
   );
 }

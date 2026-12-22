@@ -1,3 +1,14 @@
+import {
+  CheckoutCard,
+  ItemsCard,
+  MethodSwitch,
+  PayableTotal,
+  PaymentCards,
+  TotalsCard,
+} from "@/components/site/checkout-section";
+import { paymentAvailable, type PaymentChoice } from "@/lib/domain/checkout";
+import { StickyActionBar } from "@/components/site/bits";
+import { Label } from "@/components/ui/label";
 import { Choice } from "@/components/ui/choice";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -189,6 +200,8 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
     [error, setError] = useState(""),
     [number, setNumber] = useState<number>();
   const [tracking, setTracking] = useState(false);
+  // Shown choice only: anything but COD blocks placing the order and nothing about it is sent.
+  const [pay, setPay] = useState<PaymentChoice>("cod");
   const request = useRef<{ code: string; intent: OrderIntent } | null>(null);
   const lines = cart.filter((l) => l.shopId === shopId);
   const mode = method ?? (shop.data?.offers_pickup ? "pickup" : "delivery");
@@ -324,86 +337,97 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
     }
     setBusy(false);
   };
+  const total = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+  const units = lines.reduce((sum, l) => sum + l.quantity, 0);
+  const locked = busy || !!request.current;
+  const blocked = busy || !paymentAvailable(pay);
+  const placeLabel = busy
+    ? t("common.loading")
+    : request.current
+      ? t("common.retry")
+      : t("checkout.place");
+  const items = (
+    <ItemsCard
+      shopName={s.name}
+      lines={lines}
+      note={t(mode === "delivery" ? "shop.delivery" : "shop.pickup")}
+    />
+  );
   return (
-    <section className={panel}>
-      <h1 className="text-xl font-bold">
-        {t("checkout.title")} · {s.name}
-      </h1>
-      {lines.map((l) => (
-        <p key={l.productId} className="flex justify-between gap-3">
-          <span>
-            {l.name} × {l.quantity}
-          </span>
-          <span>{formatMMK(l.unitPrice * l.quantity, lang)}</span>
-        </p>
-      ))}
-      <strong className="block text-price">
-        {t("cart.total")} ·{" "}
-        {formatMMK(
-          lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0),
-          lang,
-        )}
-      </strong>
-      <p className="text-sm text-muted-foreground">{t("checkout.payment_cod")}</p>
-      <form
-        autoComplete="off"
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <fieldset disabled={busy || !!request.current} className="min-w-0 space-y-3">
-          <label className="block">
-            {t("checkout.method")}
-            <Choice
-              aria-label={t("checkout.method")}
-              className="min-h-11 w-full rounded-xl border bg-surface px-3"
-              value={mode}
-              onValueChange={(v) => setMethod(v as DeliveryMethod)}
-            >
-              {s.offers_pickup && <option value="pickup">{t("shop.pickup")}</option>}
-              {s.offers_delivery && <option value="delivery">{t("shop.delivery")}</option>}
-            </Choice>
-          </label>
-          <label className="block">
-            {t("guest.name")}
-            <Input
-              className="h-11"
-              required
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <label className="block">
-            {t("guest.phone")}
-            <Input
-              className="h-11"
-              type="tel"
-              required
-              maxLength={30}
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </label>
-          {mode === "delivery" && (
-            <>
-              <label className="block">
-                {t("guest.address")}
+    <form
+      autoComplete="off"
+      className="mx-auto grid max-w-5xl items-start gap-3 pt-3 desk:grid-cols-[minmax(0,1fr)_20rem] desk:gap-5 desk:pt-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (paymentAvailable(pay)) void submit();
+      }}
+    >
+      <div className="desk:hidden">{items}</div>
+      <div className="min-w-0 space-y-3">
+        <fieldset disabled={locked} className="min-w-0 space-y-3">
+          <MethodSwitch
+            value={mode}
+            offers={{ delivery: s.offers_delivery, pickup: s.offers_pickup }}
+            onChange={setMethod}
+          />
+          <CheckoutCard title={t(mode === "delivery" ? "checkout.address" : "checkout.contact")}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="guest-name">{t("guest.name")}</Label>
                 <Input
+                  id="guest-name"
                   className="h-11"
                   required
-                  maxLength={500}
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  maxLength={100}
+                  placeholder={t("ph.name")}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                 />
-              </label>
-              <p>{t("cart.delivery_fee_note")}</p>
-            </>
-          )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="guest-phone">{t("guest.phone")}</Label>
+                <Input
+                  id="guest-phone"
+                  className="h-11"
+                  type="tel"
+                  inputMode="tel"
+                  required
+                  maxLength={30}
+                  placeholder={t("ph.phone")}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
+              {mode === "delivery" ? (
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="guest-address">{t("guest.address")}</Label>
+                  <Input
+                    id="guest-address"
+                    className="h-11"
+                    required
+                    maxLength={500}
+                    placeholder={t("ph.address")}
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                  />
+                </div>
+              ) : (
+                <div className="rounded-xl bg-primary-soft p-3 text-sm sm:col-span-2">
+                  <p className="font-bold">{t("checkout.pickup_info")}</p>
+                  {s.address && <p>{s.address}</p>}
+                  {s.pickup_info && <p className="text-muted-foreground">{s.pickup_info}</p>}
+                  {s.phone && <p>{s.phone}</p>}
+                </div>
+              )}
+            </div>
+          </CheckoutCard>
+          <PaymentCards value={pay} onChange={setPay} pickup={mode === "pickup"} />
         </fieldset>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p role="alert" className="rounded-xl border border-destructive/40 bg-card p-3 text-sm">
+            {error}
+          </p>
+        )}
         {request.current && error && (
           <p className="break-all text-sm">
             {en ? "Save this private code before leaving" : "မထွက်မီ သီးသန့်ကုဒ်ကို သိမ်းထားပါ"}
@@ -411,12 +435,29 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
             {code}
           </p>
         )}
-        <Button className="min-h-11 w-full" disabled={busy}>
-          {busy ? t("common.loading") : request.current ? t("common.retry") : t("checkout.place")}
+        {receiptCode && request.current && <GuestOrders initial={receiptCode} />}
+        {!request.current && <SignIn shop={shopId} />}
+      </div>
+      <aside className="min-w-0 space-y-3 desk:sticky desk:top-[calc(var(--shell-header-height)+1rem)]">
+        <div className="hidden desk:block">{items}</div>
+        <TotalsCard units={units} total={total} delivery={mode === "delivery"}>
+          <Button
+            className="mt-3 hidden h-11 w-full rounded-full text-sm font-bold desk:inline-flex"
+            disabled={blocked}
+          >
+            {placeLabel}
+          </Button>
+        </TotalsCard>
+      </aside>
+      <StickyActionBar>
+        <PayableTotal total={total} />
+        <Button
+          className="h-11 min-w-0 max-w-[58%] shrink rounded-full px-5 text-sm font-bold"
+          disabled={blocked}
+        >
+          <span className="truncate">{placeLabel}</span>
         </Button>
-      </form>
-      {receiptCode && request.current && <GuestOrders initial={receiptCode} />}
-      {!request.current && <SignIn shop={shopId} />}
-    </section>
+      </StickyActionBar>
+    </form>
   );
 }

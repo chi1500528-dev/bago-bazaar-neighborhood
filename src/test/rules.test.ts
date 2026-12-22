@@ -76,3 +76,18 @@ describe("account & stock rules", () => {
     expect(_low({ stock: 3, is_active: false })).toBe(true);
   });
 });
+
+describe("cart counts", () => {
+  it("counts product lines for the title and badges, units for the summary and each shop", async () => {
+    const { cartCounts } = await import("@/lib/domain/rules");
+    const cart = [
+      { shopId: "A", quantity: 1 },
+      { shopId: "A", quantity: 2 },
+      { shopId: "B", quantity: 1 },
+    ];
+    expect(cartCounts(cart)).toEqual({ lines: 3, units: 4, shops: 2 });
+    expect(cartCounts(cart.filter((line) => line.shopId === "A")).units).toBe(3);
+    expect(cartCounts(cart.filter((line) => line.shopId === "B")).units).toBe(1);
+    expect(cartCounts([])).toEqual({ lines: 0, units: 0, shops: 0 });
+  });
+});

@@ -195,10 +195,9 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it("expands and focuses missing customer information without submitting an order", async () => {
+it("focuses missing customer information without submitting an order", async () => {
   const qc = mount();
   await screen.findByLabelText("Recipient name");
-  fireEvent.click(screen.getByRole("button", { name: "Customer information" }));
   fireEvent.click(screen.getAllByRole("button", { name: "Place order" })[0] as HTMLElement);
   await waitFor(() => expect(screen.getByLabelText("Recipient name")).toHaveFocus());
   expect(mock.rpc).not.toHaveBeenCalled();
@@ -599,4 +598,23 @@ it("fills untouched fields but preserves an edited name when the saved address a
   await waitFor(() => expect(screen.getByLabelText("Phone number")).toHaveValue("091111111"));
   expect(screen.getByLabelText("Recipient name")).toHaveValue("Edited");
   view.clear();
+});
+
+it("shows KBZPay and WavePay but only places an order with COD", async () => {
+  const qc = mount();
+  await screen.findByLabelText("Recipient name");
+  const place = () => screen.getAllByRole("button", { name: "Place order" })[0] as HTMLElement;
+  fireEvent.click(screen.getByRole("button", { name: /I'll pick it up/ }));
+  expect(place()).toBeEnabled();
+  for (const choice of ["KBZPay", "WavePay"]) {
+    fireEvent.click(screen.getByRole("radio", { name: choice }));
+    expect(screen.getByText(/Online payment is not available yet/)).toBeVisible();
+    expect(place()).toBeDisabled();
+    fireEvent.click(place());
+  }
+  expect(mock.rpc).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("radio", { name: /COD/ }));
+  expect(screen.queryByText(/Online payment is not available yet/)).toBeNull();
+  expect(place()).toBeEnabled();
+  qc.clear();
 });

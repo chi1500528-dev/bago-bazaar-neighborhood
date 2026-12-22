@@ -36,6 +36,8 @@ interface AppState {
   addToCart: (l: CartLine) => "ok" | "out_of_stock";
   setQty: (productId: string, qty: number) => void;
   removeLine: (productId: string) => void;
+  /** Empties only the cart in use now (the guest cart, or this account's cart). */
+  clearCart: () => void;
   confirmPurchase: (intent: OrderIntent) => boolean;
 }
 
@@ -249,6 +251,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }),
         ),
       removeLine: (id) => updateCart((lines) => lines.filter((line) => line.productId !== id)),
+      clearCart: () => void updateCart((lines) => (lines.length ? [] : lines)),
       confirmPurchase: (intent) =>
         cartKey.current ===
           (intent.accountId === "guest" ? "bm.cart" : "bm.cart." + intent.accountId) &&

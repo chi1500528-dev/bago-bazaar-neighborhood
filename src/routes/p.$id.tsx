@@ -1,19 +1,13 @@
-import { categoriesQuery, productQuery, warm } from "@/lib/queries";
+import { productQuery, warm } from "@/lib/queries";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { ChevronRight, Minus, Plus, Store, ShoppingCart } from "lucide-react";
+import { ChevronRight, Store } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { discountPercent, effectivePrice, formatMMK } from "@/lib/domain/rules";
-import {
-  HistoryBackArrow,
-  EmptyState,
-  ErrorBox,
-  MediaImg,
-  StickyActionBar,
-} from "@/components/site/bits";
-import { CartLink } from "@/components/site/shell";
+import { EmptyState, ErrorBox, MediaImg, StickyActionBar } from "@/components/site/bits";
+import { QtyStepper } from "@/components/site/qty-stepper";
 import { useAddToCart } from "@/components/site/cards";
 import { ChatWithShop } from "@/components/site/chat";
 import { HeartButton } from "@/lib/wishlist";
@@ -51,12 +45,11 @@ function ProductPage() {
   const chatOpened = useCallback(() => {
     void navigate({ to: "/p/$id", params: { id }, search: {}, replace: true });
   }, [navigate, id]);
-  const { t, lang, pick } = useApp();
+  const { t, lang } = useApp();
   const { add } = useAddToCart();
   const [img, setImg] = useState(0);
   const [qty, setQty] = useState(1);
   const q = useQuery(productQuery(id));
-  const categories = useQuery(categoriesQuery);
   if (q.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   if (q.isError) return <ErrorBox onRetry={() => q.refetch()} />;
@@ -67,186 +60,156 @@ function ProductPage() {
         <EmptyState text={t("product.not_found")} />
       </div>
     );
-  const category = categories.data?.find((category) => category.id === p.category_id);
   const off = discountPercent(p);
   const out = p.stock <= 0;
-  const returnToShop = () =>
-    void navigate({ to: "/shops/$slug", params: { slug: p.shops.slug }, search: {} });
+  const card = "rounded-2xl border border-hairline bg-card";
+  const addLabel = out ? t("product.out_of_stock") : t("product.add_to_cart");
 
   return (
-    <div className="product-detail grid grid-cols-[minmax(0,1fr)] items-start gap-3 pb-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8 md:pt-5">
-      <div className="sticky-controls flex items-center justify-between gap-2 md:hidden">
-        <HistoryBackArrow to="/" fallback={returnToShop} showLabel />
-        {category && (
-          <Link
-            to="/categories"
-            search={{ category: category.slug }}
-            className="flex min-h-11 min-w-0 items-center break-words text-sm text-muted-foreground"
-          >
-            {pick(category.name_my, category.name_en)}
-          </Link>
-        )}
-        <CartLink />
-      </div>
-      <div className="min-w-0 space-y-3 md:sticky md:top-[calc(var(--shell-header-height)+1rem)]">
-        <div className="relative h-[clamp(12rem,28svh,18rem)] w-full max-w-full overflow-hidden rounded-2xl border border-hairline bg-surface p-2 md:aspect-square md:h-auto">
-          {/* A cached image can finish before hydration. Keep the phone photo visible even then. */}
-          <MediaImg
-            path={p.images[img]}
-            alt={p.name}
-            className="size-full bg-surface object-contain max-md:opacity-100"
-            eager
-          />
-          <HeartButton productId={p.id} className="absolute right-3 top-3 size-11" />
-        </div>
-        {p.images.length > 1 && (
-          <div className="storefront-scroll flex gap-2 overflow-x-auto pb-1">
-            {p.images.map((im, i) => (
-              <Button
-                variant="outline"
-                key={im}
-                aria-label={`${p.name} ${i + 1}`}
-                aria-pressed={i === img}
-                onClick={() => setImg(i)}
-                className={cn(
-                  "size-16 shrink-0 overflow-hidden rounded-xl border-2 p-1",
-                  i === img ? "border-primary" : "border-transparent",
-                )}
-              >
-                <MediaImg path={im} alt="" className="size-full object-contain" />
-              </Button>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="min-w-0 space-y-3 md:space-y-4">
-        <nav
-          aria-label={t("product.breadcrumb")}
-          className="hidden min-w-0 flex-wrap items-center gap-1.5 text-xs leading-relaxed text-muted-foreground md:flex"
-        >
-          <Link to="/" className="inline-flex min-h-11 items-center hover:text-primary">
-            {t("nav.home")}
-          </Link>
-          <ChevronRight aria-hidden className="size-3 shrink-0" />
-          {category && (
-            <>
-              <Link
-                to="/categories"
-                search={{ category: category.slug }}
-                className="inline-flex min-h-11 items-center hover:text-primary"
-              >
-                {pick(category.name_my, category.name_en)}
-              </Link>
-              <ChevronRight aria-hidden className="size-3 shrink-0" />
-            </>
-          )}
-          <span aria-current="page" className="min-w-0 break-words">
-            {p.name}
-          </span>
-        </nav>
-        <div className="flex min-w-0 items-start gap-1">
-          <div className="hidden md:contents">
-            <HistoryBackArrow to="/" fallback={returnToShop} />
-          </div>
-          <h1 className="min-w-0 break-words text-xl font-bold leading-relaxed text-heading md:text-3xl">
-            {p.name}
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-baseline gap-3">
-          <span className="text-2xl font-bold tabular-nums text-price md:text-3xl">
-            {formatMMK(effectivePrice(p), lang)}
-          </span>
-          {off > 0 && (
-            <>
-              <span className="text-muted-foreground tabular-nums line-through">
-                {formatMMK(p.price, lang)}
-              </span>
-              <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
+    <div className="product-detail mx-auto max-w-6xl pt-3 desk:pt-4">
+      <nav
+        aria-label={t("product.breadcrumb")}
+        className="mb-3 hidden min-w-0 items-center gap-1.5 text-xs leading-relaxed text-muted-foreground desk:flex"
+      >
+        <Link to="/" className="shrink-0 hover:text-primary">
+          {t("nav.home")}
+        </Link>
+        <span aria-hidden>/</span>
+        <span aria-current="page" className="min-w-0 truncate font-semibold text-foreground">
+          {p.name}
+        </span>
+      </nav>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-5 desk:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] desk:gap-6">
+        <div className="min-w-0 space-y-2 md:sticky md:top-[calc(var(--shell-header-height)+1rem)]">
+          <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-hairline bg-surface p-2">
+            {/* A cached image can finish before hydration. Keep the phone photo visible even then. */}
+            <MediaImg
+              path={p.images[img]}
+              alt={p.name}
+              className="size-full bg-surface object-contain max-md:opacity-100"
+              eager
+            />
+            {off > 0 && (
+              <span className="absolute left-3 top-3 rounded-full bg-gold px-2.5 py-0.5 text-xs font-bold leading-relaxed text-gold-foreground">
                 -{off}%
               </span>
-            </>
+            )}
+            <HeartButton plain productId={p.id} className="absolute right-1.5 top-1.5 size-11" />
+          </div>
+          {p.images.length > 1 && (
+            <div className="storefront-scroll flex gap-2 overflow-x-auto pb-1">
+              {p.images.map((im, i) => (
+                <Button
+                  variant="outline"
+                  key={im}
+                  aria-label={`${p.name} ${i + 1}`}
+                  aria-pressed={i === img}
+                  onClick={() => setImg(i)}
+                  className={cn(
+                    "size-14 shrink-0 overflow-hidden rounded-xl border-2 p-1",
+                    i === img ? "border-primary" : "border-transparent",
+                  )}
+                >
+                  <MediaImg path={im} alt="" className="size-full object-contain" />
+                </Button>
+              ))}
+            </div>
           )}
         </div>
-        <p
-          className={cn(
-            "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-            out ? "bg-muted text-muted-foreground" : "bg-primary-soft text-primary",
+        <div className="flex min-w-0 flex-col gap-2.5 desk:gap-3">
+          <h1 className="min-w-0 break-words text-lg font-bold leading-relaxed text-heading desk:order-2 desk:text-2xl">
+            {p.name}
+          </h1>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 desk:order-3">
+            <span className="text-xl font-bold tabular-nums text-price desk:text-2xl">
+              {formatMMK(effectivePrice(p), lang)}
+            </span>
+            {off > 0 && (
+              <span className="text-sm tabular-nums text-muted-foreground line-through">
+                {formatMMK(p.price, lang)}
+              </span>
+            )}
+          </div>
+          <p
+            className={cn(
+              "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold leading-relaxed desk:order-1",
+              out ? "bg-muted text-muted-foreground" : "bg-primary-soft text-primary",
+            )}
+          >
+            <span
+              aria-hidden
+              className={cn("size-1.5 rounded-full", out ? "bg-muted-foreground" : "bg-success")}
+            />
+            {out ? t("product.out_of_stock") : t("product.in_stock")}
+          </p>
+          <Link
+            to="/shops/$slug"
+            params={{ slug: p.shops.slug }}
+            className={cn(card, "flex min-h-14 items-center gap-3 px-3 py-2 hover:border-primary/40 desk:order-5")}
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+              <Store aria-hidden className="size-[18px]" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs leading-relaxed text-muted-foreground">
+                {t("product.sold_by")}
+              </span>
+              <span className="block truncate text-sm font-bold text-heading" title={p.shops.name}>
+                {p.shops.name}
+              </span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-primary">
+              {t("product.visit_shop")}
+              <ChevronRight aria-hidden className="size-4" />
+            </span>
+          </Link>
+          {/* Quantity on its own on phones and tablets; with Chat and Add to Cart on desktop. */}
+          <div
+            className={cn(
+              card,
+              "min-h-14 flex-wrap items-center gap-3 px-3 py-2 desk:order-6",
+              out ? "hidden desk:flex" : "flex",
+            )}
+          >
+            {!out && (
+              <>
+                <span id="product-quantity" className="text-sm font-medium">
+                  {t("product.quantity")}
+                </span>
+                <span role="group" aria-labelledby="product-quantity" className="ml-auto desk:ml-0">
+                  <QtyStepper value={qty} max={p.stock} onChange={setQty} />
+                </span>
+              </>
+            )}
+            <span className="ml-auto hidden items-center gap-2 desk:flex">
+              <ChatWithShop
+                shopId={p.shops.id}
+                shopName={p.shops.name}
+                product={{ id: p.id, name: p.name }}
+                autoOpen={chat === 1}
+                onAutoOpened={chatOpened}
+                className="h-10 rounded-full px-4 text-sm"
+              />
+              <Button
+                className="h-10 rounded-full px-5 text-sm font-bold"
+                disabled={out}
+                onClick={() => add(p, qty)}
+              >
+                {addLabel}
+              </Button>
+            </span>
+          </div>
+          {p.description && (
+            <section className="border-t border-hairline pt-2.5 desk:order-4 desk:rounded-2xl desk:border desk:bg-card desk:px-4 desk:py-3">
+              <h2 className="mb-1 text-sm font-bold text-heading desk:text-base">
+                {t("product.details")}
+              </h2>
+              <p className="max-w-prose whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
+                {p.description}
+              </p>
+            </section>
           )}
-        >
-          <span
-            aria-hidden
-            className={cn("size-1.5 rounded-full", out ? "bg-muted-foreground" : "bg-success")}
-          />
-          {out ? t("product.out_of_stock") : t("product.in_stock")}
-        </p>
-        <Link
-          to="/shops/$slug"
-          params={{ slug: p.shops.slug }}
-          className="surface flex min-h-14 items-center gap-3 p-3 hover:border-primary/40"
-        >
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sage text-primary">
-            <Store className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1 text-sm">
-            <span className="block text-xs text-muted-foreground">{t("product.sold_by")}</span>
-            <span className="block break-words font-medium">{p.shops.name}</span>
-          </div>
-          <span className="inline-flex max-w-[35%] shrink-0 items-center gap-1 text-xs font-medium leading-relaxed text-primary">
-            {t("product.visit_shop")}
-            <ChevronRight className="size-4" />
-          </span>
-        </Link>
-        {!out && (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm">{t("product.quantity")}</span>
-            <div className="flex items-center rounded-xl border bg-surface">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setQty((x) => Math.max(1, x - 1))}
-                aria-label={t("pos.decrease")}
-              >
-                <Minus className="size-4" />
-              </Button>
-              <span className="w-10 text-center font-medium tabular-nums">{qty}</span>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setQty((x) => Math.min(p.stock, x + 1))}
-                aria-label={t("pos.increase")}
-              >
-                <Plus className="size-4" />
-              </Button>
-            </div>
-          </div>
-        )}
-        <Button
-          size="lg"
-          className="hidden min-h-12 w-full md:inline-flex"
-          disabled={out}
-          onClick={() => add(p, qty)}
-        >
-          <ShoppingCart aria-hidden className="size-5" />
-          {out ? t("product.out_of_stock") : t("product.add_to_cart")}
-        </Button>
-        <ChatWithShop
-          shopId={p.shops.id}
-          shopName={p.shops.name}
-          product={{ id: p.id, name: p.name }}
-          autoOpen={chat === 1}
-          onAutoOpened={chatOpened}
-          className="hidden min-h-12 w-full rounded-xl md:inline-flex"
-        />
-        {p.description && (
-          <section className="border-t pt-4">
-            <h2 className="mb-3 text-lg font-bold text-heading md:text-2xl">
-              {t("product.details")}
-            </h2>
-            <p className="max-w-prose whitespace-pre-line break-words text-sm leading-relaxed">
-              {p.description}
-            </p>
-          </section>
-        )}
+        </div>
       </div>
       <StickyActionBar>
         <ChatWithShop
@@ -256,16 +219,15 @@ function ProductPage() {
           product={{ id: p.id, name: p.name }}
           className="size-11 shrink-0 text-primary"
         />
-        <span className="min-w-0 flex-1 wrap-anywhere text-base font-bold tabular-nums text-price sm:text-lg">
+        <span className="min-w-0 flex-1 truncate text-base font-bold tabular-nums text-price sm:text-lg">
           {formatMMK(effectivePrice(p) * (out ? 1 : qty), lang)}
         </span>
         <Button
-          size="lg"
-          className="h-auto min-h-12 min-w-0 max-w-[55%] shrink whitespace-normal break-words px-4 text-sm leading-relaxed"
+          className="h-11 min-w-0 max-w-[55%] shrink rounded-full px-5 text-sm font-bold"
           disabled={out}
           onClick={() => add(p, qty)}
         >
-          {out ? t("product.out_of_stock") : t("product.add_to_cart")}
+          <span className="truncate">{addLabel}</span>
         </Button>
       </StickyActionBar>
     </div>

@@ -144,3 +144,11 @@ export function orderRejection(
     ? reason
     : null;
 }
+
+/** Payment choices shown at Checkout. Only cash on delivery / at pickup can place an order. */
+export const PAYMENT_CHOICES = ["cod", "kbz", "wave"] as const;
+export type PaymentChoice = (typeof PAYMENT_CHOICES)[number];
+/** KBZPay and WavePay are shown but not connected: an order may only be placed with COD. */
+export function paymentAvailable(choice: PaymentChoice) {
+  return choice === "cod";
+}

@@ -1,3 +1,5 @@
+import { FocusHeader, focusKindFor } from "./focus-header";
+import { cartCounts } from "@/lib/domain/rules";
 import { Choice } from "@/components/ui/choice";
 import { useStaffLanding, useStaffShops } from "@/lib/staff-access";
 import { Users } from "lucide-react";
@@ -257,7 +259,8 @@ function AccountMenu({
 
 export function CartLink() {
   const { cart, t } = useApp();
-  const n = cart.reduce((s, l) => s + l.quantity, 0);
+  // Cart badges count distinct product lines; units are shown in the Cart summary.
+  const n = cartCounts(cart).lines;
   return (
     <Link
       to="/cart"
@@ -427,7 +430,18 @@ export function Header({
   mobileHome?: boolean;
   workspace?: Workspace | "pending";
 } = {}) {
+  const focus = useRouterState({
+    select: (s) => focusKindFor(s.location.pathname, s.location.search as Record<string, unknown>),
+  });
   if (workspace !== "market") return <WorkspaceHeader workspace={workspace} />;
+  if (focus === "product")
+    return (
+      <>
+        <FocusHeader kind="product" />
+        <MarketHeader mobileHome={false} deskOnly />
+      </>
+    );
+  if (focus) return <FocusHeader kind={focus} />;
   return <MarketHeader mobileHome={mobileHome} />;
 }
 
@@ -446,7 +460,7 @@ function CategoryTitle({ slug }: { slug: string }) {
 const appIcon =
   "market-icon relative grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring max-[359px]:w-9";
 
-function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
+function MarketHeader({ mobileHome, deskOnly = false }: { mobileHome: boolean; deskOnly?: boolean }) {
   const { t, session } = useApp();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const tab = useRouterState({
@@ -489,7 +503,10 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
   return (
     <header
       ref={header}
-      className="site-header sticky top-0 z-40 border-b border-border/70 bg-surface"
+      className={cn(
+        "site-header sticky top-0 z-40 border-b border-border/70 bg-surface",
+        deskOnly && "hidden desk:block",
+      )}
       style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
     >
       <div className="customer-topbar home-logo-row container-page flex h-16 min-w-0 items-center gap-1 sm:gap-2 desk:gap-3 xl:gap-5">
@@ -605,7 +622,8 @@ export function BottomNav() {
   const shops = useRouterState({
     select: (s) => isDirectoryTab((s.location.search as { tab?: string }).tab),
   });
-  const n = cart.reduce((s, l) => s + l.quantity, 0);
+  // Cart badges count distinct product lines; units are shown in the Cart summary.
+  const n = cartCounts(cart).lines;
   const c = useUnreadCounts();
   const tabClass =
     "relative flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] font-semibold leading-tight text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:text-primary";
@@ -778,6 +796,11 @@ export function PageShell({ children }: { children: ReactNode }) {
   // Each workspace has its own navigation; shopping navigation stays on shopping pages.
   const workspace: Workspace | "pending" = unresolved ? "pending" : workspaceForPath(path, roles);
   const market = workspace === "market";
+  const focus = useRouterState({
+    select: (s) => focusKindFor(s.location.pathname, s.location.search as Record<string, unknown>),
+  });
+  // One-job screens (product, checkout, address form) have their own bottom action, no tabs.
+  const noTabs = market && !!focus && focus !== "cart";
   // These pages carry a search row under the logo row on phones and tablets.
   const searchRow = mobileHome || path === "/categories" || path === "/wishlist";
   // The Android app keeps the app-style layout at any width; the head script marks it before
@@ -792,6 +815,7 @@ export function PageShell({ children }: { children: ReactNode }) {
         "relative isolate flex min-h-screen min-w-0 flex-col bg-page-canvas print:bg-transparent",
         searchRow && "mobile-home-shell",
         market && "market-shell",
+        noTabs && "focus-shell",
         !market && "merchant-shell",
         (market || isShopPath(path)) && "shell-contain-y",
       )}
@@ -814,7 +838,7 @@ export function PageShell({ children }: { children: ReactNode }) {
       </main>
       {/* My Shop and Admin end with their own content: no Marketplace footer or shopping tabs. */}
       {market && <Footer />}
-      {market && <BottomNav />}
+      {market && !noTabs && <BottomNav />}
     </div>
   );
 }

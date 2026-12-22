@@ -1,3 +1,4 @@
+import { cartCounts } from "@/lib/domain/rules";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Check, Globe, Monitor, Moon, Sun } from "lucide-react";
@@ -122,7 +123,7 @@ function Badge({ n }: { n: number }) {
 }
 export function DesktopUtilities({ children, saved }: { children: ReactNode; saved: number }) {
   const { cart, t } = useApp();
-  const count = cart.reduce((n, line) => n + line.quantity, 0);
+  const count = cartCounts(cart).lines;
   const { messages } = useUnreadCounts();
   return (
     <nav className="hidden shrink-0 items-center gap-2 desk:flex xl:gap-3">

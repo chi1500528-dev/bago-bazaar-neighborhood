@@ -691,13 +691,6 @@ html:lang(en) .homepage-hero-copy h1 {
     /* Leave room for the fixed bar and a small gap below the last action. */
     padding-bottom: calc(var(--bottom-nav-height) + 0.75rem);
   }
-  /* Only a loaded full product has its own purchase bar. Quick View stays in the shop. */
-  .page-main:has(.product-detail) {
-    --bottom-nav-height: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-  }
-  .page-main:has(.product-detail) ~ .marketplace-bottom-nav {
-    display: none;
-  }
 }
 /* Marketplace app-style shell: a full-width five-tab bar on phones, tablets and the Android app. */
 .market-shell {
@@ -707,6 +700,10 @@ html:lang(en) .homepage-hero-copy h1 {
 }
 .market-shell .page-main {
   padding-bottom: calc(var(--bottom-nav-height) + 0.75rem);
+}
+/* Product, Checkout and the address form have their own bottom action instead of the tabs. */
+.market-shell.focus-shell {
+  --bottom-nav-height: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 }
 .marketplace-bottom-nav {
   border-top: 1px solid var(--hairline);

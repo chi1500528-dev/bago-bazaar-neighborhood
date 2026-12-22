@@ -249,13 +249,13 @@ export function StatusBadge({
   );
 }
 
-/** Phone-only action bar pinned just above the bottom tab menu. */
+/** App-style (phone, tablet, Android app) action bar pinned to the bottom edge. */
 export function StickyActionBar({ children }: { children: ReactNode }) {
   return (
     <>
-      <div className="h-24 md:hidden" aria-hidden />
-      <div className="pos-checkout-bar fixed inset-x-0 z-30 border-t bg-card/95 px-3 py-2.5 shadow-soft backdrop-blur md:hidden sm:px-4">
-        <div className="mx-auto flex min-w-0 max-w-full items-center gap-2 sm:gap-3">
+      <div className="h-20 desk:hidden" aria-hidden />
+      <div className="pos-checkout-bar fixed inset-x-0 z-30 border-t border-hairline bg-card px-3 py-2 desk:hidden sm:px-4">
+        <div className="mx-auto flex min-w-0 max-w-3xl items-center gap-2 sm:gap-3">
           {children}
         </div>
       </div>

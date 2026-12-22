@@ -5,10 +5,10 @@ import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Truck, Store } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import {
+  cartCounts,
   cartTotals,
   errorKey,
   formatMMK,
@@ -20,9 +20,11 @@ import {
   orderRecoveryKey,
   orderRecoveryPrefix,
   orderRejection,
+  paymentAvailable,
   parseOrderIntent,
   quoteCheckout,
   type OrderIntent,
+  type PaymentChoice,
 } from "@/lib/domain/checkout";
 import { townshipsQuery, useCartShop } from "@/lib/queries";
 import { addressesQueryKey, addressesTable, fetchAddresses, type Address } from "@/lib/addresses";
@@ -33,7 +35,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckoutSection } from "@/components/site/checkout-section";
+import {
+  CheckoutCard,
+  ItemsCard,
+  MethodSwitch,
+  PayableTotal,
+  PaymentCards,
+  TotalsCard,
+} from "@/components/site/checkout-section";
+import { addressTypeLabel } from "@/lib/domain/address";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/checkout")({
@@ -191,17 +201,9 @@ function CheckoutForAccount({
     readRecovery(accountId, scoped ? shopId : undefined),
   );
   const [revised, setRevised] = useState<CartLine[] | null>(null);
-  const [sections, setSections] = useState({
-    customer: null as boolean | null,
-    address: true,
-    note: false,
-    payment: false,
-    items: false,
-  });
-  const customerValid = !!form.name.trim() && /^[0-9+\-\s]{6,20}$/.test(form.phone.trim());
-  const toggle = (section: "customer" | "address" | "note" | "payment" | "items") =>
-    setSections((previous) => ({ ...previous, [section]: !(previous[section] ?? !customerValid) }));
   const [saveAddr, setSaveAddr] = useState(false);
+  // Shown choice only: nothing about it is sent, and anything but COD blocks placing the order.
+  const [pay, setPay] = useState<PaymentChoice>("cod");
   const [addrId, setAddrId] = useState<string | null>(null);
   const addrs = useQuery({
     queryKey: addressesQueryKey(session?.user.id),
@@ -260,7 +262,6 @@ function CheckoutForAccount({
 
   const showQuote = (lines: CartLine[]) => {
     setRevised(lines);
-    setSections((previous) => ({ ...previous, items: true }));
     toast.warning(t("checkout.price_review"));
   };
 
@@ -426,7 +427,7 @@ function CheckoutForAccount({
   };
 
   const submit = () => {
-    if (submitting.current || !s || recovery) return;
+    if (submitting.current || !s || recovery || !paymentAvailable(pay)) return;
     const e: { name?: string; phone?: string; address?: string; township?: string } = {};
     if (!form.name.trim()) e.name = t("checkout.required");
     if (!/^[0-9+\-\s]{6,20}$/.test(form.phone.trim())) e.phone = t("checkout.phone_invalid");
@@ -434,11 +435,6 @@ function CheckoutForAccount({
     if (method === "delivery" && !form.township) e.township = t("checkout.required");
     setErrors(e);
     if (Object.keys(e).length || !method) {
-      setSections((previous) => ({
-        ...previous,
-        ...(e.name || e.phone ? { customer: true } : {}),
-        ...(e.address || e.township ? { address: true } : {}),
-      }));
       const first = e.name ? "name" : e.phone ? "phone" : e.township ? "township" : "address";
       requestAnimationFrame(() => document.getElementById(first)?.focus());
       return;
@@ -514,62 +510,55 @@ function CheckoutForAccount({
     </div>
   );
 
+  const delivery = method === "delivery";
+  const units = cartCounts(displayLines).units;
+  const blocked = busy || !method || !paymentAvailable(pay);
+  const place = (className: string) => (
+    <Button className={className} disabled={blocked} onClick={submit}>
+      <span className="truncate">{busy ? t("checkout.placing") : placeLabel}</span>
+    </Button>
+  );
+  const items = (
+    <ItemsCard
+      shopName={s.name}
+      lines={displayLines}
+      {...(method ? { note: t(delivery ? "shop.delivery" : "shop.pickup") } : {})}
+    />
+  );
+
   return (
-    <div className="mx-auto grid max-w-[77rem] gap-6 py-6 lg:grid-cols-[1fr_22rem]">
-      <fieldset disabled={busy} className="min-w-0 space-y-6">
-        <h1 className="text-2xl font-bold">{t("checkout.title")}</h1>
-        <ol className="flex flex-wrap gap-3 text-sm">
-          <li className="text-muted-foreground">
-            <Link to="/cart">1 · {t("cart.title")}</Link>
-          </li>
-          <li aria-current="step" className="font-bold text-primary">
-            2 · {t("checkout.title")}
-          </li>
-          <li className="text-muted-foreground">3 · {t("shopping.complete")}</li>
-        </ol>
-        <p className="flex items-center gap-2 font-bold">
-          <Store className="size-5 text-primary" />
-          {s.name}
-        </p>
-        <section className="space-y-3">
-          <h2 className="font-semibold">{t("checkout.method")}</h2>
-          <p className="text-sm text-muted-foreground">{t("shopping.delivery_coverage")}</p>
+    <div className="mx-auto grid max-w-5xl items-start gap-3 pt-3 desk:grid-cols-[minmax(0,1fr)_20rem] desk:gap-5 desk:pt-5">
+      <div className="desk:hidden">{items}</div>
+      <fieldset disabled={busy} className="min-w-0 space-y-3">
+        <MethodSwitch
+          value={method}
+          offers={{ delivery: s.offers_delivery, pickup: s.offers_pickup }}
+          onChange={setMethod}
+        />
+        <CheckoutCard title={t(delivery ? "checkout.address" : "checkout.contact")}>
           <div className="grid gap-3 sm:grid-cols-2">
-            {(
-              [
-                ["delivery", Truck, s.offers_delivery],
-                ["pickup", Store, s.offers_pickup],
-              ] as const
-            ).map(([m, Icon, ok]) => (
-              <button
-                key={m}
-                disabled={!ok}
-                aria-pressed={method === m}
-                onClick={() => setMethod(m)}
-                className={cn(
-                  "surface flex min-h-16 items-start gap-3 rounded-2xl p-4 text-left transition-colors disabled:opacity-40",
-                  method === m && "border-primary ring-2 ring-primary/15",
-                )}
-              >
-                <Icon className="mt-0.5 size-5 text-primary" />
-                <span>
-                  <span className="block font-medium">
-                    {t(m === "delivery" ? "checkout.delivery" : "checkout.pickup")}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {m === "delivery" ? t("cart.delivery_fee_note") : s.name}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-        <CheckoutSection
-          title={t("checkout.customer")}
-          open={sections.customer ?? !customerValid}
-          onToggle={() => toggle("customer")}
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
+            {delivery && (addrs.data ?? []).length > 0 && (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>{t("addr.saved")}</Label>
+                <div className="flex flex-wrap gap-2">
+                  {(addrs.data ?? []).map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => pickAddr(a)}
+                      className={cn(
+                        "min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold",
+                        addrId === a.id
+                          ? "border-primary bg-primary-soft text-primary"
+                          : "border-hairline bg-card",
+                      )}
+                    >
+                      {addressTypeLabel(a.label, t) || a.recipient_name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {field(
               "name",
               t("checkout.name"),
@@ -577,6 +566,7 @@ function CheckoutForAccount({
                 id="name"
                 autoComplete="name"
                 className="h-11"
+                placeholder={t("ph.name")}
                 value={form.name}
                 onChange={(e) => change("name", e.target.value)}
               />,
@@ -590,59 +580,32 @@ function CheckoutForAccount({
                 inputMode="tel"
                 autoComplete="tel"
                 className="h-11"
+                placeholder={t("ph.phone")}
                 value={form.phone}
                 onChange={(e) => change("phone", e.target.value)}
               />,
             )}
-          </div>
-        </CheckoutSection>
-        <CheckoutSection
-          title={t(method === "delivery" ? "checkout.address" : "checkout.pickup_info")}
-          open={sections.address}
-          onToggle={() => toggle("address")}
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            {method === "delivery" ? (
+            {delivery ? (
               <>
-                {(addrs.data ?? []).length > 0 && (
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label>{t("addr.saved")}</Label>
-                    <div className="flex flex-wrap gap-2">
-                      {(addrs.data ?? []).map((a) => (
-                        <button
-                          key={a.id}
-                          type="button"
-                          onClick={() => pickAddr(a)}
-                          className={cn(
-                            "rounded-full border px-3 py-1.5 text-xs",
-                            addrId === a.id
-                              ? "border-primary bg-primary-soft text-primary"
-                              : "bg-card",
-                          )}
-                        >
-                          {a.label || a.recipient_name}
-                        </button>
+                <div className="sm:col-span-2">
+                  {field(
+                    "township",
+                    t("checkout.township"),
+                    <Choice
+                      id="township"
+                      value={form.township}
+                      onValueChange={(v) => change("township", v)}
+                      className="field-select w-full"
+                    >
+                      <option value="">—</option>
+                      {towns.data?.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {pick(x.name_my, x.name_en)}
+                        </option>
                       ))}
-                    </div>
-                  </div>
-                )}
-                {field(
-                  "township",
-                  t("checkout.township"),
-                  <Choice
-                    id="township"
-                    value={form.township}
-                    onValueChange={(v) => change("township", v)}
-                    className="field-select w-full"
-                  >
-                    <option value="">—</option>
-                    {towns.data?.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {pick(x.name_my, x.name_en)}
-                      </option>
-                    ))}
-                  </Choice>,
-                )}
+                    </Choice>,
+                  )}
+                </div>
                 <div className="sm:col-span-2">
                   {field(
                     "address",
@@ -651,6 +614,7 @@ function CheckoutForAccount({
                       id="address"
                       autoComplete="street-address"
                       rows={2}
+                      placeholder={t("ph.address")}
                       value={form.address}
                       onChange={(e) => {
                         setAddrId("");
@@ -660,9 +624,10 @@ function CheckoutForAccount({
                   )}
                 </div>
                 {addrId === "" || !(addrs.data ?? []).length ? (
-                  <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                  <label className="flex min-h-9 items-center gap-2 text-sm sm:col-span-2">
                     <input
                       type="checkbox"
+                      className="size-4 accent-primary"
                       checked={saveAddr}
                       onChange={(e) => setSaveAddr(e.target.checked)}
                     />
@@ -671,47 +636,36 @@ function CheckoutForAccount({
                 ) : null}
               </>
             ) : (
-              <div className="rounded-md bg-primary-soft p-3 text-sm sm:col-span-2">
-                <p className="font-medium">{t("checkout.pickup_info")}</p>
-                <p>{[s.address, twName(s.township_id)].filter(Boolean).join(", ")}</p>
-                {s.pickup_info && <p className="text-muted-foreground">{s.pickup_info}</p>}
-                {s.phone && <p>{s.phone}</p>}
-              </div>
+              method === "pickup" && (
+                <div className="rounded-xl bg-primary-soft p-3 text-sm sm:col-span-2">
+                  <p className="font-bold">{t("checkout.pickup_info")}</p>
+                  <p>{[s.address, twName(s.township_id)].filter(Boolean).join(", ")}</p>
+                  {s.pickup_info && <p className="text-muted-foreground">{s.pickup_info}</p>}
+                  {s.phone && <p>{s.phone}</p>}
+                </div>
+              )
             )}
           </div>
-        </CheckoutSection>
-        <CheckoutSection
-          title={`${t("checkout.note")} ${t("common.optional")}`}
-          open={sections.note}
-          onToggle={() => toggle("note")}
-        >
-          <div>
-            {field(
-              "note",
-              `${t("checkout.note")} ${t("common.optional")}`,
-              <Textarea
-                id="note"
-                rows={2}
-                value={form.note}
-                onChange={(e) => change("note", e.target.value)}
-              />,
-            )}
-          </div>
-        </CheckoutSection>
-        <CheckoutSection
-          title={t("checkout.payment")}
-          open={sections.payment}
-          onToggle={() => toggle("payment")}
-        >
-          <p className="text-sm">{t("checkout.payment_cod")}</p>
-        </CheckoutSection>
+        </CheckoutCard>
+        <PaymentCards value={pay} onChange={setPay} pickup={method === "pickup"} />
+        <CheckoutCard title={t("checkout.note")} aside={t("common.optional")}>
+          <Label htmlFor="note" className="sr-only">
+            {`${t("checkout.note")} ${t("common.optional")}`}
+          </Label>
+          <Textarea
+            id="note"
+            rows={2}
+            placeholder={t("ph.order_note")}
+            value={form.note}
+            onChange={(e) => change("note", e.target.value)}
+          />
+        </CheckoutCard>
       </fieldset>
-      <aside className="h-fit space-y-4 lg:sticky lg:top-24">
-        <h2 className="font-semibold">{t("checkout.summary")}</h2>
-        <p className="text-sm text-muted-foreground">{s.name}</p>
+      <aside className="min-w-0 space-y-3 desk:sticky desk:top-[calc(var(--shell-header-height)+1rem)]">
+        <div className="hidden desk:block">{items}</div>
         {reviewed && (
-          <div role="status" className="surface space-y-2 p-3 text-sm">
-            <p className="font-medium">{t("checkout.price_review")}</p>
+          <div role="status" className="space-y-2 rounded-2xl border border-gold bg-card p-3 text-sm">
+            <p className="font-bold">{t("checkout.price_review")}</p>
             {reviewed.map((line, i) => (
               <p key={line.productId}>
                 {line.name} · {formatMMK(line.unitPrice, lang)}
@@ -724,56 +678,13 @@ function CheckoutForAccount({
             ))}
           </div>
         )}
-        <CheckoutSection
-          title={t("orders.items")}
-          open={sections.items}
-          onToggle={() => toggle("items")}
-        >
-          <ul className="space-y-1.5 text-sm">
-            {displayLines.map((l) => (
-              <li key={l.productId} className="flex justify-between gap-3">
-                <span className="line-clamp-1">
-                  {l.quantity} × {l.name}
-                </span>
-                <span className="shrink-0">{formatMMK(l.unitPrice * l.quantity, lang)}</span>
-              </li>
-            ))}
-          </ul>
-        </CheckoutSection>
-        <div className="space-y-1 border-t pt-3 text-sm">
-          <div className="flex justify-between pt-1 text-base font-bold">
-            <span>{t("cart.total")}</span>
-            <span className="text-price">{formatMMK(totals.total, lang)}</span>
-          </div>
-        </div>
-        <Button
-          size="lg"
-          className="hidden w-full md:inline-flex"
-          disabled={busy || !method}
-          onClick={submit}
-        >
-          {busy ? t("checkout.placing") : placeLabel}
-        </Button>
-        <Link
-          to="/cart"
-          className="block py-2 text-center text-xs text-muted-foreground hover:underline"
-        >
-          {t("common.back")}
-        </Link>
+        <TotalsCard units={units} total={totals.total} delivery={delivery}>
+          {place("mt-3 hidden h-11 w-full rounded-full text-sm font-bold desk:inline-flex")}
+        </TotalsCard>
       </aside>
       <StickyActionBar>
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs text-muted-foreground">{t("cart.total")}</span>
-          <span className="text-lg font-bold text-price">{formatMMK(totals.total, lang)}</span>
-        </span>
-        <Button
-          size="lg"
-          className="min-h-12 max-w-[58%] shrink-0 whitespace-normal"
-          disabled={busy || !method}
-          onClick={submit}
-        >
-          {busy ? t("checkout.placing") : placeLabel}
-        </Button>
+        <PayableTotal total={totals.total} />
+        {place("h-11 min-w-0 max-w-[58%] shrink rounded-full px-5 text-sm font-bold")}
       </StickyActionBar>
     </div>
   );
