@@ -2,7 +2,7 @@
 
 Scope: Shops directory, public Shop Detail, Marketplace Search and Filter, customer Orders and Order Detail, customer Messages, Login/Register/Reset Password, full Myanmar dates, the rest of the example-placeholder audit, and all outstanding verification. Product Detail, Cart, Checkout, Account, Notifications, Addresses, Home, Categories and Saved stay as approved unless a check finds a specific fault. Guest Order Tracking/Order Success and Help/About/Contact/Terms/Privacy are left for a later batch.
 
-The Stitch screenshots and prototype are layout references only: the real logo, real data, real routes and existing rules are used throughout. The prototype's defects (static results, filters that do not apply, wrong shop links, wrong bottom tabs, logo in a white box) are not copied.
+The Stitch screenshots and prototype are layout references only; the real logo, data, routes and rules are used, and the prototype's defects are not copied.
 
 ## What I found in the current app
 
@@ -14,8 +14,8 @@ The Stitch screenshots and prototype are layout references only: the real logo, 
 - Orders: one heading, Active/History tabs, status chips only on History, no search. On desktop the list sits beside an inline detail pane. Customers can cancel a pending order only; there is no Confirm Received action today.
 - Order Detail already shows a delivery-fee line when a fee is above 0.
 - Messages: phone inbox and conversation exist with search, Unread/Archived, pin/archive menu, drafts, retry and product context. Dates use short month names ("ဒီ").
-- Auth: Login/Register tabs, Google, Remember me (remembers the email only), email code sign-up and code-based reset already work; only the layout and examples change.
-- Dates: short or browser-default month formats appear in Chat, order times, Notifications, the cash ledger, receipts, POS stock history and the product import list.
+- Auth: Login/Register tabs, Google, Remember me (email only), email-code sign-up and reset already work.
+- Dates: short or browser-default formats appear in Chat, order times, Notifications, cash ledger, receipts, POS stock history and product import.
 
 ## Checkpoint 1 — Shops directory, Shop Detail, Search and Filter
 
@@ -24,7 +24,7 @@ Shops directory
 - New compact shop card: identity row using one shared shop-identity piece (real logo or the approved shop-icon fallback, same name and supporting-text styling as Shop Detail), category, product count and delivery/pickup line, with a compact Visit Shop at the right. Below, a softly tinted area with up to three real product previews (image and price, each linking to its product) and a "+N more" link to the shop.
 - Follow, Chat and the shop's own category chips are removed from these cards only; both actions stay inside the shop.
 - One card per row on phones; two or three per row on tablets and wider.
-- The Categories page keeps its current shop cards (its chips are scoped to the chosen category and were approved separately).
+- The Categories page keeps its current shop cards.
 
 Follower count
 - Shown nowhere until it can be true. I will prepare a small review-only draft in `supabase/pending/` (a read-only count for public shops, no personal data) and leave the slot out of the layout until you approve applying it.
@@ -36,7 +36,7 @@ Shop Detail
 - One compact row with in-shop search, Filter and Sort, then the shop's own category chips starting with All (real count). All scoped to this shop. Product grid, Save, stock, cart and Quick View unchanged.
 
 Search and Filter
-- Remove the leftover heading/filler; keep the single field with Filter.
+- Keep the single field with Filter; no results title or filler text.
 - Applied filters shown as removable chips (category, price range, in stock, delivery/pickup); removing one keeps the search term and the others.
 - Matching shops as compact rows (shared identity, category, product count, chevron); two side by side on wide screens. Products heading and Sort on one row; shared grid (two columns on phones, four at 1440 px).
 - Filter: bottom sheet on phones/tablets/Android app, centred compact dialog on desktop browsers. Min/max price side by side with examples, concise bilingual message when min is above max, Clear all resets every filter but keeps the search term, Close cancels the draft, actions stay above keyboard and safe area.
@@ -65,7 +65,7 @@ Authentication
 
 ## Checkpoint 4 — Dates and example placeholders
 
-- One shared, platform-neutral date formatter with full Myanmar month names ("၂၀၂၆ ဒီဇင်ဘာ ၁၆") and matching English, Bago time, Today/Yesterday for chat. Applied to Messages, Orders and timeline, Notifications, receipts, cash ledger, POS stock history, reports labels and the product import list. Display only: stored times, date filters and report calculations are not touched.
+- One shared, platform-neutral date formatter with full Myanmar month names ("၂၀၂၆ ဒီဇင်ဘာ ၁၆") and matching English, Bago time, Today/Yesterday for chat. Applied to Messages, Orders and timeline, Notifications, receipts, cash ledger, POS stock history and the product import list. Display only: stored times, date filters and report calculations are not touched.
 - Finish the placeholder audit: Login/Register/Reset Password, product and shop forms, POS and stock, Staff management, Admin content. Concise bilingual examples only; labels stay, nothing is pre-filled, no validation or layout changes. I will report which forms already had examples and which were updated.
 
 ## Checkpoint 5 — Verification and report
@@ -73,7 +73,7 @@ Authentication
 - Outstanding checks from earlier batches: Category Detail (highlight, expand/collapse, Back, return from product, old links), Saved (search, in-stock filter, removal, badges), Search and Shop grids with Quick View, Workspace visibility for guest/customer/merchant, signed-in Checkout, Account, Notifications and Address forms.
 - New screens in Myanmar and English, light and dark, at 320, 360, 390, 768, 1024, 1280, 1440 and 1920 px, plus the Android-app layout emulated on a wide tablet and in landscape, with overflow checks.
 - Write flows use stubbed responses only: no real orders, messages, payments, address or account changes, and no database changes.
-- Re-confirm the kept rules: Cart badges count lines, Checkout counts units, one checkout per shop, merchandise-only totals, KBZPay/WavePay never submit, Guest Checkout and private tracking unchanged, Notifications read marks device-local without Chat.
+- Re-confirm the kept Cart, Checkout, payment, guest and Notifications rules.
 - Final report: what was built, what was seen in a browser, test totals, limits, and phone/tablet/desktop previews.
 
 ## Limits I already know
@@ -85,12 +85,11 @@ Authentication
 
 ## Technical details
 
-- Shops: extend `feedSearch` in `src/lib/domain/mobile-home.ts` with `cat` and `q`; add category, township, delivery/pickup flags and an exact product count to the shop feed read in `src/lib/home-feed.ts`; new `ShopIdentity` and `ShopListCard` components; `ShopFeedCard` stays for Categories.
-- Shop Detail: add `shop` to `focusKindFor`/`FocusHeader`; collapsible info block in `src/routes/shops.$slug.tsx`; `ProductBrowser` options for the compact control row.
-- Search: `FilterChips` built from `CatalogFilters`; `CatalogFilterSheet` renders a sheet or a centred dialog by `useDeskLayout`; price-range rule in `src/lib/domain` with a test.
-- Orders: `CUSTOMER_ORDER_CHIPS` in `src/lib/domain/rules.ts` (pending / in progress / completed / cancelled) with tests; `customerOrders` gains chip, search and per-chip counts; `orders.index.tsx` drops the split pane; `order` focus kind for `/orders/$id`; `OrderDetail` gains the two-column customer layout while the merchant and staff use is unchanged.
-- Messages: layout-only changes inside `src/components/site/chat.tsx`, guarded by `side === "customer"` where behaviour differs.
-- Dates: `src/lib/domain/dates.ts` with explicit Myanmar month names and tests; callers switch to it.
-- Tests: focused additions on top of the 361-test baseline (shop card links and no Follow/Chat, filter chips and Clear all, price range, order chips mapping and search, date formatting), then the full run.
-- Follower draft: `supabase/pending/shop-follower-count.sql`, review only.
-- No migrations, no publishing, no deployment.
+- Shops: `feedSearch` (`src/lib/domain/mobile-home.ts`) gains `cat` and `q`; the shop feed read in `src/lib/home-feed.ts` gains category, township, delivery/pickup and a product count; new `ShopIdentity` and `ShopListCard`; `ShopFeedCard` stays for Categories.
+- Shop Detail and Order Detail: new `shop` and `order` kinds in `focusKindFor`/`FocusHeader`.
+- Search: `FilterChips` from `CatalogFilters`; `CatalogFilterSheet` shows a sheet or centred dialog by `useDeskLayout`; price-range rule in `src/lib/domain` with a test.
+- Orders: chip-to-status map in `src/lib/domain/rules.ts`; `customerOrders` gains chip, search and counts; `orders.index.tsx` drops the split pane; merchant/staff use of `OrderDetail` unchanged.
+- Messages: layout-only changes in `src/components/site/chat.tsx`.
+- Dates: `src/lib/domain/dates.ts` with explicit Myanmar month names and tests.
+- Tests: focused additions on the 361-test baseline, then the full run.
+- Follower draft: `supabase/pending/shop-follower-count.sql`, review only. No migrations, publishing or deployment.
