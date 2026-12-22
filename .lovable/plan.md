@@ -9,11 +9,10 @@ The Stitch screenshots and prototype are layout references only; the real logo, 
 - Shops list (`/?tab=shops`): cards carry Follow, Chat, a shop icon link, the shop's own category chips and a swipeable strip of up to six product tiles with hearts. Tabs today are All, Featured and Following only; no shop-category chips, no count, no shop search.
 - Live data: 2 approved shops (Baby & Mum, Food), 0 featured, 2 follows, 7 conversations, 9 orders (1 completed, 8 cancelled, none active).
 - Follower count: the database lets a signed-in person read only their own follows, and no public count exists. A true follower number cannot be shown today without a database change.
-- Shop Detail: Back, Chat and Follow sit above the cover; description, address, phone, hours and delivery/pickup are always open; product categories and search/filter come from the shared product browser.
-- Search: one field with Filter already; shop matches use large shop cards; no removable filter chips; the filter (category, min/max price, in stock, delivery/pickup) already works with real data and already has a draft-until-Apply sheet.
+- Shop Detail: Back, Chat and Follow sit above the cover; description, address, phone, hours and delivery/pickup are always open.
+- Search: one field with Filter; large shop cards for shop matches; no removable chips; the filter (category, price, in stock, delivery/pickup) already works on real data.
 - Orders: one heading, Active/History tabs, status chips only on History, no search. On desktop the list sits beside an inline detail pane. Customers can cancel a pending order only; there is no Confirm Received action today.
-- Order Detail already shows a delivery-fee line when a fee is above 0.
-- Messages: phone inbox and conversation exist with search, Unread/Archived, pin/archive menu, drafts, retry and product context. Dates use short month names ("ဒီ").
+- Messages: inbox and conversation already have search, Unread/Archived, pin/archive, drafts, retry and product context; dates use short month names.
 - Auth: Login/Register tabs, Google, Remember me (email only), email-code sign-up and reset already work.
 - Dates: short or browser-default formats appear in Chat, order times, Notifications, cash ledger, receipts, POS stock history and product import.
 
@@ -40,7 +39,7 @@ Search and Filter
 - Applied filters shown as removable chips (category, price range, in stock, delivery/pickup); removing one keeps the search term and the others.
 - Matching shops as compact rows (shared identity, category, product count, chevron); two side by side on wide screens. Products heading and Sort on one row; shared grid (two columns on phones, four at 1440 px).
 - Filter: bottom sheet on phones/tablets/Android app, centred compact dialog on desktop browsers. Min/max price side by side with examples, concise bilingual message when min is above max, Clear all resets every filter but keeps the search term, Close cancels the draft, actions stay above keyboard and safe area.
-- The same chip and sheet styling is reused by the existing scoped filters in Shop Detail, Category Detail and Saved, without adding filters to them.
+- Shop Detail, Category Detail and Saved reuse the same chip and sheet styling, with no added filters.
 
 ## Checkpoint 2 — Orders, History and Order Detail
 
@@ -57,30 +56,29 @@ Messages (customer)
 - Phone/tablet list: no page heading, compact search ("စာသား ရှာဖွေရန်"), full-width rows with dividers, avatar, name, one-line last message, time and real unread badge; Unread/Archived and the existing menu kept.
 - Conversation: Bago Market header stays, search row and bottom tabs hidden; account bar fixed under it; only messages scroll; compact bubbles, real times, full date dividers with Today/Yesterday, product previews; composer fixed above the keyboard with drafts, retry, product context and remove-preview preserved.
 - Desktop: two panes at about 30/70 with independent scrolling, fixed bar and composer, bubbles capped in width.
-- My Shop and Staff Messages share the same component, so they get the visual polish but keep their own headers, tabs and tools; no customer navigation is added there.
+- My Shop and Staff Messages keep their own headers, tabs and tools; no customer navigation there.
 
 Authentication
 - Login, Register and Reset Password restyled to the references: centred official logo and title, compact Login/Register tabs, Google, divider, labelled fields with the visibility toggle, Remember me and Forgot Password on one row, green action, switch link. Form 420–480 px wide on desktop with header and footer.
-- No behaviour changes: same fields, same password rules, same email code (6–8 digits), resend timer, Terms acceptance exactly as today, same reset sequence, same return-to-checkout path, and staff/merchant/admin still go straight to their workspace without a customer flash.
+- No behaviour changes: same fields, password rules, email code (6–8 digits), resend timer, Terms acceptance, reset sequence, return-to-checkout path and direct workspace landing for staff, merchants and admins.
 
 ## Checkpoint 4 — Dates and example placeholders
 
 - One shared, platform-neutral date formatter with full Myanmar month names ("၂၀၂၆ ဒီဇင်ဘာ ၁၆") and matching English, Bago time, Today/Yesterday for chat. Applied to Messages, Orders and timeline, Notifications, receipts, cash ledger, POS stock history and the product import list. Display only: stored times, date filters and report calculations are not touched.
-- Finish the placeholder audit: Login/Register/Reset Password, product and shop forms, POS and stock, Staff management, Admin content. Concise bilingual examples only; labels stay, nothing is pre-filled, no validation or layout changes. I will report which forms already had examples and which were updated.
+- Finish the placeholder audit: Login/Register/Reset Password, product and shop forms, POS and stock, Staff management, Admin content. Bilingual examples only; labels stay, nothing pre-filled, no validation changes; reported per form.
 
 ## Checkpoint 5 — Verification and report
 
-- Outstanding checks from earlier batches: Category Detail (highlight, expand/collapse, Back, return from product, old links), Saved (search, in-stock filter, removal, badges), Search and Shop grids with Quick View, Workspace visibility for guest/customer/merchant, signed-in Checkout, Account, Notifications and Address forms.
+- Outstanding earlier checks: Category Detail, Saved, Search and Shop grids with Quick View, Workspace visibility per role, signed-in Checkout, Account, Notifications and Address forms.
 - New screens in Myanmar and English, light and dark, at 320, 360, 390, 768, 1024, 1280, 1440 and 1920 px, plus the Android-app layout emulated on a wide tablet and in landscape, with overflow checks.
-- Write flows use stubbed responses only: no real orders, messages, payments, address or account changes, and no database changes.
+- Write flows use stubbed responses only; no real orders, messages, payments or data changes.
 - Re-confirm the kept Cart, Checkout, payment, guest and Notifications rules.
 - Final report: what was built, what was seen in a browser, test totals, limits, and phone/tablet/desktop previews.
 
 ## Limits I already know
 
 - The real Android app cannot be run here; it will be reported as not tested.
-- Signed-in screens are checked with stubbed sessions and data, not a real account.
-- There are no active orders, featured shops or published promotions in the live data, so those states are checked with stubbed data.
+- Signed-in screens, active orders and featured shops are checked with stubbed data, not a real account.
 - Follower counts wait for your approval of the small database draft.
 
 ## Technical details
