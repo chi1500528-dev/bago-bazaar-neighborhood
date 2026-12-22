@@ -284,12 +284,7 @@ export function ProductBrowser({
           />
         ) : (
           <>
-            <div
-              className={cn(
-                "grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3",
-                shopView ? "shop-product-grid lg:grid-cols-4" : "xl:grid-cols-4",
-              )}
-            >
+            <div className="product-grid items-stretch">
               {items.map((p) => (
                 <ProductCard
                   key={p.id}

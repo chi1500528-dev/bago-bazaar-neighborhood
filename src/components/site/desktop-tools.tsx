@@ -125,16 +125,8 @@ export function DesktopUtilities({ children, saved }: { children: ReactNode; sav
   const count = cart.reduce((n, line) => n + line.quantity, 0);
   const { messages } = useUnreadCounts();
   return (
-    <nav className="hidden shrink-0 items-center gap-2 md:flex lg:gap-4">
+    <nav className="hidden shrink-0 items-center gap-2 desk:flex xl:gap-3">
       <div className="flex rounded-full border border-hairline bg-card px-1 shadow-marketplace">
-        <Link
-          to="/orders"
-          aria-label={t("nav.orders")}
-          data-hint={t("nav.orders")}
-          className="market-icon"
-        >
-          <ShoppingIcon name="orders" />
-        </Link>
         <Link
           to="/wishlist"
           aria-label={t("feed.saved") + (saved ? " · " + saved : "")}
@@ -155,16 +147,24 @@ export function DesktopUtilities({ children, saved }: { children: ReactNode; sav
           <ShoppingIcon name="cart" />
           <Badge n={count} />
         </Link>
+        <Link
+          to="/orders"
+          aria-label={t("nav.orders")}
+          data-hint={t("nav.orders")}
+          className="market-icon"
+        >
+          <ShoppingIcon name="orders" />
+        </Link>
+        <Link
+          to="/messages"
+          aria-label={t("chat.short") + (messages ? " · " + messages : "")}
+          data-hint={t("chat.short")}
+          className="market-icon"
+        >
+          <ShoppingIcon name="chat" />
+          <Badge n={messages} />
+        </Link>
       </div>
-      <Link
-        to="/messages"
-        aria-label={t("chat.short") + (messages ? " · " + messages : "")}
-        data-hint={t("chat.short")}
-        className="market-icon border border-hairline bg-card shadow-marketplace"
-      >
-        <ShoppingIcon name="chat" />
-        <Badge n={messages} />
-      </Link>
       {children}
     </nav>
   );

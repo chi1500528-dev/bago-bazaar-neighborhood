@@ -49,12 +49,16 @@ it("requires confirmation, keeps cancellation safe, and refreshes both saved-hea
   const Component = Route.options.component;
   if (!Component) throw new Error("Missing wishlist");
   mock.clear.mockResolvedValue(undefined);
+  vi.spyOn(Route, "useSearch").mockReturnValue({});
   render(
     <QueryClientProvider client={qc}>
       <Component />
     </QueryClientProvider>,
   );
-  await screen.findByText("1 saved products");
+  // One heading row: the title with the count beside it, no separate count line.
+  expect(await screen.findByText("(1)")).toBeVisible();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Saved products(1)");
+  expect(screen.queryByText("1 saved products")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
   expect(mock.clear).not.toHaveBeenCalled();
   fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));

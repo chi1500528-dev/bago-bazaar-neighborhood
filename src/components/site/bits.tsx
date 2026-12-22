@@ -201,9 +201,9 @@ export function EmptyState({ text, action }: { text: string; action?: ReactNode 
 
 export function LoadingGrid({ n = 4 }: { n?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="product-grid">
       {Array.from({ length: n }).map((_, i) => (
-        <div key={i} className="aspect-[4/5] animate-pulse rounded-lg bg-muted" />
+        <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-muted" />
       ))}
     </div>
   );

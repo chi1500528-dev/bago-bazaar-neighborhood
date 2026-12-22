@@ -145,12 +145,8 @@ it.each([
     const button = (key: TKey) => screen.findByRole("button", { name: t(key) });
     let page = mount(<Home tab="shops" />);
     const rows = screen.getAllByRole("navigation");
-    expect(rows).toHaveLength(layout === "mobile" ? 2 : 1);
-    if (layout === "mobile") {
-      expect(rows[0]?.textContent).toBe(
-        t("feed.discover") + t("feed.shops") + t("nav.categories") + t("feed.saved"),
-      );
-    }
+    // The four Home shortcut tabs are gone on every device; only the Shops directory row is left.
+    expect(rows).toHaveLength(1);
     expect(rows.at(-1)?.textContent).toBe(
       t("feed.all") + t("feed.featured") + t("feed.following"),
     );
@@ -314,12 +310,25 @@ it("shows the default when no promotion is scheduled and loads bounded pages wit
     };
     return b;
   });
-  mount(<MobileHome />);
-  await screen.findByText("Shop 5");
-  expect(screen.queryByText("Shop 6")).toBeNull();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
+  // Home itself is product-first: the default banner, then categories, and no shop cards.
+  const home = mount(<MobileHome />);
   expect(await screen.findByText("Explore shops")).toBeVisible();
   expect(document.querySelector(".centre-store")).toBeInTheDocument();
-  expect(screen.getByRole("navigation").nextElementSibling).toHaveClass("market-centre");
+  expect(await screen.findByRole("heading", { level: 1, name: "Products" })).toBeVisible();
+  expect(screen.queryByText("Shop 5")).toBeNull();
+  home.unmount();
+  ranges.mockClear();
+  limits.mockClear();
+  mount(<MobileHome tab="shops" />);
+  await screen.findByText("Shop 5");
+  expect(screen.queryByText("Shop 6")).toBeNull();
   fireEvent.click(screen.getByText("Load more"));
   await screen.findByText("Shop 6");
   expect(screen.getAllByRole("article")).toHaveLength(7);

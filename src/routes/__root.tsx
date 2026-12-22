@@ -93,7 +93,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    scripts: [{ children: themeBootstrapScript }],
+    scripts: [
+      { children: themeBootstrapScript },
+      // The Android app keeps the app-style layout at every width (see the `desk` variant).
+      {
+        children:
+          "(function(){try{var c=window.Capacitor;if(c&&c.isNativePlatform&&c.isNativePlatform())document.documentElement.setAttribute('data-native-app','')}catch(e){}})();",
+      },
+    ],
     links: [
       {
         rel: "stylesheet",

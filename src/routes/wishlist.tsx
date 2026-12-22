@@ -4,6 +4,11 @@ import { WishlistContent } from "@/components/site/wishlist-content";
 import { RequireAuth } from "@/components/site/shell";
 
 export const Route = createFileRoute("/wishlist")({
+  // `q` is this page's own search over the account's saved products.
+  validateSearch: (search: Record<string, unknown>): { q?: string } => {
+    const q = search["q"];
+    return typeof q === "string" && q.trim() ? { q: q.trim().slice(0, 100) } : {};
+  },
   head: () => ({
     meta: [
       { title: "Saved · Bago Market" },
@@ -14,11 +19,16 @@ export const Route = createFileRoute("/wishlist")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: () => (
+  component: Saved,
+});
+
+function Saved() {
+  const { q = "" } = Route.useSearch();
+  return (
     <RequireAuth>
       <AccountLayout>
-        <WishlistContent />
+        <WishlistContent words={q} />
       </AccountLayout>
     </RequireAuth>
-  ),
-});
+  );
+}

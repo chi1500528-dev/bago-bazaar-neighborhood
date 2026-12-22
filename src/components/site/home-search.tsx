@@ -16,7 +16,7 @@ export function MobileHomeSearch() {
   return (
     <form
       role="search"
-      className="flex h-12 min-w-0 items-center rounded-full border border-border/70 bg-card shadow-soft focus-within:border-primary"
+      className="flex h-11 min-w-0 items-center rounded-full border border-hairline bg-card focus-within:border-primary"
       onSubmit={(event) => {
         event.preventDefault();
         if (query.trim()) void navigate({ to: "/search", search: { q: query.trim() } });

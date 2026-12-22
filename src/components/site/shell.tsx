@@ -1,13 +1,13 @@
 import { Choice } from "@/components/ui/choice";
 import { useStaffLanding, useStaffShops } from "@/lib/staff-access";
 import { Users } from "lucide-react";
-import { MobileShortcuts } from "./mobile-shortcuts";
 import { isDirectoryTab } from "@/lib/domain/mobile-home";
 import { AccountPreferences, DesktopUtilities } from "./desktop-tools";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   Languages,
@@ -23,6 +23,9 @@ import {
 import { ShoppingIcon } from "./shopping-icon";
 import { ErrorBox, Logo } from "./bits";
 import { HomeCatalogFilter, MobileHomeSearch } from "./home-search";
+import { ScopedSearch, type SearchScope } from "./scoped-search";
+import { categoriesQuery } from "@/lib/queries";
+import { selectCategory } from "@/lib/domain/category-select";
 import { useApp } from "@/lib/app-state";
 import { rolesQuery } from "@/lib/roles";
 import { townshipsQuery } from "@/lib/queries";
@@ -193,7 +196,7 @@ function AccountMenu({
 }) {
   const { session, t } = useApp();
   const iconClass =
-    "market-icon grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring md:border md:border-hairline md:bg-card md:shadow-marketplace";
+    "market-icon grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring max-[359px]:w-9 desk:border desk:border-hairline desk:bg-card desk:shadow-marketplace";
   const plainClass =
     "inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent";
   if (session)
@@ -324,7 +327,7 @@ export function WorkspaceSwitcher({
         data-hint={t("workspace.title")}
         className={
           customer
-            ? "market-icon relative grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring md:border md:border-hairline md:bg-card md:shadow-marketplace"
+            ? "market-icon relative grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring max-[359px]:w-9 desk:border desk:border-hairline desk:bg-card desk:shadow-marketplace"
             : "relative grid size-11 shrink-0 place-items-center rounded-xl text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
         }
       >
@@ -428,16 +431,40 @@ export function Header({
   return <MarketHeader mobileHome={mobileHome} />;
 }
 
+/** The open category's name in the phone and tablet title bar. */
+function CategoryTitle({ slug }: { slug: string }) {
+  const { pick } = useApp();
+  const { data } = useQuery(categoriesQuery);
+  const category = selectCategory(data ?? [], slug).main;
+  return (
+    <p className="min-w-0 truncate text-base font-bold leading-relaxed text-heading">
+      {category ? pick(category.name_my, category.name_en) : ""}
+    </p>
+  );
+}
+
+const appIcon =
+  "market-icon relative grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring max-[359px]:w-9";
+
 function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
   const { t, session } = useApp();
-  const searchPage = useRouterState({ select: (state) => state.location.pathname === "/search" });
-  const directory = useRouterState({
-    select: (state) =>
-      state.location.pathname === "/" &&
-      isDirectoryTab((state.location.search as { tab?: string }).tab),
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  const tab = useRouterState({
+    select: (state) => (state.location.search as { tab?: string }).tab,
   });
+  const chosen = useRouterState({
+    select: (state) =>
+      state.location.pathname === "/categories"
+        ? (state.location.search as { category?: string }).category
+        : undefined,
+  });
+  const searchPage = path === "/search";
+  const directory = path === "/" && isDirectoryTab(tab);
+  // Pages with their own search: the field narrows that page and never opens Marketplace Search.
+  const scope: SearchScope | undefined =
+    path === "/wishlist" ? "saved" : path === "/categories" ? (chosen ? "category" : "categories") : undefined;
   const header = useRef<HTMLElement>(null);
-  // Measure the whole Home header, including the mobile search row and device inset.
+  // Measure the whole header, including the search row and device inset.
   useEffect(() => {
     const bar = header.current;
     const shell = bar?.parentElement;
@@ -454,37 +481,101 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
   }, [mobileHome]);
   const wishlist = useWishlistIds();
   const savedCount = session && wishlist.isSuccess ? wishlist.data.size : 0;
+  const pillLink = (on: boolean) =>
+    cn(
+      "hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-bold desk:inline-flex xl:text-base",
+      on ? "bg-primary text-primary-foreground" : "bg-primary-soft text-primary",
+    );
   return (
     <header
       ref={header}
       className="site-header sticky top-0 z-40 border-b border-border/70 bg-surface"
       style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
     >
-      <div className="customer-topbar home-logo-row container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3 md:gap-5">
-        <div className="min-w-0 flex-1 sm:flex-none sm:shrink-0">
-          <Logo />
-        </div>
-        <Link
-          to="/"
-          search={{ tab: "shops" }}
-          aria-current={directory ? "page" : undefined}
+      <div className="customer-topbar home-logo-row container-page flex h-16 min-w-0 items-center gap-1 sm:gap-2 desk:gap-3 xl:gap-5">
+        <div
           className={cn(
-            "hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 font-bold md:inline-flex",
-            directory ? "bg-primary text-primary-foreground" : "bg-primary-soft text-primary",
+            "min-w-0 flex-1 desk:flex-none desk:shrink-0",
+            scope === "category" && "hidden desk:block",
           )}
         >
-          <ShoppingIcon name="shop" />
-          {t("feed.shops")}
-        </Link>
+          <Logo />
+        </div>
+        {scope === "category" && (
+          // Phones and tablets: this category's own title bar; Back returns to the directory.
+          <div className="flex min-w-0 flex-1 items-center gap-0.5 desk:hidden">
+            <Link
+              to="/categories"
+              aria-label={t("common.back")}
+              className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <ArrowLeft aria-hidden className="size-5" />
+            </Link>
+            <CategoryTitle slug={chosen ?? ""} />
+          </div>
+        )}
+        <div className="hidden shrink-0 items-center gap-2 desk:flex">
+          <Link
+            to="/"
+            search={{ tab: "shops" }}
+            aria-current={directory ? "page" : undefined}
+            className={pillLink(directory)}
+          >
+            <ShoppingIcon name="shop" />
+            {t("feed.shops")}
+          </Link>
+          <Link
+            to="/categories"
+            aria-current={path === "/categories" ? "page" : undefined}
+            className={pillLink(path === "/categories")}
+          >
+            <span className="[&_svg]:size-[17px]">
+              <ShoppingIcon name="categories" />
+            </span>
+            {t("nav.categories")}
+          </Link>
+        </div>
         {searchPage ? (
-          <div id="results-header-search" className="hidden min-w-0 flex-1 md:block" />
+          <div id="results-header-search" className="hidden min-w-0 flex-1 desk:block" />
+        ) : scope ? (
+          <ScopedSearch
+            key={scope + (chosen ?? "")}
+            scope={scope}
+            className="hidden flex-1 desk:flex"
+          />
         ) : (
           <SearchBox
-            className="hidden min-w-0 flex-1 md:block [&_input]:rounded-full"
+            className="hidden min-w-0 flex-1 desk:block [&_input]:rounded-full"
             homeFilters
           />
         )}
-        <nav className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
+        <nav className="ml-auto flex shrink-0 items-center desk:hidden">
+          <Link
+            to="/wishlist"
+            aria-label={t("feed.saved") + (savedCount ? " · " + savedCount : "")}
+            data-hint={t("feed.saved")}
+            className={appIcon}
+          >
+            <span className={savedCount ? "text-primary" : undefined}>
+              <ShoppingIcon name="saved" />
+            </span>
+            {savedCount > 0 && (
+              <span
+                data-testid="saved-count"
+                className="absolute right-0 top-0.5 grid min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold leading-4 tabular-nums text-gold-foreground"
+              >
+                {savedCount > 99 ? "99+" : savedCount}
+              </span>
+            )}
+          </Link>
+          <Link
+            to="/orders"
+            aria-label={t("nav.orders")}
+            data-hint={t("nav.orders")}
+            className={appIcon}
+          >
+            <ShoppingIcon name="orders" />
+          </Link>
           <WorkspaceSwitcher active="market" customer />
           <AccountMenu customer />
         </nav>
@@ -493,10 +584,16 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
           <AccountMenu customer />
         </DesktopUtilities>
       </div>
-      {mobileHome && (
-        <div className="container-page pb-2.5 md:hidden">
+      {path === "/" ? (
+        <div className="container-page pb-2.5 desk:hidden">
           <MobileHomeSearch />
         </div>
+      ) : (
+        scope && (
+          <div className="container-page pb-2.5 desk:hidden">
+            <ScopedSearch key={scope + (chosen ?? "")} scope={scope} />
+          </div>
+        )
       )}
     </header>
   );
@@ -505,50 +602,79 @@ function MarketHeader({ mobileHome }: { mobileHome: boolean }) {
 export function BottomNav() {
   const { t, cart } = useApp();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const shops = useRouterState({
+    select: (s) => isDirectoryTab((s.location.search as { tab?: string }).tab),
+  });
   const n = cart.reduce((s, l) => s + l.quantity, 0);
   const c = useUnreadCounts();
-
-  const items = [
-    { to: "/", label: t("nav.home"), icon: "home", active: path === "/" },
-    {
-      to: "/messages",
-      label: t("chat.short"),
-      icon: "chat",
-      active: path === "/messages",
-      badge: c.messages,
-    },
-    {
-      to: "/cart",
-      label: t("nav.cart"),
-      icon: "cart",
-      active: path === "/cart" || path === "/checkout",
-      badge: n,
-    },
-    { to: "/orders", label: t("nav.orders"), icon: "orders", active: path.startsWith("/orders") },
-  ] as const;
+  const tabClass =
+    "relative flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] font-semibold leading-tight text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:text-primary";
+  const tab = (icon: "home" | "shop" | "cart" | "chat" | "categories", label: string, badge = 0) => (
+    <>
+      <span className="relative grid h-6 place-items-center [&_svg]:size-[21px]">
+        <ShoppingIcon name={icon} />
+        {badge > 0 && (
+          <span className="absolute -right-3 -top-1 grid min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold leading-4 tabular-nums text-gold-foreground">
+            {badge > 99 ? "99+" : badge}
+          </span>
+        )}
+      </span>
+      <span className="max-w-full truncate leading-relaxed">{label}</span>
+    </>
+  );
+  const current = (on: boolean) => (on ? ("page" as const) : undefined);
+  const named = (label: string, badge: number) => label + (badge ? " · " + badge : "");
   return (
-    <nav className="marketplace-bottom-nav floating-bottom-nav fixed inset-x-0 bottom-0 z-40 md:hidden">
-      <ul className="grid grid-cols-4 rounded-[2rem] border border-hairline/80 bg-card shadow-marketplace">
-        {items.map((it) => (
-          <li key={it.to}>
-            <Link
-              to={it.to}
-              aria-label={it.label + ("badge" in it && it.badge ? " · " + it.badge : "")}
-              aria-current={it.active ? "page" : undefined}
-              className={cn(
-                "floating-nav-tab relative grid place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring",
-                it.active ? "text-primary" : "text-muted-foreground",
-              )}
-            >
-              <ShoppingIcon name={it.icon} />
-              {"badge" in it && (it.badge ?? 0) > 0 && (
-                <span className="absolute left-[55%] top-0 grid min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold tabular-nums text-gold-foreground">
-                  {it.badge > 99 ? "99+" : it.badge}
-                </span>
-              )}
-            </Link>
-          </li>
-        ))}
+    <nav
+      aria-label={t("workspace.market")}
+      className="marketplace-bottom-nav fixed inset-x-0 bottom-0 z-40 bg-card desk:hidden print:hidden"
+    >
+      <ul className="mx-auto grid max-w-3xl grid-cols-5">
+        <li className="min-w-0">
+          <Link to="/" aria-current={current(path === "/" && !shops)} className={tabClass}>
+            {tab("home", t("nav.home"))}
+          </Link>
+        </li>
+        <li className="min-w-0">
+          <Link
+            to="/"
+            search={{ tab: "shops" }}
+            aria-current={current(path === "/" && shops)}
+            className={tabClass}
+          >
+            {tab("shop", t("feed.shops"))}
+          </Link>
+        </li>
+        <li className="min-w-0">
+          <Link
+            to="/cart"
+            aria-label={named(t("nav.cart"), n)}
+            aria-current={current(path === "/cart" || path === "/checkout")}
+            className={tabClass}
+          >
+            {tab("cart", t("nav.cart"), n)}
+          </Link>
+        </li>
+        <li className="min-w-0">
+          <Link
+            to="/messages"
+            aria-label={named(t("chat.short"), c.messages)}
+            aria-current={current(path === "/messages")}
+            className={tabClass}
+          >
+            {tab("chat", t("nav.chat_tab"), c.messages)}
+          </Link>
+        </li>
+        <li className="min-w-0">
+          <Link
+            to="/categories"
+            aria-label={t("nav.categories")}
+            aria-current={current(path === "/categories")}
+            className={tabClass}
+          >
+            {tab("categories", t("nav.categories_tab"))}
+          </Link>
+        </li>
       </ul>
     </nav>
   );
@@ -556,55 +682,55 @@ export function BottomNav() {
 
 export function Footer() {
   const { t } = useApp();
+  const link = "hover:text-gold";
   return (
-    <footer className="relative z-10 mt-5 hidden bg-forest text-forest-foreground md:block [&_a:hover]:text-gold">
-      <div className="container-page grid gap-6 py-6 md:grid-cols-[1.5fr_1fr_1fr]">
-        <div className="space-y-3">
+    <footer className="relative z-10 mt-5 hidden bg-forest text-forest-foreground desk:block">
+      <div className="container-page grid grid-cols-[1.4fr_1fr_1fr] items-center gap-6 py-4">
+        <div className="space-y-1.5">
           <Logo onDark />
-          <p className="max-w-sm text-sm text-forest-foreground/85">{t("footer.tagline")}</p>
+          <p className="max-w-md text-sm leading-relaxed text-forest-foreground/85">
+            {t("footer.short")}
+          </p>
         </div>
-        <ul className="space-y-2 text-sm">
+        <ul className="space-y-1 text-center text-sm leading-relaxed">
           <li>
-            <Link to="/account" className="hover:text-primary">
-              {t("footer.account")}
-            </Link>
-          </li>
-          <li>
-            <Link to="/about" className="hover:text-primary">
+            <Link to="/about" className={link}>
               {t("footer.about")}
             </Link>
           </li>
           <li>
-            <Link to="/contact" className="hover:text-primary">
+            <Link to="/contact" className={link}>
               {t("footer.contact")}
             </Link>
           </li>
           <li>
-            <Link to="/help" className="hover:text-primary">
+            <Link to="/help" className={link}>
               {t("footer.help")}
             </Link>
           </li>
         </ul>
-        <ul className="space-y-2 text-sm">
+        <ul className="space-y-1 text-right text-sm leading-relaxed">
           <li>
-            <Link to="/terms" className="hover:text-primary">
+            <Link to="/terms" className={link}>
               {t("footer.terms")}
             </Link>
           </li>
           <li>
-            <Link to="/privacy" className="hover:text-primary">
+            <Link to="/privacy" className={link}>
               {t("footer.privacy")}
             </Link>
           </li>
           <li>
-            <Link to="/merchant" className="hover:text-primary">
+            <Link to="/merchant" className={link}>
               {t("footer.merchant")}
             </Link>
           </li>
         </ul>
       </div>
-      <div className="border-t border-forest-foreground/15 py-4 text-center text-xs text-forest-foreground/75">
-        © {new Date().getFullYear()} Bago Market · ပဲခူးဈေး
+      <div className="container-page">
+        <p className="border-t border-forest-foreground/15 py-2.5 text-center text-xs text-forest-foreground/75">
+          © {new Date().getFullYear()} Bago Market · ပဲခူးဈေး
+        </p>
       </div>
     </footer>
   );
@@ -652,22 +778,30 @@ export function PageShell({ children }: { children: ReactNode }) {
   // Each workspace has its own navigation; shopping navigation stays on shopping pages.
   const workspace: Workspace | "pending" = unresolved ? "pending" : workspaceForPath(path, roles);
   const market = workspace === "market";
+  // These pages carry a search row under the logo row on phones and tablets.
+  const searchRow = mobileHome || path === "/categories" || path === "/wishlist";
+  // The Android app keeps the app-style layout at any width; the head script marks it before
+  // paint and this repeats the check in case the app bridge arrives late.
+  useEffect(() => {
+    const bridge = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    if (bridge?.isNativePlatform?.()) document.documentElement.setAttribute("data-native-app", "");
+  }, []);
   return (
     <div
       className={cn(
         "relative isolate flex min-h-screen min-w-0 flex-col bg-page-canvas print:bg-transparent",
-        mobileHome && "mobile-home-shell",
+        searchRow && "mobile-home-shell",
+        market && "market-shell",
         !market && "merchant-shell",
         (market || isShopPath(path)) && "shell-contain-y",
       )}
     >
       <Header
-        key={market ? (mobileHome ? "home" : "shared") : workspace}
-        mobileHome={mobileHome || path === "/categories"}
+        key={market ? (searchRow ? "home" : "shared") : workspace}
+        mobileHome={searchRow}
         workspace={workspace}
       />
       <main className="page-main container-page min-w-0 flex-1 pb-8">
-        {path === "/categories" && <MobileShortcuts selected="categories" />}
         {failed ? (
           <ErrorBox onRetry={() => window.location.reload()} />
         ) : waiting ? (

@@ -34,7 +34,16 @@ export function useWishlistIds() {
   return { ...query, data };
 }
 
-export function HeartButton({ productId, className }: { productId: string; className?: string }) {
+export function HeartButton({
+  productId,
+  className,
+  plain = false,
+}: {
+  productId: string;
+  className?: string;
+  /** Product cards draw the heart straight on the photo, with no round backing. */
+  plain?: boolean;
+}) {
   const { t, session } = useApp();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -58,6 +67,11 @@ export function HeartButton({ productId, className }: { productId: string; class
         else next.delete(id);
         return next;
       });
+      // The Saved list drops a removed product at once; its refresh below confirms it.
+      if (!add)
+        qc.setQueryData<{ id: string }[]>(["wishlist", user], (prev) =>
+          prev?.filter((product) => product.id !== id),
+        );
       toast.success(add ? t("wish.added") : t("wish.removed"));
       void qc.invalidateQueries({ queryKey: ["wishlist", user] });
     },
@@ -80,11 +94,20 @@ export function HeartButton({ productId, className }: { productId: string; class
           m.mutate({ id: productId, add: !saved, user: session.user.id });
       }}
       className={cn(
-        "grid size-9 place-items-center rounded-full bg-card/90 text-primary shadow-soft transition-colors hover:bg-card",
+        plain
+          ? "grid size-9 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring"
+          : "grid size-9 place-items-center rounded-full bg-card/90 text-primary shadow-soft transition-colors hover:bg-card",
         className,
       )}
     >
-      <Heart className={cn("size-[18px]", saved && "fill-current")} />
+      <Heart
+        strokeWidth={plain ? 1.5 : 2}
+        className={cn(
+          plain ? "size-5 drop-shadow-sm" : "size-[18px]",
+          plain && (saved ? "fill-primary text-card" : "fill-foreground/35 text-card"),
+          !plain && saved && "fill-current",
+        )}
+      />
     </button>
   );
 }

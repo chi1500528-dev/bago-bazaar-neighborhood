@@ -1,7 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
-import { Heart } from "lucide-react";
 import { toast } from "sonner";
 import { clearOwnWishlist } from "@/lib/customer-shopping";
 import { Button } from "@/components/ui/button";
@@ -21,11 +25,11 @@ import { EmptyState } from "@/components/site/bits";
 import { ProductCard, useAddToCart } from "@/components/site/cards";
 export function WishlistContent({
   onOpen,
-  plainHeading = false,
+  words = "",
 }: {
   onOpen?: (p: Product) => void;
-  /** The phone Home Saved tab already names itself, so the title and heart stay for readers only. */
-  plainHeading?: boolean;
+  /** The Saved page's own search: narrows this account's saved products by product or shop name. */
+  words?: string;
 }) {
   const { t, session } = useApp();
   const qc = useQueryClient();
@@ -45,6 +49,12 @@ export function WishlistContent({
     onError: () => toast.error(t("err.generic")),
   });
   const { add } = useAddToCart();
+  const removing = useMutationState({
+    filters: { mutationKey: ["save-product", session?.user.id], status: "pending" },
+    select: (m) => m.state.variables as { id: string; add: boolean },
+  })
+    .filter((change) => !change.add)
+    .map((change) => change.id);
   const q = useQuery({
     queryKey: ["wishlist", session?.user.id],
     enabled: !!session,
@@ -61,28 +71,34 @@ export function WishlistContent({
         .filter(Boolean) as Product[];
     },
   });
+  // A heart tapped off leaves the grid at once and returns if the removal fails.
+  const saved = (q.data ?? []).filter((p) => !removing.includes(p.id));
+  const needle = words.trim().toLowerCase();
+  const shown = needle
+    ? saved.filter(
+        (p) =>
+          p.name.toLowerCase().includes(needle) || p.shops.name.toLowerCase().includes(needle),
+      )
+    : saved;
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className={plainHeading ? "sr-only" : "flex items-center gap-2 text-2xl font-bold"}>
-            {!plainHeading && <Heart className="size-6 text-primary" />}
-            {t("wish.title")}
-          </h1>
+    <div className="space-y-3">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <h1 className="min-w-0 text-base font-bold leading-relaxed text-heading desk:text-xl">
+          {t("wish.heading")}
           {q.data && (
-            <p
-              className={
-                plainHeading
-                  ? "text-sm text-muted-foreground"
-                  : "mt-1 text-sm text-muted-foreground"
-              }
-            >
-              {t("wish.count", { n: q.data.length })}
-            </p>
+            <span className="ml-1.5 text-sm font-medium tabular-nums text-muted-foreground">
+              ({saved.length})
+            </span>
           )}
-        </div>
-        {!!q.data?.length && (
-          <Button variant="outline" disabled={clear.isPending} onClick={() => setConfirm(true)}>
+        </h1>
+        {saved.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="relative h-8 min-h-0 shrink-0 rounded-full px-3 py-0 text-xs after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']"
+            disabled={clear.isPending}
+            onClick={() => setConfirm(true)}
+          >
             {t("wish.clear")}
           </Button>
         )}
@@ -120,7 +136,7 @@ export function WishlistContent({
             {t("shopping.retry")}
           </Button>
         </div>
-      ) : !(q.data ?? []).length ? (
+      ) : !saved.length ? (
         <EmptyState
           text={t("wish.empty")}
           action={
@@ -129,9 +145,11 @@ export function WishlistContent({
             </Button>
           }
         />
+      ) : !shown.length ? (
+        <EmptyState text={t("wish.no_match")} />
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {(q.data ?? []).map((p) => (
+        <div className="product-grid items-stretch">
+          {shown.map((p) => (
             <ProductCard key={p.id} p={p} onAdd={add} {...(onOpen ? { onOpen } : {})} />
           ))}
         </div>

@@ -17,6 +17,16 @@
   }
 }
 
+/* Laptop and desktop browsers. The Android app marks <html data-native-app> and keeps the
+   app-style layout at every width, so width alone never selects the desktop layout. */
+@custom-variant desk {
+  @media (width >= 64rem) {
+    &:is(html:not([data-native-app]) *) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --font-sans:
     "Figtree", "Noto Sans Myanmar", "Padauk", "Pyidaungsu", "Myanmar Text", system-ui, sans-serif;
@@ -662,36 +672,6 @@ html:lang(my) .homepage-hero-copy h1 {
 html:lang(en) .homepage-hero-copy h1 {
   font-family: "Fraunces", "Figtree", serif;
 }
-.product-card-title {
-  min-height: 3.5rem;
-  line-height: 1.7rem;
-}
-/* Share image, name, price and action tracks within each shop row. A sale
-   can wrap its original price without moving the neighbouring current price. */
-@supports (grid-template-rows: subgrid) {
-  .shop-product-grid > .marketplace-product {
-    display: grid;
-    grid-row: span 4;
-    grid-template-rows: subgrid;
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 0;
-    height: auto;
-  }
-  .shop-product-grid .marketplace-product-image {
-    width: 100%;
-  }
-  .shop-product-grid .marketplace-product-details {
-    display: grid;
-    grid-row: span 3;
-    grid-template-rows: subgrid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .shop-product-grid .marketplace-product-prices {
-    margin-top: 0;
-    align-self: start;
-    overflow-wrap: anywhere;
-  }
-}
 .marketplace-bottom-nav {
   background: var(--card);
 }
@@ -708,50 +688,63 @@ html:lang(en) .homepage-hero-copy h1 {
     height: 3.5rem;
   }
   .page-main {
-    /* Leave room for the fixed pill and a small gap below the last action. */
+    /* Leave room for the fixed bar and a small gap below the last action. */
     padding-bottom: calc(var(--bottom-nav-height) + 0.75rem);
   }
   /* Only a loaded full product has its own purchase bar. Quick View stays in the shop. */
   .page-main:has(.product-detail) {
     --bottom-nav-height: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   }
-  .page-main:has(.product-detail) ~ .floating-bottom-nav {
+  .page-main:has(.product-detail) ~ .marketplace-bottom-nav {
     display: none;
   }
-  .floating-bottom-nav {
-    /* Compensate for a classic scrollbar when moving between long and short pages. */
-    inset-inline-start: calc(
-      100vw - 100% + max(var(--floating-nav-gap), env(safe-area-inset-left, 0px))
-    );
-    inset-inline-end: max(var(--floating-nav-gap), env(safe-area-inset-right, 0px));
-    bottom: var(--floating-nav-bottom);
-    max-width: clamp(14rem, 60vw, 16rem);
-    margin-inline: auto;
-    background: transparent;
+}
+/* Marketplace app-style shell: a full-width five-tab bar on phones, tablets and the Android app. */
+.market-shell {
+  --bottom-nav-height: calc(
+    3.5rem + 1px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+  );
+}
+.market-shell .page-main {
+  padding-bottom: calc(var(--bottom-nav-height) + 0.75rem);
+}
+.marketplace-bottom-nav {
+  border-top: 1px solid var(--hairline);
+  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+@media (width >= 64rem) {
+  html:not([data-native-app]) .market-shell .page-main {
+    padding-bottom: 2rem;
   }
-  .floating-bottom-nav::before {
-    content: "";
-    position: fixed;
-    z-index: -1;
-    inset: auto 0 0;
-    height: calc(var(--bottom-nav-height) + 0.875rem);
-    pointer-events: none;
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      color-mix(in oklab, var(--page-canvas) 82%, transparent) 45%,
-      var(--page-canvas) 90%
-    );
+  html:not([data-native-app]) .market-shell .site-header {
+    background: var(--card);
   }
-  .floating-bottom-nav > ul {
-    padding: var(--floating-nav-inner-inset);
-    border-color: var(--hairline);
-    background-color: var(--card);
-    box-shadow: 0 8px 24px color-mix(in oklab, var(--scrim) 16%, transparent);
+  html:not([data-native-app]) .customer-topbar > div:first-child {
+    max-width: 9.5rem;
   }
-  .floating-nav-tab {
-    height: calc(var(--floating-nav-padded-height) - 2 * var(--floating-nav-inner-inset));
-    min-height: 44px;
+}
+@media (width >= 80rem) {
+  html:not([data-native-app]) .customer-topbar > div:first-child {
+    max-width: none;
+  }
+}
+/* One product grid for every full customer product list. Fixed minimum tracks keep one or two
+   results at the normal card size, aligned from the left, and follow the space the grid has. */
+.product-grid {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+}
+@media (width >= 40rem) {
+  .product-grid {
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+  }
+}
+@media (width >= 64rem) {
+  .product-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.25rem), 1fr));
   }
 }
 .homepage-shop {
@@ -918,28 +911,7 @@ html:lang(en) .homepage-hero-copy h1 {
     height: 1.25rem;
   }
 }
-@media (width >= 1280px) {
-  /* Equal side tracks center Search even when the workspace switcher is absent. */
-  .customer-topbar {
-    display: grid;
-    --side: 22rem;
-    column-gap: 1.25rem;
-    grid-template-columns: 203px calc(var(--side) - 203px - 1.25rem) minmax(0, 1fr) var(--side);
-  }
-  .customer-topbar > a {
-    justify-self: start;
-  }
-  .customer-topbar > nav:last-child {
-    justify-self: end;
-  }
-}
 @media (768px <= width < 1024px) {
-  .customer-topbar {
-    gap: 0.5rem;
-  }
-  .customer-topbar > div:first-child {
-    max-width: 8.5rem;
-  }
   .market-icon {
     width: 2.75rem;
     height: 2.75rem;

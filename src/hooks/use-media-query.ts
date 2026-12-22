@@ -12,3 +12,11 @@ export function useMediaQuery(query: string) {
   }, [query]);
   return on;
 }
+
+/** True only in laptop and desktop browsers; the Android app keeps the app-style layout at any width. */
+export function useDeskLayout() {
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const [native, setNative] = useState(true);
+  useEffect(() => setNative(document.documentElement.hasAttribute("data-native-app")), []);
+  return wide && !native;
+}

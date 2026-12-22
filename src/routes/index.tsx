@@ -1,5 +1,6 @@
 import { feedSearch } from "@/lib/domain/mobile-home";
-import { bannerQuery, shopFeedQuery } from "@/lib/home-feed";
+import { bannerQuery } from "@/lib/home-feed";
+import { catalogQuery, CATALOG_WIDE_PAGE_SIZE } from "@/lib/catalog";
 import { MobileHome, DesktopHome } from "@/components/site/mobile-home";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { siteUrl } from "@/lib/site";
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/")({
       qc.prefetchQuery(categoriesQuery),
       qc.prefetchQuery(promosQuery),
       qc.prefetchQuery(bannerQuery),
-      qc.prefetchInfiniteQuery(shopFeedQuery("discover")),
+      qc.prefetchInfiniteQuery(catalogQuery({}, undefined, "relevance", CATALOG_WIDE_PAGE_SIZE)),
     ]),
   component: Home,
 });

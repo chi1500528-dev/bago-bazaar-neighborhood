@@ -117,6 +117,17 @@ Preserve existing fee/payment behavior and in-progress orders until changes are 
 - [x] Phone Marketplace Messages fills the screen; open conversation hides the bottom tabs and keeps bar and composer in view.
 - [ ] Real-phone check of the Chat keyboard behaviour (Android APK, Chrome, iPhone Safari) — waits on the owner's device; only simulated in preview.
 
+## Home, navigation, shared product card, Categories and Saved redesign (Dec 22, 2026)
+
+- [x] App-style header (Saved, Orders, Workspace, Account) and five-tab bottom bar (Home, Shops, Cart, Chat, Categories) on phones, tablets and the Android app at any width; desktop header and compact green footer in desktop browsers from 1024 px.
+- [x] Product-first Home: banner, Marketplace category bar, real subcategory chips, paged product grid; four shortcut tabs removed.
+- [x] One shared compact product card on Home, Search, Category Detail, Saved and public Shop Detail; Shop Card product strips unchanged.
+- [x] Categories directory with its own search; Category Detail with subcategories (collapsed/expanded), count, Sort and scoped search/filter; Saved with its own search and one heading row.
+- [ ] Finish the browser checks interrupted mid-run: Category Detail selected state after collapse, product return, old links, Search and Shop grids, Saved (signed-in, stubbed), merchant header, tablet/desktop screenshots of the new pages.
+- [ ] Real Android app and physical tablet check of the app-style layout in landscape — waits on the owner's device.
+- [ ] 11 of 13 Marketplace subcategories have no image; they show the neutral category icon until images are uploaded in Admin.
+- [ ] Unrelated: `merchant-shop-isolation` test "Closes 21:00" fails on the shop opening-hours field (not touched by this work).
+
 ## Support content and outstanding launch verification
 
 ### Android-only overscroll (Dec 16, 2026)

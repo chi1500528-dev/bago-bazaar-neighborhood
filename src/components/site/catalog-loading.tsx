@@ -28,7 +28,7 @@ export function CatalogLoading({
             : "grid gap-3"
           : kind === "shops"
             ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-            : "grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
+            : "product-grid"
       }
     >
       {Array.from({ length: feed ? 4 : kind === "shops" ? 1 : 8 }, (_, i) => (

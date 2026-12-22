@@ -1,12 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { type MouseEvent } from "react";
 import { toast } from "sonner";
-import { ShoppingCart, Store } from "lucide-react";
+import { Store } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { MediaImg } from "./bits";
 import { HeartButton } from "@/lib/wishlist";
 import { useApp } from "@/lib/app-state";
-import { cn } from "@/lib/utils";
 import { discountPercent, effectivePrice, formatMMK } from "@/lib/domain/rules";
 import { townshipsQuery, type Product, type Shop } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
@@ -71,75 +70,81 @@ export function ProductCard({
         onOpen(p);
       }
     : undefined;
+  const price = formatMMK(effectivePrice(p), lang);
   return (
-    <div className="marketplace-product group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline bg-surface shadow-marketplace transition-colors hover:border-primary/30">
+    <article
+      aria-label={hideShop ? p.name : `${p.name} · ${p.shops.name}`}
+      className="product-card flex h-full min-w-0 flex-col rounded-2xl border border-hairline bg-card p-1.5 transition-colors hover:border-primary/30 sm:p-2"
+    >
       <Link
         to="/p/$id"
         params={{ id: p.id }}
         {...(open ? { onClick: open } : {})}
-        className="marketplace-product-image relative block aspect-square shrink-0 overflow-hidden bg-surface"
+        aria-label={p.name}
+        className="relative block aspect-square shrink-0 overflow-hidden rounded-xl bg-surface"
       >
-        <MediaImg path={p.images[0]} alt={p.name} className="size-full bg-surface object-contain" />
-        <HeartButton productId={p.id} className="absolute right-2 top-2" />
-        <span
-          className={`absolute left-2 top-2 inline-flex max-w-[calc(100%-3.5rem)] items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold leading-relaxed ${out ? "bg-muted text-muted-foreground" : "bg-primary-soft text-primary"}`}
-        >
-          <span
-            aria-hidden
-            className={`size-1.5 shrink-0 rounded-full ${out ? "bg-muted-foreground" : "bg-success"}`}
-          />
-          {out ? t("product.out_of_stock") : t("product.in_stock")}
-        </span>
-        {off > 0 && (
-          <span className="absolute bottom-2 left-2 rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
-            -{off}%
+        <MediaImg path={p.images[0]} alt="" className="size-full bg-surface object-contain" />
+        <HeartButton plain productId={p.id} className="absolute right-0.5 top-0.5" />
+        {(out || off > 0) && (
+          <span className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-3rem)] flex-col items-start gap-1">
+            {out && (
+              <span className="max-w-full truncate rounded-full border border-hairline bg-card px-2 py-0.5 text-[11px] font-semibold leading-relaxed text-muted-foreground">
+                {t("product.out_of_stock")}
+              </span>
+            )}
+            {off > 0 && (
+              <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-bold leading-relaxed text-gold-foreground">
+                -{off}%
+              </span>
+            )}
           </span>
         )}
       </Link>
-      <div className="marketplace-product-details flex flex-1 flex-col gap-1.5 p-3">
-        <Link
-          to="/p/$id"
-          params={{ id: p.id }}
-          {...(open ? { onClick: open } : {})}
-          className={cn(
-            "product-card-title text-sm font-bold text-foreground md:text-base hover:text-primary",
-            hideShop ? "wrap-anywhere" : "line-clamp-2 break-words",
-          )}
-        >
-          {p.name}
-        </Link>
+      <div className="flex min-w-0 flex-1 flex-col justify-end px-0.5 pt-1.5">
         {!hideShop && (
           <Link
             to="/shops/$slug"
             params={{ slug: p.shops.slug }}
-            className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground hover:underline"
+            title={p.shops.name}
+            className="flex min-w-0 items-center gap-1 text-xs font-semibold leading-relaxed text-heading hover:text-primary"
           >
             <Store aria-hidden className="size-3 shrink-0" />
             <span className="truncate">{p.shops.name}</span>
           </Link>
         )}
-        <div className="marketplace-product-prices mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
-          <span className="marketplace-product-price text-lg font-bold tabular-nums text-price md:text-xl">
-            {formatMMK(effectivePrice(p), lang)}
+        <Link
+          to="/p/$id"
+          params={{ id: p.id }}
+          {...(open ? { onClick: open } : {})}
+          title={p.name}
+          className="block truncate text-sm leading-relaxed text-foreground hover:text-primary"
+        >
+          {p.name}
+        </Link>
+        <p className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap leading-relaxed">
+          <span className="shrink-0 text-[15px] font-bold tabular-nums text-price sm:text-base">
+            {price}
           </span>
           {off > 0 && (
-            <span className="text-xs text-muted-foreground tabular-nums line-through">
+            <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground line-through">
               {formatMMK(p.price, lang)}
             </span>
           )}
-        </div>
+        </p>
         <Button
           size="sm"
           variant={out ? "secondary" : "default"}
           disabled={out}
           onClick={() => onAdd(p)}
-          className="mt-1 h-auto min-h-11 whitespace-normal rounded-xl px-2 py-2 text-xs transition-colors sm:text-sm"
+          aria-label={`${out ? t("product.out_of_stock") : t("product.add_to_cart")}: ${p.name}`}
+          className="relative mt-1.5 h-8 min-h-0 w-full rounded-full px-2 py-0 text-xs font-bold after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']"
         >
-          {!out && <ShoppingCart aria-hidden className="size-4 shrink-0" />}
-          {out ? t("product.out_of_stock") : t("product.add_to_cart")}
+          <span className="truncate">
+            {out ? t("product.out_of_stock") : t("product.add_to_cart")}
+          </span>
         </Button>
       </div>
-    </div>
+    </article>
   );
 }
 

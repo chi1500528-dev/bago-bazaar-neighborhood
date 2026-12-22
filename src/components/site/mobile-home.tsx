@@ -1,5 +1,4 @@
 import { CatalogLoading } from "@/components/site/catalog-loading";
-import { MobileShortcuts } from "./mobile-shortcuts";
 import { useLayoutEffect, useRef } from "react";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -13,7 +12,12 @@ import { HomeBanner } from "./home-banner";
 
 import { isDirectoryTab, type Search, type Tab } from "@/lib/domain/mobile-home";
 import { feedBatch, bannerQuery, shopFeedQuery, type Open } from "@/lib/home-feed";
-import { DirectoryHeading, DesktopPromotions, CategoryRail } from "./desktop-discovery";
+import { DirectoryHeading, DesktopPromotions } from "./desktop-discovery";
+import { HomeCategoryBar } from "./home-category-bar";
+import { ProductCard, useAddToCart } from "./cards";
+import { categoriesQuery } from "@/lib/queries";
+import { catalogQuery, CATALOG_WIDE_PAGE_SIZE, uniqueCatalogProducts } from "@/lib/catalog";
+import { selectCategory } from "@/lib/domain/category-select";
 import { ShopFeedCard } from "./shop-feed-card";
 
 function BannerSlot({ desktop }: { desktop: boolean }) {
@@ -75,13 +79,106 @@ function ShopList({ tab, open, desktop }: { tab: Tab; open: Open; desktop: boole
     </>
   );
 }
+/** Home: banner, Marketplace category bar, real subcategory chips and the public product grid. */
+function ProductHome({
+  category,
+  sub,
+  desktop,
+}: {
+  category?: string | undefined;
+  sub?: string | undefined;
+  desktop: boolean;
+}) {
+  const { t } = useApp();
+  const { add } = useAddToCart();
+  const cats = useQuery(categoriesQuery);
+  const all = cats.data ?? [];
+  const picked = selectCategory(all, category, sub);
+  const products = useInfiniteQuery({
+    ...catalogQuery(
+      picked.ids.length ? { categoryIds: picked.ids } : {},
+      undefined,
+      "relevance",
+      CATALOG_WIDE_PAGE_SIZE,
+    ),
+    // A category in the address waits for the category list, so All is never loaded by mistake.
+    enabled: !category || !cats.isPending,
+  });
+  const items = uniqueCatalogProducts(products.data?.pages ?? []);
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-2.5 pb-2 desk:gap-4">
+      <BannerSlot desktop={desktop} />
+      {cats.isError ? (
+        <ErrorBox onRetry={() => cats.refetch()} />
+      ) : cats.isPending ? (
+        <div
+          className="h-20 animate-pulse rounded-xl bg-muted"
+          role="status"
+          aria-label={t("common.loading")}
+        />
+      ) : (
+        <HomeCategoryBar
+          top={all.filter((c) => !c.parent_id)}
+          main={picked.main}
+          sub={picked.sub}
+          subs={picked.children}
+        />
+      )}
+      <section aria-labelledby="home-products" className="min-w-0">
+        <h1 id="home-products" className="mb-2 text-base font-bold text-heading desk:text-xl">
+          {t("search.products")}
+        </h1>
+        {products.isPending ? (
+          <CatalogLoading kind="products" />
+        ) : products.isError && !items.length ? (
+          <ErrorBox onRetry={() => products.refetch()} />
+        ) : !items.length ? (
+          <EmptyState text={t(picked.main ? "categories.empty_products" : "common.none_yet")} />
+        ) : (
+          <>
+            <div className="product-grid items-stretch">
+              {items.map((p) => (
+                <ProductCard key={p.id} p={p} onAdd={add} />
+              ))}
+            </div>
+            {products.isError && (
+              <ErrorBox
+                onRetry={() =>
+                  products.isFetchNextPageError ? products.fetchNextPage() : products.refetch()
+                }
+              />
+            )}
+            {products.hasNextPage && !products.isFetchNextPageError && (
+              <div className="mt-4 text-center">
+                <Button
+                  variant="outline"
+                  disabled={products.isFetchingNextPage}
+                  onClick={() => products.fetchNextPage()}
+                >
+                  {t(products.isFetchingNextPage ? "common.loading" : "common.more")}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
 export function MobileHome(props: Search) {
   return <HomeFeed {...props} desktop={false} />;
 }
 export function DesktopHome(props: Search) {
   return <HomeFeed {...props} desktop />;
 }
-function HomeFeed({ tab = "discover", view, shop, desktop }: Search & { desktop: boolean }) {
+function HomeFeed({
+  tab = "discover",
+  view,
+  shop,
+  category,
+  sub,
+  desktop,
+}: Search & { desktop: boolean }) {
   const { session } = useApp();
   const navigate = useNavigate();
   const router = useRouter();
@@ -134,8 +231,8 @@ function HomeFeed({ tab = "discover", view, shop, desktop }: Search & { desktop:
     });
   };
   const content =
-    tab === "saved" ? (
-      <WishlistContent onOpen={open} plainHeading={!desktop} />
+    tab === "discover" ? null : tab === "saved" ? (
+      <WishlistContent onOpen={open} />
     ) : (
       <ShopList desktop={desktop} tab={tab} open={open} />
     );
@@ -148,13 +245,14 @@ function HomeFeed({ tab = "discover", view, shop, desktop }: Search & { desktop:
           : "grid min-w-0 grid-cols-1 gap-2.5 pb-4 md:hidden"
       }
     >
-      {!desktop && <MobileShortcuts selected={isDirectoryTab(tab) ? "shops" : tab} />}
       {isDirectoryTab(tab) && <DirectoryHeading selected={tab} />}
-      {desktop && tab === "discover" && <CategoryRail />}
-      {tab === "discover" && <BannerSlot desktop={desktop} />}
-      <div key={session?.user.id ?? "guest"} className="grid min-w-0 grid-cols-1 gap-3">
-        {tab === "following" || tab === "saved" ? <RequireAuth>{content}</RequireAuth> : content}
-      </div>
+      {tab === "discover" ? (
+        <ProductHome category={category} sub={sub} desktop={desktop} />
+      ) : (
+        <div key={session?.user.id ?? "guest"} className="grid min-w-0 grid-cols-1 gap-3">
+          {tab === "following" || tab === "saved" ? <RequireAuth>{content}</RequireAuth> : content}
+        </div>
+      )}
       {desktop && tab === "discover" && <DesktopPromotions />}
       <ProductQuickView
         home={!desktop}

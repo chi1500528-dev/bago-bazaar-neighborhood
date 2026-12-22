@@ -7,7 +7,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createPortal } from "react-dom";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useDeskLayout } from "@/hooks/use-media-query";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -119,7 +119,7 @@ function SearchPage() {
     : [];
 
   // The results page owns the draft across breakpoints and filter edits.
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useDeskLayout();
   const header = wide ? document.getElementById("results-header-search") : null;
 
   const filtered = !!catalogFilterSearchParam(activeFilters);

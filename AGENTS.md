@@ -74,3 +74,5 @@
 
 - AccountLayout is spacing only; Account owns links, badges and sign-out; customer order pagination is user-scoped with stable date/ID order.
 - POS safety, draft + inventory filter rules live in `src/lib/domain/pos-session.ts`; PosSell's router blocker holds staff only for a saving/uncertain sale, so no sale is dropped silently.
+
+- (Dec 22, 2026) Desktop layout only via the `desk` variant (≥1024 px, never with `<html data-native-app>`); `ProductCard` + `.product-grid` on every full customer grid; page-scoped search via `ScopedSearch` — supersedes older Home/floating-nav rules; the Android app stays app-style.

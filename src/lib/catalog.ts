@@ -1,4 +1,4 @@
-import { infiniteQueryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PRODUCT_FIELDS, type Product } from "@/lib/queries";
 import { catalogPriceSearchClause } from "@/lib/domain/catalog-price";
@@ -58,41 +58,79 @@ export type CatalogScope = {
 // Min/Max filter on the selling price (sale price when set) inside the database,
 // before pagination. Price ORDER still uses the regular price: ordering by selling
 // price and a genuine On Sale filter need the deferred database column.
+function catalogRows(
+  select: string,
+  scope: CatalogScope,
+  filters: CatalogFilters,
+  options?: { count: "exact"; head: true },
+) {
+  let b = supabase
+    .from("products")
+    .select(select, options)
+    .eq("is_active", true)
+    .eq("shops.status", "approved")
+    .eq("shops.is_active", true);
+  if (scope.shopId) b = b.eq("shop_id", scope.shopId);
+  if (scope.shopCategoryId) b = b.eq("shop_category_id", scope.shopCategoryId);
+  if (scope.categoryIds?.length) b = b.in("category_id", scope.categoryIds);
+  const expression = catalogPriceSearchClause(scope.q, filters.min, filters.max);
+  if (expression) b = b.or(expression);
+  if (filters.inStock) b = b.gt("stock", 0);
+  if (filters.method === "delivery") b = b.eq("shops.offers_delivery", true);
+  if (filters.method === "pickup") b = b.eq("shops.offers_pickup", true);
+  return b;
+}
+
+/** Product-first pages (Home, Category Detail) load larger pages that fill whole grid rows. */
+export const CATALOG_WIDE_PAGE_SIZE = 30;
+
 export function catalogQuery(
   scope: CatalogScope = {},
   filters: CatalogFilters = emptyCatalogFilters,
   sort: CatalogSort = "relevance",
+  pageSize: number = CATALOG_PAGE_SIZE,
 ) {
   return infiniteQueryOptions({
-    queryKey: ["catalog", scope, filters, sort],
+    queryKey: [
+      "catalog",
+      scope,
+      filters,
+      sort,
+      ...(pageSize === CATALOG_PAGE_SIZE ? [] : [pageSize]),
+    ],
     initialPageParam: 0,
     getNextPageParam: (last: Product[], pages) =>
-      last.length === CATALOG_PAGE_SIZE ? pages.length : undefined,
+      last.length === pageSize ? pages.length : undefined,
     queryFn: async ({ pageParam, signal }) => {
-      let b = supabase
-        .from("products")
-        .select(PRODUCT_FIELDS)
-        .eq("is_active", true)
-        .eq("shops.status", "approved")
-        .eq("shops.is_active", true);
-      if (scope.shopId) b = b.eq("shop_id", scope.shopId);
-      if (scope.shopCategoryId) b = b.eq("shop_category_id", scope.shopCategoryId);
-      if (scope.categoryIds?.length) b = b.in("category_id", scope.categoryIds);
-      const expression = catalogPriceSearchClause(scope.q, filters.min, filters.max);
-      if (expression) b = b.or(expression);
-      if (filters.inStock) b = b.gt("stock", 0);
-      if (filters.method === "delivery") b = b.eq("shops.offers_delivery", true);
-      if (filters.method === "pickup") b = b.eq("shops.offers_pickup", true);
+      let b = catalogRows(PRODUCT_FIELDS, scope, filters);
       b =
         sort === "price_asc" || sort === "price_desc"
           ? b.order("price", { ascending: sort === "price_asc" })
           : b.order("created_at", { ascending: false });
       const { data, error } = await b
         .order("id", { ascending: true })
-        .range(pageParam * CATALOG_PAGE_SIZE, (pageParam + 1) * CATALOG_PAGE_SIZE - 1)
+        .range(pageParam * pageSize, (pageParam + 1) * pageSize - 1)
         .abortSignal(signal);
       if (error) throw error;
       return data as unknown as Product[];
+    },
+  });
+}
+
+/** How many public products match, counted by the database with the same rules as the list. */
+export function catalogCountQuery(
+  scope: CatalogScope = {},
+  filters: CatalogFilters = emptyCatalogFilters,
+) {
+  return queryOptions({
+    queryKey: ["catalog-count", scope, filters],
+    queryFn: async ({ signal }) => {
+      const { count, error } = await catalogRows("id, shops!inner(id)", scope, filters, {
+        count: "exact",
+        head: true,
+      }).abortSignal(signal);
+      if (error) throw error;
+      return count ?? 0;
     },
   });
 }
