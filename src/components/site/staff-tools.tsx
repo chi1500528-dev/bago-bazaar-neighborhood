@@ -4,7 +4,7 @@ import { shopTabs } from "./shop-tabs";
 import { SaleScreen, SaleLines, SalePayment } from "./pos";
 import { InventoryScreen } from "./inventory-screen";
 import { InboxScreen, InboxAvatar } from "./chat";
-import { ReportSummary } from "./reports";
+import { MerchantReports } from "./reports";
 import { StaffOrders } from "./staff-orders";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
@@ -21,13 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useApp } from "@/lib/app-state";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import {
-  formatMMK,
-  effectivePrice,
-  yangonDay,
-  cashChange,
-  type PayMethod,
-} from "@/lib/domain/rules";
+import { formatMMK, effectivePrice, cashChange, type PayMethod } from "@/lib/domain/rules";
 import { toast } from "sonner";
 
 export function StaffTools({ shop, account }: { shop: Assignment; account: string }) {
@@ -61,7 +55,9 @@ export function StaffTools({ shop, account }: { shop: Assignment; account: strin
       identity={identity}
       header={<div className="mb-2 border-b pb-2 md:hidden">{identity}</div>}
     >
-      {selected === "orders" ? (
+      {selected === "reports" ? (
+        <MerchantReports staff={{ account, shop, recheck }} />
+      ) : selected === "orders" ? (
         <StaffOrders
           key={String(shop.orders) + shop.tools.includes("manage")}
           shop={shop}
@@ -90,8 +86,7 @@ type Product = {
 
 type Thread = { id: string; customer_name: string | null; last_message: string | null };
 type Message = { id: string; body: string; customer: boolean; created_at: string };
-type Sales = { count: number; total: number };
-type ResponseData = { rows?: unknown[]; online?: Sales; pos?: Sales };
+type ResponseData = { rows?: unknown[] };
 type Write = { op: string; args: Record<string, unknown> };
 type Receipt = { conflict?: boolean; sale_number?: number; change_due?: number; total?: number };
 type Line = { p: Product; qty: number };
@@ -100,13 +95,12 @@ function Panel({
   shop,
   account,
 }: {
-  tool: Exclude<StaffTab, "orders">;
+  tool: Exclude<StaffTab, "orders" | "reports">;
   shop: Assignment;
   account: string;
 }) {
   const { t, lang } = useApp();
   const cache = useQueryClient();
-  const [day, date] = useState(() => yangonDay());
   const [offset, page] = useState(0);
   const [q, search] = useState("");
   const [thread, open] = useState<Thread>();
@@ -139,7 +133,6 @@ function Panel({
       shop.membership,
       shop.slug,
       kind,
-      day,
       offset,
       q,
       thread?.id,
@@ -147,7 +140,7 @@ function Panel({
       stock,
     ],
     queryFn: async () => {
-      const args = { slug: shop.slug, membership: shop.membership, offset, q, day, id: thread?.id };
+      const args = { slug: shop.slug, membership: shop.membership, offset, q, id: thread?.id };
       const data = await staffAccess<ResponseData>(kind, args);
       if (!data) {
         void cache.invalidateQueries({ queryKey: ["staff-workspaces", account] });
@@ -414,39 +407,6 @@ function Panel({
                 }
               />
             )}
-            {tool === "reports" && (
-              <section className="surface p-4 space-y-3">
-                <label className="grid max-w-xs gap-2">
-                  {t("staff.date")}
-                  <Input
-                    type="date"
-                    value={day}
-                    onChange={(e) => {
-                      if (e.target.value) date(e.target.value);
-                    }}
-                  />
-                </label>
-                <h3>
-                  {lang === "my"
-                    ? "ကောင်တာမှ လက်ခံရငွေ (အခွန်ပါ) နှင့် ပြီးစီးပြီး အွန်လိုင်းအော်ဒါများ"
-                    : "POS collections (including tax) and completed online orders"}
-                </h3>
-
-                {query.data.pos && query.data.online && (
-                  <ReportSummary
-                    total={null}
-                    a={{
-                      completed_total: query.data.pos.total,
-                      completed_count: query.data.pos.count,
-                    }}
-                    b={{
-                      merchandise_subtotal: query.data.online.total,
-                      completed_count: query.data.online.count,
-                    }}
-                  />
-                )}
-              </section>
-            )}
             {tool === "products" && (
               <>
                 {searchBox}
@@ -651,7 +611,7 @@ function Panel({
                 )}
               </InboxScreen>
             )}
-            {!visible.length && tool !== "reports" && <p>{t("staff.noResults")}</p>}
+            {!visible.length && <p>{t("staff.noResults")}</p>}
           </fieldset>
         </>
       )}

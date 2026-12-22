@@ -38,16 +38,46 @@ const full: Assignment = {
 };
 function mount(shop: Assignment) {
   rpc.mockImplementation(async (name, { action, args }) => {
+    if (name === "staff_report_range_v1") {
+      const input = rpc.mock.calls.at(-1)![1];
+      expect(input.p_slug).toBe(shop.slug);
+      expect(input.p_membership).toBe(shop.membership);
+      const items = [{ name: "Tea", qty: 1, amount: 6500, category: "Drinks" }];
+      return {
+        data: shop.tools.includes("reports")
+          ? {
+              sales: [
+                {
+                  number: 1,
+                  at: "2026-12-01T00:00:00Z",
+                  method: "cash",
+                  net: 6500,
+                  paid: 6500,
+                  tax: 0,
+                  discount: 0,
+                  actor: "1",
+                  cashier: "Staff",
+                  options: { modifier: "Milk", amount: 500, rate: 0, discount: 0 },
+                  items,
+                },
+              ],
+              orders: [
+                {
+                  number: 2,
+                  at: "2026-12-01T01:00:00Z",
+                  method: "pickup",
+                  items: [{ ...items[0], amount: 800 }],
+                },
+              ],
+              shifts: [],
+            }
+          : null,
+      };
+    }
     expect(name).toBe("staff_access_v1");
     if (action === "workspaces") return { data: [{ ...shop }] };
     expect(args.slug).toBe(shop.slug);
     expect(args.membership).toBe(shop.membership);
-    if (action === "reports")
-      return {
-        data: shop.tools.includes("reports")
-          ? { pos: { total: 6500, count: 1 }, online: { total: 800, count: 1 } }
-          : null,
-      };
     return {
       data: {
         orders: true,
@@ -98,4 +128,53 @@ it("keeps child-only access independent", () => {
     "products",
   ]);
   expect(permittedTabs({ ...full, orders: false, tools: [] })).toEqual([]);
+});
+
+it("shares all ten views with Reports-only staff without owner reads, exports or writes", async () => {
+  const { container } = mount({ ...full, tools: ["reports"], orders: false });
+  await screen.findByText("7,300 MMK");
+  const menu = screen.getByRole("combobox");
+  expect(within(menu).getAllByRole("option")).toHaveLength(10);
+  fireEvent.click(screen.getByRole("button", { name: /Custom/i }));
+  await screen.findByText("7,300 MMK");
+  const dates = () =>
+    Array.from(container.querySelectorAll<HTMLInputElement>("input[type=date]"), (x) => x.value);
+  const before = dates();
+  for (const [index, pattern] of [
+    /Net sales/,
+    /Tea × 2/,
+    /Drinks/,
+    /Staff$/,
+    /6,500/,
+    /#1/,
+    /Milk/,
+    /#1/,
+    /#1/,
+    /No shifts/,
+  ].entries()) {
+    fireEvent.change(screen.getByRole("combobox", { name: "Reports" }), {
+      target: { value: index },
+    });
+    expect(screen.getAllByText(pattern).length).toBeGreaterThan(0);
+    expect(container.textContent).not.toMatch(
+      /gross profit|cost of goods|csv|export|open shift|close shift/i,
+    );
+    expect(dates()).toEqual(before);
+    if (index === 1) screen.getByLabelText("Rank items");
+    if (index === 5) {
+      fireEvent.click(screen.getByText(/#1/));
+      screen.getByText(/Tea × 1/);
+      const online = screen.getAllByRole("tab")[1]!;
+      fireEvent.mouseDown(online, { button: 0 });
+      await screen.findByText(/#2/);
+      expect(container.querySelector('a[href*="receipt"]')).toBeNull();
+    }
+  }
+  expect(
+    rpc.mock.calls.every(
+      ([name, args]) =>
+        name === "staff_report_range_v1" ||
+        (name === "staff_access_v1" && args.action === "workspaces"),
+    ),
+  ).toBe(true);
 });

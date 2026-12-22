@@ -685,6 +685,63 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
           "','read','{}')",
       ),
     );
+    stage = "Staff Reports permissions";
+    sql(content("supabase/migrations/20261119070810_cc1e10af-eb9c-43ae-93cf-a52f813e6d1d.sql"));
+    sql(content("supabase/pending/staff-reports.sql"));
+    const readStaff = (actor = worker, slug = B, id = namedMember.id) =>
+      sql(
+        `set request.jwt.claim.sub='${actor}';set role authenticated;
+      select public.staff_report_range_v1('${id}','${slug}','${day}','${day}')`,
+      );
+    const staffData = JSON.parse(readStaff());
+    assert.equal(staffData.sales.length, 2);
+    assert.equal(staffData.orders.length, 1);
+    assert.equal(staffData.orders[0].items[0].amount, 5000);
+    assert.equal(staffData.shifts[0].expected, 55670);
+    const receipt = staffData.sales.find((x) => x.number === r.number);
+    assert.equal(receipt.net, 5400);
+    assert.equal(receipt.options.amount, 1000);
+    assert.equal(receipt.items[0].category, "Coffee");
+    assert.doesNotMatch(
+      JSON.stringify(staffData),
+      /cost|profit|export|csv|address|phone|email|recipient|customer|:2400[,}]|[a-f0-9]{8}-[a-f0-9]{4}-/i,
+    );
+    assert.equal(readStaff(worker, A), "");
+    assert.equal(readStaff(worker, B, second.id), "");
+    assert.equal(readStaff(customer.id), "");
+    for (const fn of ["pos_report_range", "orders_report_range"]) {
+      const query = `select public.${fn}('${shopB}','${day}','${day}')`;
+      assert.throws(() =>
+        sql(`set request.jwt.claim.sub='${worker}';set role authenticated;${query}`),
+      );
+      assert.ok(sql(`set request.jwt.claim.sub='${ob.id}';set role authenticated;${query}`));
+    }
+    assert.throws(() =>
+      sql(
+        `set request.jwt.claim.sub='${worker}';set role authenticated;select public.shop_reporting('${shopB}','read','${JSON.stringify(range)}')`,
+      ),
+    );
+    assert.equal(
+      sql(
+        "select has_function_privilege('anon','public.staff_report_range_v1(uuid,text,date,date)','EXECUTE')",
+      ),
+      "f",
+    );
+    await control(ob, shopB, namedMember.id, "enabled", false);
+    assert.equal(readStaff(), "");
+    await control(ob, shopB, namedMember.id, "enabled", true);
+    assert.ok(readStaff());
+    await rpc(ob, "permission", { shop: shopB, id: namedMember.id, tool: "reports", value: false });
+    assert.equal(readStaff(), "");
+    sql(content("supabase/pending/staff-reports.rollback.sql"));
+    assert.equal(
+      sql("select to_regprocedure('public.staff_report_range_v1(uuid,text,date,date)') is null"),
+      "t",
+    );
+    assert.equal(report("read", range).sales.length, 2);
+    console.log(
+      "PASS restricted Staff receipts, exports denied, scoped grants, revocation and rollback",
+    );
     sql(content("supabase/pending/reporting.rollback.sql"));
     console.log("PASS isolated Latte sale, replay, ten dimensions, cash close and rollback");
   }

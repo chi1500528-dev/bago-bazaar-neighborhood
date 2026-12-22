@@ -1,3 +1,6 @@
+import { type Snapshot } from "./ledger";
+import { StaffReceipts, useStaffReport, type StaffScope, type StaffResult } from "./staff-report";
+import { RefreshCw } from "lucide-react";
 import { ShopTotals } from "./shop-parts";
 import { ReportMenu, LedgerRows, useLedger } from "./ledger";
 import { useState } from "react";
@@ -40,13 +43,13 @@ function download(name: string, csv: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function MerchantReports({
-  shopId,
-  initialChannel = "pos",
-}: {
-  shopId: string;
-  initialChannel?: "pos" | "mkt";
-}) {
+export function MerchantReports(
+  props:
+    | { shopId: string; initialChannel?: "pos" | "mkt"; staff?: never }
+    | { staff: StaffScope; shopId?: never; initialChannel?: never },
+) {
+  const { staff, initialChannel = "pos" } = props;
+  const shopId = staff ? staff.shop.membership : props.shopId;
   const { t } = useApp();
   const [view, setView] = useState(0);
   const [channel, setChannel] = useState<string>(initialChannel);
@@ -61,6 +64,7 @@ export function MerchantReports({
         <p className="text-sm text-destructive">{t("rep.bad_range")}</p>
       ) : (
         <ReportRange
+          staff={staff}
           key={JSON.stringify([shopId, range])}
           shopId={shopId}
           range={range}
@@ -72,22 +76,37 @@ export function MerchantReports({
     </div>
   );
 }
-function ReportRange({
-  shopId,
-  range,
-  channel,
-  setChannel,
-  view,
-  setView,
-}: {
+type RangeProps = {
   shopId: string;
   range: DayRange;
   channel: string;
   view: number;
   setView: (n: number) => void;
-  setChannel: (value: string) => void;
-}) {
-  const { t, lang } = useApp();
+  setChannel: (v: string) => void;
+};
+function ReportRange({ staff, ...props }: RangeProps & { staff: StaffScope | undefined }) {
+  return staff ? <StaffRange {...props} staff={staff} /> : <OwnerRange {...props} />;
+}
+function StaffRange({ staff, ...props }: RangeProps & { staff: StaffScope }) {
+  const result = useStaffReport(staff, props.range);
+  const data = result.isError ? null : result.data;
+  return (
+    <ReportBody
+      {...props}
+      staff={true}
+      receipts={data}
+      snapshot={data?.snapshot}
+      a={data?.a}
+      b={data?.b}
+      tax={data?.tax ?? 0}
+      total={data?.total ?? null}
+      pending={result.isPending}
+      retry={() => void result.refetch()}
+    />
+  );
+}
+function OwnerRange(props: RangeProps) {
+  const { shopId, range } = props;
   const ledger = useLedger(shopId, range);
   const pos = useQuery({
     queryKey: ["rep-pos", shopId, range.start, range.end],
@@ -115,44 +134,77 @@ function ReportRange({
     snapshot.online.reduce((n, s) => n + s.amount, 0) === b.merchandise_subtotal;
   const total = original === null || !reconciled ? null : original - tax;
   return (
+    <ReportBody
+      {...props}
+      staff={false}
+      snapshot={reconciled ? snapshot : undefined}
+      a={a}
+      b={b}
+      tax={tax}
+      total={total}
+      pending={ledger.isPending || pos.isPending || online.isPending}
+      retry={() => {
+        void ledger.refetch();
+        void pos.refetch();
+        void online.refetch();
+      }}
+    />
+  );
+}
+function ReportBody({
+  shopId,
+  range,
+  view,
+  setView,
+  channel,
+  setChannel,
+  staff,
+  receipts,
+  snapshot,
+  a,
+  b,
+  tax,
+  total,
+  pending,
+  retry,
+}: RangeProps & {
+  staff: boolean;
+  receipts?: StaffResult | null | undefined;
+  snapshot: Snapshot | undefined;
+  a: StaffResult["a"] | null | undefined;
+  b: StaffResult["b"] | null | undefined;
+  tax: number;
+  total: number | null;
+  pending: boolean;
+  retry: () => void;
+}) {
+  const { t, lang } = useApp();
+  return (
     <>
       <ReportMenu view={view} set={setView} />
+      {staff && (
+        <Button size="sm" variant="outline" onClick={retry}>
+          <RefreshCw />
+          {t("staff.refresh")}
+        </Button>
+      )}
       {view === 0 && (
         <section className="surface p-4">
           <h2 className="font-semibold">{lang === "my" ? "အသားတင်ရောင်းအား" : "Net sales"}</h2>
           {total !== null && a && b ? (
             <ReportSummary a={a} b={b} tax={tax} total={total} />
           ) : (
-            <p role="status">
-              {t(
-                ledger.isPending || pos.isPending || online.isPending
-                  ? "common.loading"
-                  : "err.generic",
-              )}
-            </p>
+            <p role="status">{t(pending ? "common.loading" : "err.generic")}</p>
           )}
         </section>
       )}
-      {view !== 5 &&
-        (snapshot && reconciled ? (
-          <LedgerRows
-            view={view}
-            shop={shopId}
-            data={snapshot}
-            refresh={() => void ledger.refetch()}
-          />
-        ) : ledger.isPending ? (
-          t("common.loading")
-        ) : (
-          <ErrorBox
-            onRetry={() => {
-              void ledger.refetch();
-              void pos.refetch();
-              void online.refetch();
-            }}
-          />
-        ))}
-      {view === 5 && (
+      {view !== 5 && snapshot && !(staff && view === 0) && (
+        <LedgerRows view={view} data={snapshot} shop={shopId} readOnly={staff} refresh={retry} />
+      )}
+      {!snapshot &&
+        (staff || view !== 5) &&
+        (pending ? t("common.loading") : <ErrorBox onRetry={retry} />)}
+      {view === 5 && (!staff || receipts) && (
         <Tabs value={channel} onValueChange={setChannel}>
           <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl">
             <TabsTrigger
@@ -169,10 +221,23 @@ function ReportRange({
             </TabsTrigger>
           </TabsList>
           <TabsContent value="pos">
-            <PosReportView shopId={shopId} range={range} />
+            {staff ? (
+              receipts && <StaffReceipts rows={receipts.sales} online={false} />
+            ) : (
+              <PosReportView shopId={shopId} range={range} />
+            )}
           </TabsContent>
           <TabsContent value="mkt">
-            <OrdersReportView shopId={shopId} range={range} />
+            {staff ? (
+              receipts && (
+                <>
+                  <Note tone="gold">{t("rep.mkt_note")}</Note>
+                  <StaffReceipts rows={receipts.orders} online />
+                </>
+              )
+            ) : (
+              <OrdersReportView shopId={shopId} range={range} />
+            )}
           </TabsContent>
         </Tabs>
       )}

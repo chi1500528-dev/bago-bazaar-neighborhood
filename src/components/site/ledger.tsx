@@ -39,7 +39,7 @@ type Line = {
   qty: number;
   amount: number;
   category: string | null;
-  cost: number | null;
+  cost?: number | null;
 };
 type Ticket = {
   paid: number;
@@ -48,7 +48,7 @@ type Ticket = {
   discount: number | null;
   tax: number | null;
   method: string;
-  options: Extras | null;
+  options: Omit<Extras, "base"> | null;
   actor: string | null;
   cashier: string | null;
   items: Line[];
@@ -61,7 +61,7 @@ type Shift = {
   expected: number | null;
   counted: number | null;
 };
-type Snapshot = { sales: Ticket[]; online: Line[]; shifts: Shift[] };
+export type Snapshot = { sales: Ticket[]; online: Line[]; shifts: Shift[] };
 async function call(shop: string, op: string, args: object) {
   const { data, error } = await (
     supabase.rpc as unknown as (
@@ -117,11 +117,13 @@ export function LedgerRows({
   data,
   shop,
   refresh,
+  readOnly = false,
 }: {
   view: number;
   data: Snapshot;
   shop: string;
   refresh: () => void;
+  readOnly?: boolean;
 }) {
   const { lang, t } = useApp(),
     my = lang === "my",
@@ -132,6 +134,7 @@ export function LedgerRows({
     [failed, error] = useState(false);
   const active = data.shifts.find((s) => !s.closed);
   async function shift() {
+    if (readOnly) return;
     lock(true);
     error(false);
     try {
@@ -192,6 +195,7 @@ export function LedgerRows({
     if (view === 8 && s.tax !== null) add("#" + s.number + " · " + s.options?.rate + "%", s.tax);
   }
   if (view === 0) {
+    if (readOnly) return null;
     const complete = count > 0 && !missing;
     return (
       <section className="surface space-y-3 p-4">
@@ -267,28 +271,30 @@ export function LedgerRows({
       )}
       {view === 9 ? (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Input
-              className="max-w-48"
-              type="number"
-              min={0}
-              placeholder={my ? "ငွေသား (ကျပ်)" : "Cash (MMK)"}
-              value={cash}
-              onChange={(e) => set(e.target.value)}
-            />
-            <Button
-              disabled={busy || !cash || Number(cash) < 0 || !Number.isSafeInteger(Number(cash))}
-              onClick={shift}
-            >
-              {active
-                ? my
-                  ? "အလုပ်ချိန်ပိတ်"
-                  : "Close shift"
-                : my
-                  ? "အလုပ်ချိန်ဖွင့်"
-                  : "Open shift"}
-            </Button>
-          </div>
+          {!readOnly && (
+            <div className="flex flex-wrap gap-2">
+              <Input
+                className="max-w-48"
+                type="number"
+                min={0}
+                placeholder={my ? "ငွေသား (ကျပ်)" : "Cash (MMK)"}
+                value={cash}
+                onChange={(e) => set(e.target.value)}
+              />
+              <Button
+                disabled={busy || !cash || Number(cash) < 0 || !Number.isSafeInteger(Number(cash))}
+                onClick={shift}
+              >
+                {active
+                  ? my
+                    ? "အလုပ်ချိန်ပိတ်"
+                    : "Close shift"
+                  : my
+                    ? "အလုပ်ချိန်ဖွင့်"
+                    : "Open shift"}
+              </Button>
+            </div>
+          )}
           {failed && <p role="alert">{t("err.generic")}</p>}
           {!data.shifts.length && <p>{my ? "အလုပ်ချိန်မှတ်တမ်း မရှိပါ" : "No shifts recorded"}</p>}
           {data.shifts.map((s) => (
