@@ -1,3 +1,4 @@
+import { DateChoice } from "@/components/ui/date-choice";
 import { staffDay, staffCatalog, staffCheckout, type StaffScope } from "@/lib/staff-workspace";
 import { ShopTender } from "./shop-parts";
 import { amounts, validExtras } from "@/lib/domain/ticket";
@@ -1272,13 +1273,12 @@ function PosDay({ shopId, staff }: { shopId: string; staff?: StaffScope | undefi
         <label htmlFor="pos-day" className="font-semibold">
           {d === today ? t("pos.today") : t("rep.date")}
         </label>
-        <Input
-          type="date"
+        <DateChoice label={t("rep.date")}
           id="pos-day"
           className="h-11 w-auto max-w-full bg-background"
           value={d}
           max={today}
-          onChange={(e) => setD(e.target.value || today)}
+          onValueChange={(e) => setD(e || today)}
         />
       </div>
       {q.isPending ? (

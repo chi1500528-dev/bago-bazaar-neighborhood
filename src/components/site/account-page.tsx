@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
@@ -328,31 +329,31 @@ export function AccountPage({ workspace }: { workspace?: "shop" | "admin" }) {
             <span id="account-language-label" className="flex-1 text-sm font-medium">
               {t("account.language")}
             </span>
-            <select
+            <Choice
               aria-labelledby="account-language-label"
               className="field-select w-auto max-w-40 px-2"
               value={lang}
-              onChange={(event) => setLang(event.target.value === "en" ? "en" : "my")}
+              onValueChange={(v) => setLang(v === "en" ? "en" : "my")}
             >
               <option value="my">{t("language.my")}</option>
               <option value="en">{t("language.en")}</option>
-            </select>
+            </Choice>
           </div>
           <div className="flex items-center gap-3 px-4 py-3.5">
             <IconBox icon={SunMoon} />
             <span id="account-appearance-label" className="flex-1 text-sm font-medium">
               {t("account.appearance")}
             </span>
-            <select
+            <Choice
               aria-labelledby="account-appearance-label"
               className="field-select w-auto max-w-40 px-2"
               value={preference}
-              onChange={(event) => setPreference(normalizeThemePreference(event.target.value))}
+              onValueChange={(v) => setPreference(normalizeThemePreference(v))}
             >
               <option value="light">{t("theme.light")}</option>
               <option value="dark">{t("theme.dark")}</option>
               <option value="system">{t("theme.system")}</option>
-            </select>
+            </Choice>
           </div>
           <div className="flex items-center gap-3 px-4 py-3.5">
             <IconBox icon={Bell} />

@@ -1,4 +1,5 @@
-import { GuestCheckout } from "@/components/site/guest-order";
+import { Choice } from "@/components/ui/choice";
+import { GuestCheckout, useGuestMode } from "@/components/site/guest-order";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
@@ -54,8 +55,10 @@ export const Route = createFileRoute("/checkout")({
 function Entry() {
   const { session, authReady } = useApp();
   const { shop } = Route.useSearch();
-  if (authReady && !session && shop && shop === import.meta.env["VITE_GUEST_SHOP_ID"])
-    return <GuestCheckout key={shop} shopId={shop} />;
+  const guest = authReady && !session;
+  const mode = useGuestMode(guest);
+  if (guest && mode === null) return null;
+  if (guest && shop && mode === "open") return <GuestCheckout key={shop} shopId={shop} />;
   return (
     <RequireAuth>
       <Checkout />
@@ -626,10 +629,10 @@ function CheckoutForAccount({
                 {field(
                   "township",
                   t("checkout.township"),
-                  <select
+                  <Choice
                     id="township"
                     value={form.township}
-                    onChange={(e) => change("township", e.target.value)}
+                    onValueChange={(v) => change("township", v)}
                     className="field-select w-full"
                   >
                     <option value="">—</option>
@@ -638,7 +641,7 @@ function CheckoutForAccount({
                         {pick(x.name_my, x.name_en)}
                       </option>
                     ))}
-                  </select>,
+                  </Choice>,
                 )}
                 <div className="sm:col-span-2">
                   {field(

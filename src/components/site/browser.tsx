@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { CatalogLoading } from "@/components/site/catalog-loading";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -85,17 +86,17 @@ export function ProductBrowser({
     ([key, value]) => Boolean(value) && !(shopView && key === "category"),
   );
   const sortSelect = (
-    <select
+    <Choice
       aria-label={t("filter.sort")}
       className={cn(control, !shopView && "max-w-56")}
       value={sort}
-      onChange={(e) => setSort(e.target.value as CatalogSort)}
+      onValueChange={(v) => setSort(v as CatalogSort)}
     >
       <option value="relevance">{t("filter.relevance")}</option>
       <option value="newest">{t("filter.newest")}</option>
       <option value="price_asc">{t("filter.price_asc")}</option>
       <option value="price_desc">{t("filter.price_desc")}</option>
-    </select>
+    </Choice>
   );
   const filterCount = active.length > 0 && <span className="tabular-nums">({active.length})</span>;
   const chipLabel = (key: string, value: string | boolean) =>

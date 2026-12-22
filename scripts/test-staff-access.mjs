@@ -253,10 +253,14 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
           i
         ],
       );
-      const o = await c.from("orders").select("shop_id");
+      const orders = c.from("orders").select("shop_id");
+      const o = await (label === "rollback" && process.argv.includes("--guest")
+        ? orders.eq("recipient_name", "Fixture")
+        : orders);
       assert.ifError(o.error);
       const bOrders =
-        label === "rollback" && process.argv.includes("--reports")
+        label === "rollback" &&
+        (process.argv.includes("--reports") || process.argv.includes("--guest"))
           ? [shopB, shopB, shopB, shopB]
           : [shopB];
       assert.deepEqual(
@@ -562,7 +566,7 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
     );
   }
   console.log("PASS private schema, RLS, table and function privileges");
-  if (process.argv.includes("--reports")) {
+  if (process.argv.includes("--reports") || process.argv.includes("--guest")) {
     stage = "report migration";
     sql(
       content(
@@ -869,6 +873,228 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
       assert.equal(work("unread"), null);
       await control(oa, shopA, second.id, "enabled", false);
       assert.equal(work("orders"), null);
+      if (process.argv.includes("--guest")) {
+        stage = "guest setup";
+        sql(content("supabase/pending/merchandise-only.sql"));
+        sql(content("supabase/pending/guest-checkout.sql"));
+        sql(
+          "update shops set offers_pickup=true,offers_delivery=true where id in ('" +
+            shopA +
+            "','" +
+            shopB +
+            "')",
+        );
+        const closed = sql(
+          "insert into shops(name,slug,owner_id) values('Closed','offline-test','" +
+            ob.id +
+            "') returning id",
+        );
+        const makeItem = (shop) =>
+          sql(
+            "insert into products(shop_id,name,price,stock) values('" +
+              shop +
+              "','Fixture tea',1500,10) returning id",
+          );
+        const pa = makeItem(shopA),
+          pb = makeItem(shopB);
+        const items = (p) =>
+          JSON.stringify([{ product_id: p, quantity: 1, expected_unit_price: 1500 }]);
+        const place = (shop, p, key, method = "pickup", address = "", phone = "0912345678") =>
+          "set role service_role;select place_guest_order('" +
+          shop +
+          "','" +
+          items(p) +
+          "','" +
+          method +
+          "','Fixture Guest','" +
+          phone +
+          "','" +
+          address +
+          "','" +
+          key.repeat(64) +
+          "')";
+        const parallel = (q) =>
+          new Promise((res, rej) => {
+            const proc = spawn("psql.exe", ["-X", "-qAt", "-v", "ON_ERROR_STOP=1"], {
+              env,
+              windowsHide: true,
+            });
+            let out = "",
+              err = "";
+            proc.stdout.on("data", (b) => (out += b));
+            proc.stderr.on("data", (b) => (err += b));
+            proc.once("error", rej);
+            proc.once("close", (code) => (code ? rej(Error(err)) : res(out.trim())));
+            proc.stdin.end(q);
+          });
+        stage = "guest scope and concurrency";
+        assert.throws(() => sql(place(closed, pa, "a")), /GUEST_CHECKOUT_OFF/);
+        assert.throws(() => sql(place(shopA, pb, "b")), /PRODUCT_UNAVAILABLE/);
+        assert.throws(() => sql(place(shopB, pb, "c", "delivery")), /INVALID_ADDRESS/);
+        sql("update shops set offers_pickup=false where id='" + shopB + "'");
+        assert.throws(() => sql(place(shopB, pb, "d")), /METHOD_UNAVAILABLE/);
+        sql("update shops set offers_pickup=true where id='" + shopB + "'");
+        const first = place(shopA, pa, "1");
+        const [n, again] = await Promise.all([parallel(first), parallel(first)]);
+        assert.equal(n, again);
+        assert.ok(+n > 0);
+        assert.equal(sql("select stock from products where id='" + pa + "'"), "9");
+        assert.throws(() => sql(place(shopB, pb, "1")), /IDEMPOTENCY_MISMATCH/);
+        const cap = await Promise.allSettled([
+          parallel(place(shopA, pa, "2")),
+          parallel(place(shopA, pa, "3", "pickup", "", "+95912345678")),
+        ]);
+        assert.equal(cap.filter((x) => x.status === "fulfilled").length, 1);
+        assert.match(String(cap.find((x) => x.status === "rejected")?.reason), /GUEST_LIMIT/);
+        assert.equal(sql(first), n);
+        assert.equal(sql("select stock from products where id='" + pa + "'"), "8");
+        const bn = sql(place(shopB, pb, "4", "delivery", "Test street"));
+        assert.equal(
+          sql(
+            "select count(*) from orders where customer_id is null and status='pending' and subtotal=1500 and total=1500 and delivery_fee=0",
+          ),
+          "3",
+        );
+        console.log(
+          "PASS eligible pickup/delivery, unavailable shop, wrong product, phone cap race, separate quotas, replay and stock",
+        );
+        stage = "guest permissions";
+        for (const [person, expected] of [
+          [oa, 2],
+          [ob, 1],
+          [admin, 0],
+          [customer, 0],
+          [isolated, 0],
+        ]) {
+          const { data, error } = await person.c
+            .from("orders")
+            .select("shop_id,phone,address")
+            .is("customer_id", null);
+          assert.ifError(error);
+          assert.equal(data.length, expected);
+          if (expected)
+            assert.ok(
+              data.every((o) => o.shop_id === (person === oa ? shopA : shopB) && !!o.phone),
+            );
+        }
+        await control(oa, shopA, second.id, "enabled", true);
+        await grant("orders", true);
+        const view = (await call("orders")).rows.find((o) => +o.order_no === +n);
+        assert.ok(view.guest && !view.guest_contact && !view.phone);
+        const guestId = sql("select id from orders where order_no=" + n);
+        const detail = () => work("detail", { id: guestId });
+        assert.equal(detail().guest, true);
+        assert.equal(detail().guest_contact, null);
+        assert.equal(
+          work("detail", { id: sql("select id from orders where order_no=" + bn) }),
+          null,
+        );
+        assert.ok(
+          work("orders", { statuses: ["pending"], limit: 100, offset: 0 }).rows.some(
+            (row) => row.guest && +row.order_no === +n && !row.guest_contact,
+          ),
+        );
+        assert.equal(await call("queue"), null);
+        await grant("manage", true);
+        assert.equal(detail().guest_contact.phone, "0912345678");
+        await grant("orders", false);
+        assert.equal(detail().total, null);
+        assert.equal(detail().guest_contact.phone, "0912345678");
+        await grant("orders", true);
+        const queue = (await call("queue")).rows;
+        assert.equal(queue.find((o) => +o.order_no === +n).guest_contact.phone, "0912345678");
+        assert.equal(await call("queue", { slug: B }), null);
+        assert.ok(
+          (
+            await call("advance", {
+              key: alloc(),
+              number: +n,
+              status: "confirmed",
+              expected: "pending",
+            })
+          ).ok,
+        );
+        await grant("manage", false);
+        assert.equal(await call("queue"), null);
+        assert.equal(detail().guest_contact, null);
+        const bid = sql("select id from orders where order_no=" + bn);
+        assert.throws(
+          () =>
+            sql(
+              "set request.jwt.claim.sub='" +
+                oa.id +
+                "';set role authenticated;select update_order_status('" +
+                bid +
+                "','confirmed')",
+            ),
+          /FORBIDDEN/,
+        );
+        sql(
+          "set request.jwt.claim.sub='" +
+            ob.id +
+            "';set role authenticated;select update_order_status('" +
+            bid +
+            "','confirmed')",
+        );
+        assert.equal(
+          sql(
+            "select count(*) from order_status_history where order_id='" +
+              bid +
+              "' and status='confirmed' and changed_by='" +
+              ob.id +
+              "'",
+          ),
+          "1",
+        );
+        assert.equal(
+          sql(
+            "select count(*) from order_items i join sale_line_costs l on l.line_id=i.id and l.line_type='order' where i.order_id='" +
+              bid +
+              "'",
+          ),
+          "1",
+        );
+        const lookup = "set role service_role;select guest_order_status(repeat('4',64))";
+        const found = JSON.parse(sql(lookup));
+        assert.equal(found.status, "confirmed");
+        assert.equal(found.total, 1500);
+        assert.ok(
+          !JSON.stringify(found).includes("Test street") &&
+            !JSON.stringify(found).includes("Fixture Guest"),
+        );
+        assert.equal(sql("select guest_order_status('" + bn + "')"), "");
+        for (const role of ["anon", "authenticated"])
+          assert.equal(
+            sql(
+              "select count(*) from pg_proc where proname in ('guest_budget','guest_order_status','place_guest_order') and has_function_privilege('" +
+                role +
+                "',oid,'execute')",
+            ),
+            "0",
+          );
+        console.log(
+          "PASS owner, Admin and Staff scopes, revocation, both confirmation paths, private tracking",
+        );
+        stage = "guest coexistence";
+        const normal =
+          "set request.jwt.claim.sub='" +
+          customer.id +
+          "';set role authenticated;select place_order('" +
+          shopB +
+          "','" +
+          items(pb) +
+          "','pickup','Customer','091111111',null,'','','signed-replay')";
+        const signed = sql(normal);
+        assert.equal(sql(normal), signed);
+        assert.equal(sql("select customer_id from orders where id='" + signed + "'"), customer.id);
+        assert.equal(sql("select stock from products where id='" + pb + "'"), "8");
+        sql(content("supabase/pending/guest-checkout.rollback.sql"));
+        assert.deepEqual(JSON.parse(sql(lookup)), found);
+        assert.equal(sql("select count(*) from pg_proc where proname='place_guest_order'"), "0");
+        console.log(
+          "PASS signed-in checkout with both migrations and guest tracking after rollback",
+        );
+      }
       sql(content("supabase/pending/staff-workspace.rollback.sql"));
     }
     console.log("PASS shared workspace scope, adjustments, replay, flags, revocation, rollback");

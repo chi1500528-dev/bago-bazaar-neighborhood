@@ -276,9 +276,7 @@ it("browses shop products beyond 60 with scoped server pagination and no repeate
     "aria-pressed",
     "false",
   );
-  fireEvent.change(screen.getByRole("combobox", { name: translate("en", "filter.sort") }), {
-    target: { value: "price_asc" },
-  });
+  await chooseSort(screen.getByRole("combobox", { name: translate("en", "filter.sort") }), "Price: low to high");
   await waitFor(() => expect(catalog.order).toHaveBeenCalledWith("price", { ascending: true }));
   qc.clear();
 });

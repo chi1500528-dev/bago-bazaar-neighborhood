@@ -46,9 +46,10 @@ async function call(
   }>;
 }
 export async function handleGuestOrder(request: Request) {
-  const pilot = process.env["GUEST_CHECKOUT_SHOP_ID"];
-  if (!pilot && process.env["GUEST_TRACKING_ENABLED"] !== "true")
-    return respond({ error: "off" }, 404);
+  const mode = process.env["GUEST_CHECKOUT_MODE"];
+  const enabled = mode === "open" || mode === "tracking";
+  if (request.method === "GET") return respond({ mode: enabled ? mode : "off" });
+  if (!enabled) return respond({ error: "off" }, 404);
   if (
     request.headers.get("content-type")?.split(";")[0] !== "application/json" ||
     request.headers.get("sec-fetch-site") === "cross-site" ||
@@ -60,7 +61,7 @@ export async function handleGuestOrder(request: Request) {
     if (!parsed.success) return respond({ error: "invalid" }, 400);
     const body = parsed.data;
     if (body.action === "place") {
-      if (!pilot || body.shop !== pilot) return respond({ error: "off" }, 404);
+      if (mode !== "open") return respond({ error: "off" }, 404);
       if (guestContactErrors(body).length) return respond({ error: "invalid" }, 400);
     }
     const quota = await call("guest_budget", { p_action: body.action });

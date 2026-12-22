@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
@@ -142,18 +143,18 @@ export function CatalogFilterFields({
       </fieldset>
       <label className="block space-y-2 text-sm font-semibold">
         <span>{t("filter.method")}</span>
-        <select
+        <Choice
           aria-label={t("filter.method")}
           className={control}
           value={filters.method}
-          onChange={(e) =>
-            onChange({ ...filters, method: e.target.value as CatalogFilters["method"] })
+          onValueChange={(v) =>
+            onChange({ ...filters, method: v as CatalogFilters["method"] })
           }
         >
           <option value="">{t("filter.all")}</option>
           <option value="delivery">{t("shop.delivery")}</option>
           <option value="pickup">{t("shop.pickup")}</option>
-        </select>
+        </Choice>
       </label>
     </div>
   );

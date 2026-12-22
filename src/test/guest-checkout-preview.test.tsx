@@ -16,9 +16,12 @@ it("reviews a pickup draft without address and hides guest personal details", ()
  expect(screen.queryByText("09123456789")).toBeNull();
  expect(screen.getByRole("link",{name:"Call shop"})).toHaveAttribute("href","tel:09 555");
 });
-it("requires a delivery address and never shows Call shop for a blank phone", () => {
+it("requires a delivery address and never shows Call shop for a blank phone", async () => {
  render(<GuestCheckoutPreview order={{...order,shop:{name:"Fixture shop",phone:""}}} />);
- fireEvent.change(screen.getByLabelText("How to receive"),{target:{value:"delivery"}});
+ HTMLElement.prototype.hasPointerCapture ??= ()=>false;
+ HTMLElement.prototype.scrollIntoView ??= ()=>{};
+ fireEvent.keyDown(screen.getByRole("combobox"),{key:"Enter"});
+ fireEvent.click((await screen.findAllByRole("option"))[1]!);
  fireEvent.change(screen.getByLabelText("Name"),{target:{value:"Guest"}});
  fireEvent.change(screen.getByLabelText("Phone number"),{target:{value:"09123456789"}});
  fireEvent.click(screen.getByRole("button",{name:"Review draft"}));

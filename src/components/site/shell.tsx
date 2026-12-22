@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { useStaffLanding, useStaffShops } from "@/lib/staff-access";
 import { Users } from "lucide-react";
 import { MobileShortcuts } from "./mobile-shortcuts";
@@ -104,9 +105,9 @@ export function TownshipSelect({ className }: { className?: string }) {
     <label className={cn("flex items-center gap-1.5 text-sm text-muted-foreground", className)}>
       <MapPin className="size-4 text-primary" />
       <span className="sr-only">{t("nav.township")}</span>
-      <select
+      <Choice aria-label={t("nav.township")}
         value={township ?? ""}
-        onChange={(e) => setTownship(e.target.value || null)}
+        onValueChange={(v) => setTownship(v || null)}
         className="max-w-[9rem] cursor-pointer bg-transparent text-foreground outline-none"
       >
         <option value="">{t("nav.all_townships")}</option>
@@ -115,7 +116,7 @@ export function TownshipSelect({ className }: { className?: string }) {
             {pick(tw.name_my, tw.name_en)}
           </option>
         ))}
-      </select>
+      </Choice>
     </label>
   );
 }

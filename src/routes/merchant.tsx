@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { workspace, staffWrite, type StaffScope } from "@/lib/staff-workspace";
 import { ShopOrdersScreen } from "@/components/site/shop-orders";
 import { InventoryScreen } from "@/components/site/inventory-screen";
@@ -709,10 +710,10 @@ function ShopForm({
           </div>
           <div className={field}>
             <Label>{t("merchant.category")}</Label>
-            <select
+            <Choice aria-label={t("merchant.category")}
               className={sel}
               value={f.category_id}
-              onChange={(e) => setF({ ...f, category_id: e.target.value })}
+              onValueChange={(v) => setF({ ...f, category_id: v })}
             >
               <option value="">—</option>
               {top.map((c) => (
@@ -720,7 +721,7 @@ function ShopForm({
                   {pick(c.name_my, c.name_en)}
                 </option>
               ))}
-            </select>
+            </Choice>
           </div>
         </div>
       </section>
@@ -729,10 +730,10 @@ function ShopForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className={field}>
             <Label>{t("nav.township")}</Label>
-            <select
+            <Choice aria-label={t("nav.township")}
               className={sel}
               value={f.township_id}
-              onChange={(e) => setF({ ...f, township_id: e.target.value })}
+              onValueChange={(v) => setF({ ...f, township_id: v })}
             >
               <option value="">—</option>
               {towns.data?.map((c) => (
@@ -740,7 +741,7 @@ function ShopForm({
                   {pick(c.name_my, c.name_en)}
                 </option>
               ))}
-            </select>
+            </Choice>
           </div>
           <div className={field}>
             <Label>{t("shop.phone")}</Label>
@@ -1394,10 +1395,10 @@ function ProductForm({
           {" "}
           <div className="space-y-1.5">
             <Label>{t("merchant.category")}</Label>
-            <select
+            <Choice aria-label={t("merchant.category")}
               className="h-9 w-full rounded-md border bg-card px-2 text-sm"
               value={f.category_id}
-              onChange={(e) => setF({ ...f, category_id: e.target.value })}
+              onValueChange={(v) => setF({ ...f, category_id: v })}
             >
               <option value="">—</option>
               {all
@@ -1414,15 +1415,15 @@ function ProductForm({
                       </option>
                     )),
                 ])}
-            </select>
+            </Choice>
           </div>
           {(own.data ?? []).length > 0 && (
             <div className="space-y-1.5">
               <Label>{t("merchant.shop_category")}</Label>
-              <select
+              <Choice aria-label={t("merchant.shop_category")}
                 className="h-9 w-full rounded-md border bg-card px-2 text-sm"
                 value={f.shop_category_id}
-                onChange={(e) => setF({ ...f, shop_category_id: e.target.value })}
+                onValueChange={(v) => setF({ ...f, shop_category_id: v })}
               >
                 <option value="">—</option>
                 {own.data!.map((c) => (
@@ -1430,7 +1431,7 @@ function ProductForm({
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </Choice>
             </div>
           )}
         </>
@@ -1618,7 +1619,7 @@ export function MerchantOrders({
       const scopedOrders = (head = false) => {
         const rows = supabase
           .from("orders")
-          .select("id, order_no, status, total, delivery_method, recipient_name, created_at", {
+          .select("id, order_no, customer_id, status, total, delivery_method, recipient_name, created_at", {
             count: "exact",
             head,
           })
@@ -1872,29 +1873,29 @@ function HoursPicker({ value, onChange }: { value: string; onChange: (v: string)
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <select
+        <Choice
           aria-label={t("hours.open")}
           className={sel}
           disabled={allDay}
           value={open}
-          onChange={(e) => set(e.target.value, close)}
+          onValueChange={(v) => set(v, close)}
         >
           {options.map((h) => (
             <option key={h}>{h}</option>
           ))}
-        </select>
+        </Choice>
         <span className="text-sm text-muted-foreground">–</span>
-        <select
+        <Choice
           aria-label={t("hours.close")}
           className={sel}
           disabled={allDay}
           value={close}
-          onChange={(e) => set(open, e.target.value)}
+          onValueChange={(v) => set(open, v)}
         >
           {options.map((h) => (
             <option key={h}>{h}</option>
           ))}
-        </select>
+        </Choice>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {[

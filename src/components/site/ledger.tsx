@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -84,18 +85,18 @@ export function ReportMenu({ view, set }: { view: number; set: (n: number) => vo
   const list = names[lang === "my" ? "my" : "en"];
   return (
     <>
-      <select
+      <Choice
         className="h-11 w-full rounded-xl border bg-card px-3 lg:hidden"
         aria-label={t("rep.tab")}
         value={view}
-        onChange={(e) => set(Number(e.target.value))}
+        onValueChange={(v) => set(Number(v))}
       >
         {list.map((x, i) => (
           <option key={i} value={i}>
             {x}
           </option>
         ))}
-      </select>
+      </Choice>
       <nav aria-label={t("rep.tab")} className="hidden flex-wrap gap-1 lg:flex">
         {list.map((x, i) => (
           <Button
@@ -247,11 +248,11 @@ export function LedgerRows({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{names[my ? "my" : "en"][view]}</h2>
         {view === 1 && (
-          <select
+          <Choice
             aria-label={my ? "အစီအစဉ်" : "Rank items"}
             className="min-h-11 max-w-full rounded-xl border bg-card px-2 text-sm"
             value={rank}
-            onChange={(e) => setRank(e.target.value)}
+            onValueChange={(v) => setRank(v)}
           >
             <option value="quantity">
               {my ? "အရေအတွက်အလိုက် ထိပ်ဆုံး ၁၀" : "Top 10 by quantity"}
@@ -259,7 +260,7 @@ export function LedgerRows({
             <option value="sales">
               {my ? "အသားတင်ရောင်းအားအလိုက် ထိပ်ဆုံး ၁၀" : "Top 10 by net sales"}
             </option>
-          </select>
+          </Choice>
         )}
       </div>
       {view === 2 && sums.has(unassigned) && (

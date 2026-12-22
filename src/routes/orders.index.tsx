@@ -1,4 +1,4 @@
-import { GuestOrders } from "@/components/site/guest-order";
+import { GuestOrders, useGuestMode } from "@/components/site/guest-order";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -52,13 +52,10 @@ export const Route = createFileRoute("/orders/")({
 });
 function Entry() {
   const { session, authReady } = useApp();
-  if (
-    authReady &&
-    !session &&
-    (import.meta.env["VITE_GUEST_SHOP_ID"] ||
-      import.meta.env["VITE_GUEST_TRACKING_ENABLED"] === "true")
-  )
-    return <GuestOrders />;
+  const guest = authReady && !session;
+  const mode = useGuestMode(guest);
+  if (guest && mode === null) return null;
+  if (guest && (mode === "open" || mode === "tracking")) return <GuestOrders />;
   return (
     <RequireAuth>
       <Orders />

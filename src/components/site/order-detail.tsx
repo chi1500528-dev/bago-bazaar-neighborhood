@@ -63,7 +63,15 @@ export function OrderDetail({
     : isCustomer
       ? ["order", id, userId]
       : merchantShopId
-        ? ["order", id, userId, merchantShopId]
+        ? [
+            "order",
+            id,
+            userId,
+            merchantShopId,
+            ...(staff
+              ? [staff.shop.membership, staff.shop.orders, staff.shop.tools.includes("manage")]
+              : []),
+          ]
         : ["order", id];
   const q = useQuery({
     queryKey,
@@ -110,7 +118,13 @@ export function OrderDetail({
       </p>
     );
   if (unconfirmed) return <ErrorBox onRetry={() => q.refetch()} />;
-  const o = q.data;
+  const o = q.data as
+    | (typeof q.data & {
+        guest?: boolean;
+        guest_contact?: { name: string; phone: string; address: string | null } | null;
+      })
+    | null;
+  const contact = staff?.shop.tools.includes("manage") && !q.isError ? o?.guest_contact : null;
   if (managed && q.isError && !o) return <ErrorBox onRetry={() => q.refetch()} />;
   if (!o)
     return (
@@ -221,7 +235,10 @@ export function OrderDetail({
           />
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold">{t("orders.number", { n: o.order_no })}</h1>
+          <h1 className="text-xl font-bold">
+            {t("orders.number", { n: o.order_no })}
+            {(o.guest || o.customer_id === null) && " · " + t("guest.label")}
+          </h1>
           {(!staff || staff.shop.orders) && (
             <>
               {" "}
@@ -233,6 +250,20 @@ export function OrderDetail({
         </div>
         <StatusBadge status={status} />
       </div>
+      {contact && (
+        <section className="break-words rounded-xl bg-card p-3">
+          <b>
+            {t(o.delivery_method === "delivery" ? "shop.delivery" : "shop.pickup")} · {contact.name}
+          </b>
+          <a
+            className="flex min-h-11 items-center text-primary underline"
+            href={"tel:" + contact.phone.replace(/[^+0-9]/g, "")}
+          >
+            {contact.phone}
+          </a>
+          {contact.address && <p>{contact.address}</p>}
+        </section>
+      )}
       {isAdmin && next.length > 0 && (
         <p className="text-sm font-medium">{t("admin.order_actions")}</p>
       )}

@@ -1,4 +1,4 @@
-// Guest checkout pilot rules (owner decisions, Dec 12 2026). The database function
+// Platform guest checkout rules. The database function
 // place_guest_order (supabase/pending/guest-checkout.sql, not applied) is the
 // authority; these mirror it for the form and for tests. Platform-neutral.
 import type { OrderStatus } from "./rules";

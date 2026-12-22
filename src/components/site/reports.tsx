@@ -1,3 +1,4 @@
+import { DateChoice } from "@/components/ui/date-choice";
 import { type Snapshot } from "./ledger";
 import { StaffReceipts, useStaffReport, type StaffScope, type StaffResult } from "./staff-report";
 import { RefreshCw } from "lucide-react";
@@ -31,7 +32,6 @@ import { profitView } from "@/lib/domain/stock";
 import type { TKey } from "@/lib/i18n/dict";
 import { EmptyState, ErrorBox } from "@/components/site/bits";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 function download(name: string, csv: string) {
@@ -540,11 +540,10 @@ export function ReportDates({
           {(["start", "end"] as const).map((k) => (
             <label key={k} className="grid min-w-0 gap-1">
               {t(k === "start" ? "rep.from" : "rep.to")}
-              <Input
-                type="date"
+              <DateChoice label={t(k === "start" ? "rep.from" : "rep.to")}
                 className="h-11 min-w-0 w-full px-1 text-xs"
                 value={custom[k]}
-                onChange={(e) => setCustom({ ...custom, [k]: e.target.value })}
+                onValueChange={(e) => setCustom({ ...custom, [k]: e })}
               />
             </label>
           ))}

@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -122,9 +123,7 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
       )}
       {view && (
         <div className="space-y-3">
-          <h2 className="font-bold">
-            {view.shopName}
-          </h2>
+          <h2 className="font-bold">{view.shopName}</h2>
           <p className="rounded-xl bg-primary-soft p-3 font-semibold">
             {t(`status.${view.status}`)} ·{" "}
             {t(view.method === "delivery" ? "shop.delivery" : "shop.pickup")}
@@ -158,6 +157,25 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
       {!initial && <SignIn />}
     </section>
   );
+}
+// Read once per signed-out entry. The server rechecks on every submission.
+export function useGuestMode(enabled: boolean) {
+  const [mode, setMode] = useState<"off" | "tracking" | "open" | null>(null);
+  useEffect(() => {
+    if (!enabled) {
+      setMode(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetch("/api/guest-order", { cache: "no-store", signal: controller.signal })
+      .then(async (r) => (r.ok ? (await r.json()).mode : "off"))
+      .catch(() => "off")
+      .then((m) => {
+        if (!controller.signal.aborted) setMode(m === "open" || m === "tracking" ? m : "off");
+      });
+    return () => controller.abort();
+  }, [enabled]);
+  return mode;
 }
 export function GuestCheckout({ shopId }: { shopId: string }) {
   const { t, lang, cart, confirmPurchase } = useApp(),
@@ -212,12 +230,7 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
   if (shop.isPending) return <p>{t("common.loading")}</p>;
   if (shop.isError) return <ErrorBox onRetry={() => shop.refetch()} />;
   const s = shop.data;
-  if (
-    !s ||
-    s.slug !== "aye-myit-tar-baby-mum-store" ||
-    !lines.length ||
-    (!s.offers_delivery && !s.offers_pickup)
-  )
+  if (!s || !lines.length || (!s.offers_delivery && !s.offers_pickup))
     return (
       <section className={panel}>
         <Link to="/cart">{t("nav.cart")}</Link>
@@ -277,7 +290,10 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
       items: p.p_items,
     });
     if ("error" in res) {
-      if (res.error === "unavailable" || res.error === "slow")
+      if (res.error === "off") {
+        setError(t("guest.paused"));
+        setReceiptCode(code);
+      } else if (res.error === "unavailable" || res.error === "slow")
         setError(
           en
             ? "Order not confirmed. Retry here with the same request."
@@ -328,6 +344,7 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
           lang,
         )}
       </strong>
+      <p className="text-sm text-muted-foreground">{t("checkout.payment_cod")}</p>
       <form
         autoComplete="off"
         className="space-y-4"
@@ -339,14 +356,15 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
         <fieldset disabled={busy || !!request.current} className="min-w-0 space-y-3">
           <label className="block">
             {t("checkout.method")}
-            <select
-              className="block min-h-11 w-full rounded-xl border bg-surface px-3"
+            <Choice
+              aria-label={t("checkout.method")}
+              className="min-h-11 w-full rounded-xl border bg-surface px-3"
               value={mode}
-              onChange={(e) => setMethod(e.target.value as DeliveryMethod)}
+              onValueChange={(v) => setMethod(v as DeliveryMethod)}
             >
               {s.offers_pickup && <option value="pickup">{t("shop.pickup")}</option>}
               {s.offers_delivery && <option value="delivery">{t("shop.delivery")}</option>}
-            </select>
+            </Choice>
           </label>
           <label className="block">
             {t("guest.name")}
@@ -397,6 +415,7 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
           {busy ? t("common.loading") : request.current ? t("common.retry") : t("checkout.place")}
         </Button>
       </form>
+      {receiptCode && request.current && <GuestOrders initial={receiptCode} />}
       {!request.current && <SignIn shop={shopId} />}
     </section>
   );
