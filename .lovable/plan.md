@@ -7,7 +7,7 @@ The Stitch screenshots and prototype are layout references only; the real logo, 
 ## What I found in the current app
 
 - Shops list (`/?tab=shops`): cards carry Follow, Chat, a shop icon link, the shop's own category chips and a swipeable strip of up to six product tiles with hearts. Tabs today are All, Featured and Following only; no shop-category chips, no count, no shop search.
-- Live data: 2 approved shops (Baby & Mum, Food), 0 featured, 2 follows, 7 conversations, 9 orders (1 completed, 8 cancelled, none active).
+- Live data: 2 approved shops, 0 featured, 9 orders (1 completed, 8 cancelled, none active).
 - Follower count: the database lets a signed-in person read only their own follows, and no public count exists. A true follower number cannot be shown today without a database change.
 - Shop Detail: Back, Chat and Follow sit above the cover; description, address, phone, hours and delivery/pickup are always open.
 - Search: one field with Filter; large shop cards for shop matches; no removable chips; the filter (category, price, in stock, delivery/pickup) already works on real data.
@@ -22,8 +22,7 @@ Shops directory
 - Scoped shop search field (name only, never opens Marketplace Search) and one scrollable chip row: All, Featured, Following, then the real Marketplace categories that approved shops belong to. Real matching count beside the heading. Search text and chip live in the address so Back restores list, filter and scroll.
 - New compact shop card: identity row using one shared shop-identity piece (real logo or the approved shop-icon fallback, same name and supporting-text styling as Shop Detail), category, product count and delivery/pickup line, with a compact Visit Shop at the right. Below, a softly tinted area with up to three real product previews (image and price, each linking to its product) and a "+N more" link to the shop.
 - Follow, Chat and the shop's own category chips are removed from these cards only; both actions stay inside the shop.
-- One card per row on phones; two or three per row on tablets and wider.
-- The Categories page keeps its current shop cards.
+- One card per row on phones, two or three on wider screens. Categories keeps its current shop cards.
 
 Follower count
 - Shown nowhere until it can be true. I will prepare a small review-only draft in `supabase/pending/` (a read-only count for public shops, no personal data) and leave the slot out of the layout until you approve applying it.
@@ -48,14 +47,14 @@ Search and Filter
 - Desktop: the side-by-side detail pane is replaced by a responsive card grid (two at 1440 px, three when wider, never one stretched card) and Order Detail opens as its own page.
 - Order Detail: phone/tablet focused Back + order number bar without shopping header or bottom tabs; status and real timeline, shop identity with the existing Chat, item rows (image, name, unit price, quantity, line total), payment summary without a delivery-fee line; delivery shows the customer's own address, contact and note, pickup shows the shop's real pickup information. Desktop: Back/number/status above two columns. Cancel stays the only customer action; Confirm Received is not added because it does not exist today.
 - Tab, chip, search and page stay in the address, so Back restores them with scroll.
-- Guest Find an order and private tracking are untouched.
+- Guest tracking untouched.
 
 ## Checkpoint 3 — Messages and Authentication
 
 Messages (customer)
 - Phone/tablet list: no page heading, compact search ("စာသား ရှာဖွေရန်"), full-width rows with dividers, avatar, name, one-line last message, time and real unread badge; Unread/Archived and the existing menu kept.
 - Conversation: header stays, search row and bottom tabs hidden; account bar fixed under it; only messages scroll; compact bubbles, real times, full date dividers, product previews; composer fixed above the keyboard with drafts, retry and product context preserved.
-- Desktop: two panes at about 30/70 with independent scrolling, fixed bar and composer, bubbles capped in width.
+- Desktop: two panes at about 30/70, independent scrolling, capped bubble width.
 - My Shop and Staff Messages keep their own headers, tabs and tools; no customer navigation there.
 
 Authentication
@@ -87,5 +86,4 @@ Authentication
 - Shop Detail and Order Detail: new `shop` and `order` kinds in `focusKindFor`/`FocusHeader`.
 - Search: `FilterChips` from `CatalogFilters`; `CatalogFilterSheet` shows a sheet or centred dialog by `useDeskLayout`; price-range rule in `src/lib/domain` with a test.
 - Orders: chip-to-status map in `src/lib/domain/rules.ts`; `customerOrders` gains chip, search and counts; `orders.index.tsx` drops the split pane; merchant/staff use of `OrderDetail` unchanged.
-- Dates: `src/lib/domain/dates.ts` with explicit Myanmar month names and tests.
 - Follower draft: `supabase/pending/shop-follower-count.sql`, review only. No migrations, publishing or deployment.
