@@ -26,22 +26,43 @@ afterEach(() => {
   vi.unstubAllEnvs();
   rpc.mockReset();
 });
-it("stays off without a pilot and never touches the database", async () => {
-  vi.stubEnv("GUEST_CHECKOUT_SHOP_ID", "");
-  vi.stubEnv("GUEST_TRACKING_ENABLED", "");
+it.each([
+  ["", "off"],
+  ["unexpected", "off"],
+  ["open", "open"],
+  ["tracking", "tracking"],
+])("publishes only the platform mode %s", async (setting, expected) => {
+  vi.stubEnv("GUEST_CHECKOUT_MODE", setting);
+  const r = await handleGuestOrder(new Request("https://example.invalid/api/guest-order"));
+  expect(await r.json()).toEqual({ mode: expected });
+  expect(r.headers.get("cache-control")).toContain("no-store");
+  expect(rpc).not.toHaveBeenCalled();
+});
+it("stays off by default and never touches the database", async () => {
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "off");
   expect((await send(order)).status).toBe(404);
   expect((await send({ action: "find", code: order.code })).status).toBe(404);
   expect(rpc).not.toHaveBeenCalled();
 });
-it("blocks other shops, missing delivery addresses and ordinary order numbers", async () => {
-  vi.stubEnv("GUEST_CHECKOUT_SHOP_ID", shop);
-  expect((await send({ ...order, shop: shop.slice(0, -1) + "2" })).status).toBe(404);
+it("blocks missing delivery addresses and ordinary order numbers", async () => {
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "open");
   expect((await send({ ...order, method: "delivery" })).status).toBe(400);
   expect((await send({ action: "find", code: "1234" })).status).toBe(400);
   expect(rpc).not.toHaveBeenCalled();
 });
+it("routes either shop to database validation while open", async () => {
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "open");
+  for (const id of [shop, shop.slice(0, -1) + "2"]) {
+    rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: 10 });
+    expect((await send({ ...order, shop: id })).status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith(
+      "place_guest_order",
+      expect.objectContaining({ p_shop_id: id }),
+    );
+  }
+});
 it("stops on failed quota and does not leak the tracking code", async () => {
-  vi.stubEnv("GUEST_CHECKOUT_SHOP_ID", shop);
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "open");
   rpc.mockResolvedValue({ data: false, error: null });
   const r = await send(order);
   expect(r.status).toBe(429);
@@ -50,8 +71,7 @@ it("stops on failed quota and does not leak the tracking code", async () => {
   expect(JSON.stringify(rpc.mock.calls)).not.toContain(order.code);
 });
 it("allows lookup only during wind-down and strips customer data", async () => {
-  vi.stubEnv("GUEST_TRACKING_ENABLED", "true");
-  vi.stubEnv("GUEST_CHECKOUT_SHOP_ID", "");
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "tracking");
   expect((await send(order)).status).toBe(404);
   rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({
     data: {
@@ -72,7 +92,7 @@ it("allows lookup only during wind-down and strips customer data", async () => {
 });
 
 it("rejects ordinary order numbers and malformed tracking tokens before lookup", async () => {
-  vi.stubEnv("GUEST_TRACKING_ENABLED", "true");
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "tracking");
   for (const code of ["17", "bad-code"]) {
     expect((await send({ action: "find", code })).status).toBe(400);
   }

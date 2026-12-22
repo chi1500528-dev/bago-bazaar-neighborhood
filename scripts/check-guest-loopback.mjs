@@ -1,4 +1,4 @@
-// Run only against the disposable pilot fixture, never a hosted project.
+// Run only against the disposable platform fixture, never a hosted project.
 import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 const shop = "11111111-1111-4111-8111-111111111110",
@@ -42,7 +42,7 @@ assert.equal((await find(String(both[0].data.orderNo))).status, 400);
 assert.equal((await find(token())).status, 404);
 assert.equal(
   (await post({ ...order, shop: "11111111-1111-4111-8111-111111111111", code: token() })).status,
-  404,
+  409,
 );
 assert.equal((await post({ ...order, method: "delivery", code: token() })).status, 400);
 const cap = await Promise.all(

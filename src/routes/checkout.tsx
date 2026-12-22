@@ -1,5 +1,5 @@
 import { Choice } from "@/components/ui/choice";
-import { GuestCheckout } from "@/components/site/guest-order";
+import { GuestCheckout, useGuestMode } from "@/components/site/guest-order";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
@@ -55,8 +55,10 @@ export const Route = createFileRoute("/checkout")({
 function Entry() {
   const { session, authReady } = useApp();
   const { shop } = Route.useSearch();
-  if (authReady && !session && shop && shop === import.meta.env["VITE_GUEST_SHOP_ID"])
-    return <GuestCheckout key={shop} shopId={shop} />;
+  const guest = authReady && !session;
+  const mode = useGuestMode(guest);
+  if (guest && mode === null) return null;
+  if (guest && shop && mode === "open") return <GuestCheckout key={shop} shopId={shop} />;
   return (
     <RequireAuth>
       <Checkout />

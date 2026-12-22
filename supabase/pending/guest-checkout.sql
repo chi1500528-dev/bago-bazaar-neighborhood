@@ -1,6 +1,43 @@
--- Optional pilot. Not required for regular checkout or Staff. Fresh install only.
+-- Platform guest checkout. Requires staff-access, staff-reports and staff-workspace. Independent of reporting.sql.
 begin;
 alter table public.orders alter column customer_id drop not null;
+-- Guest customer details are visible to the current owner and the managed queue only.
+-- Restrictive policy also applies to a signed-in Admin browsing other shops.
+create policy guest_order_owner_only on public.orders as restrictive for select
+  to public using (customer_id is not null or public.is_shop_owner(shop_id));
+
+-- Keep Staff membership, shop and permission checks intact. Fail closed on version drift.
+do $patch$
+declare
+  queue text := pg_get_functiondef('staff_access.operate(staff_access.members,text,jsonb)'::regprocedure);
+  reader text := pg_get_functiondef('public.staff_access_v1(text,jsonb)'::regprocedure);
+  workspace text := pg_get_functiondef('public.staff_workspace_v1(uuid,text,text,jsonb)'::regprocedure);
+  listing text := 'select id,order_no,status,delivery_method,case when m.view_orders then created_at';
+  detail text := '''shops'',jsonb_build_object(''name'',s.name),';
+  q text := 'select order_no,status,delivery_method from public.orders';
+  r text := 'select o.order_no,o.created_at,o.status,o.delivery_method,o.total,';
+begin
+  if cardinality(string_to_array(queue,q)) <> 2 or cardinality(string_to_array(reader,r)) <> 2
+    or position('when op in (''queue'',''advance'') then ''manage''' in queue)=0 then
+    raise exception 'Staff version mismatch';
+  end if;
+  if cardinality(string_to_array(workspace,listing)) <> 2
+    or cardinality(string_to_array(workspace,detail)) <> 2
+    or position('o.shop_id=m.shop_id' in workspace)=0 then
+    raise exception 'Staff workspace version mismatch';
+  end if;
+  workspace := replace(workspace,listing,replace(listing,'select id,','select customer_id is null as guest,id,'));
+  execute replace(workspace,detail,detail||$sql$
+      'guest',o.customer_id is null,
+      'guest_contact',case when o.customer_id is null and 'manage'=any(m.tools)
+        then jsonb_build_object('name',o.recipient_name,'phone',o.phone,
+         'address',case when o.delivery_method='delivery' then o.address end) end,$sql$);
+  execute replace(queue,q,$sql$select order_no,status,delivery_method,
+        case when customer_id is null then jsonb_build_object(
+         'name',recipient_name,'phone',phone,'address',case when delivery_method='delivery' then address end)
+        end as guest_contact from public.orders$sql$);
+  execute replace(reader,r,r||' o.customer_id is null as guest,');
+end $patch$;
 create schema guest_private;
 revoke all on schema guest_private from public, anon, authenticated, service_role;
 create table guest_private.receipts (
@@ -16,7 +53,7 @@ alter table guest_private.receipts enable row level security;
 alter table guest_private.budget enable row level security;
 revoke all on all tables in schema guest_private from public,anon,authenticated,service_role;
 
--- Separate transaction: failed submissions still consume the single-shop budget.
+-- Separate transaction: failed submissions still consume the shared platform budget.
 create function public.guest_budget(p_action text) returns boolean
 language plpgsql security definer set search_path=pg_catalog,pg_temp as $$
 declare n int;
@@ -49,15 +86,15 @@ begin
    return (select order_no from public.orders where id=v_existing.order_id);
  end if;
  select * into v_shop from public.shops where id=p_shop_id for share;
- if not found or v_shop.slug is distinct from 'aye-myit-tar-baby-mum-store' or v_shop.status<>'approved' or not v_shop.is_active then raise exception 'GUEST_CHECKOUT_OFF'; end if;
+ if not found or v_shop.status is distinct from 'approved' or v_shop.is_active is not true then raise exception 'GUEST_CHECKOUT_OFF'; end if;
  perform pg_advisory_xact_lock(hashtextextended('guest:'||p_shop_id::text||':'||v_phone,0));
  if (select count(*) from guest_private.receipts r join public.orders o on o.id=r.order_id
      where r.shop_id=p_shop_id and r.phone_key=v_phone and o.status not in ('completed','cancelled'))>=2 then raise exception 'GUEST_LIMIT'; end if;
- if p_method is null or (p_method='delivery' and not v_shop.offers_delivery) or (p_method='pickup' and not v_shop.offers_pickup) then raise exception 'METHOD_UNAVAILABLE'; end if;
+ if p_method is null or (p_method='delivery' and v_shop.offers_delivery is not true) or (p_method='pickup' and v_shop.offers_pickup is not true) then raise exception 'METHOD_UNAVAILABLE'; end if;
  if p_method='delivery' and coalesce(length(trim(p_address)),0)=0 then raise exception 'INVALID_ADDRESS'; end if;
  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 50 then raise exception 'INVALID_ITEMS'; end if;
- insert into public.orders(customer_id,shop_id,delivery_method,recipient_name,phone,address,subtotal,delivery_fee,total,idempotency_key)
- values(null,p_shop_id,p_method,trim(p_recipient_name),trim(p_phone),case when p_method='delivery' then trim(p_address) end,0,0,0,gen_random_uuid()::text)
+ insert into public.orders(customer_id,shop_id,status,delivery_method,recipient_name,phone,address,subtotal,delivery_fee,total,idempotency_key)
+ values(null,p_shop_id,'pending',p_method,trim(p_recipient_name),trim(p_phone),case when p_method='delivery' then trim(p_address) end,0,0,0,gen_random_uuid()::text)
  returning id,order_no into v_order,v_no;
   perform 1 from public.products where id in (
     select (e->>'product_id')::uuid from jsonb_array_elements(p_items) e

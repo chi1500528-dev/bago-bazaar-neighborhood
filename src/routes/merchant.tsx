@@ -1619,7 +1619,7 @@ export function MerchantOrders({
       const scopedOrders = (head = false) => {
         const rows = supabase
           .from("orders")
-          .select("id, order_no, status, total, delivery_method, recipient_name, created_at", {
+          .select("id, order_no, customer_id, status, total, delivery_method, recipient_name, created_at", {
             count: "exact",
             head,
           })

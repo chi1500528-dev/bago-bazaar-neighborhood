@@ -41,6 +41,8 @@ export function ShopOrdersScreen({
     id: string;
     order_no: number;
     recipient_name?: string | null;
+    customer_id?: string | null;
+    guest?: boolean;
     status: string;
     delivery_method: string;
     created_at?: string;
@@ -132,6 +134,11 @@ export function ShopOrdersScreen({
                       onClick={() => setPicked(o.id)}
                       className={orderCardClass(wide && picked === o.id)}
                     >
+                      {(o.guest || o.customer_id === null) && (
+                        <span className="text-xs font-semibold text-primary">
+                          {t("guest.label")}
+                        </span>
+                      )}
                       {o.created_at != null && o.total != null ? (
                         <OrderCardBody
                           orderNo={o.order_no}

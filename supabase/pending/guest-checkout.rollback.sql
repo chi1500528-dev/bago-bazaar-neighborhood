@@ -8,7 +8,11 @@ do $$ begin
    drop function public.guest_budget(text);
    drop table guest_private.receipts, guest_private.budget;
    drop schema guest_private;
-   -- Only restore NOT NULL if preflight confirmed it existed and no anonymous rows remain.
+   drop policy guest_order_owner_only on public.orders;
+   if not exists (select from public.orders where customer_id is null) then
+     alter table public.orders alter column customer_id set not null;
+   end if;
+   -- The additive Staff fields remain compatible, including with signed-in orders.
  end if;
 end; $$;
 notify pgrst,'reload schema';
