@@ -47,7 +47,7 @@ Search and Filter
 - Desktop: the side-by-side detail pane is replaced by a responsive card grid (two at 1440 px, three when wider, never one stretched card) and Order Detail opens as its own page.
 - Order Detail: phone/tablet focused Back + order number bar without shopping header or bottom tabs; status and real timeline, shop identity with the existing Chat, item rows (image, name, unit price, quantity, line total), payment summary without a delivery-fee line; delivery shows the customer's own address, contact and note, pickup shows the shop's real pickup information. Desktop: Back/number/status above two columns. Cancel stays the only customer action; Confirm Received is not added because it does not exist today.
 - Tab, chip, search and page stay in the address, so Back restores them with scroll.
-- Guest tracking untouched.
+- Guest tracking untouched. No migrations or publishing.
 
 ## Checkpoint 3 — Messages and Authentication
 
@@ -86,4 +86,3 @@ Authentication
 - Shop Detail and Order Detail: new `shop` and `order` kinds in `focusKindFor`/`FocusHeader`; `shop` keeps the bottom tabs.
 - Search: `FilterChips` from `CatalogFilters`; `CatalogFilterSheet` shows a sheet or centred dialog by `useDeskLayout`; price-range rule in `src/lib/domain` with a test.
 - Orders: chip-to-status map in `src/lib/domain/rules.ts`; `customerOrders` gains chip, search and counts; `orders.index.tsx` drops the split pane; merchant/staff use of `OrderDetail` unchanged.
-- No migrations, publishing or deployment.
