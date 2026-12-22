@@ -254,9 +254,13 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
       );
       const o = await c.from("orders").select("shop_id");
       assert.ifError(o.error);
+      const bOrders =
+        label === "rollback" && process.argv.includes("--reports")
+          ? [shopB, shopB, shopB, shopB]
+          : [shopB];
       assert.deepEqual(
         o.data.map((x) => x.shop_id).sort(),
-        i === 1 ? [shopA] : i === 2 ? [shopB] : [shopA, shopB].sort(),
+        i === 1 ? [shopA] : i === 2 ? bOrders : [shopA, ...bOrders].sort(),
       );
       person.token = token;
       person.c = c;
@@ -642,6 +646,36 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
     );
     report("close", { id: r.shift, cash: 55670 });
     assert.equal(report("read", range).shifts[0].expected, 55670);
+    stage = "historical sales";
+    sql(`update product_costs set cost_price=4000 where product_id='${latte}';
+         update shop_categories set name='Drinks' where shop_id='${shopB}';`);
+    const original = report("read", range).sales[0];
+    assert.equal(original.items[0].cost, 2400);
+    assert.equal(original.items[0].category, "Coffee");
+    assert.equal(original.cashier, "Owner");
+    const other = sql(
+      `insert into products(shop_id,name,price,stock) values ('${shopB}','Tea',5000,5) returning id`,
+    );
+    report("sell", { ...bill, key: "tea-no-cost", items: [{ product_id: other, quantity: 1 }] });
+    const tea = report("read", range).sales.find((s) => s.items[0].name === "Tea");
+    assert.equal(tea.items[0].cost, null);
+    assert.equal(tea.items[0].category, null);
+    stage = "online completion";
+    for (const status of ["completed", "pending", "cancelled"]) {
+      sql(`with o as (insert into orders(customer_id,shop_id,delivery_method,recipient_name,phone,subtotal,total,idempotency_key,status)
+        values ('${customer.id}','${shopB}','pickup','Fixture','0',5000,5000,'test-${status}','${status}') returning id)
+        insert into order_items(order_id,product_id,name,unit_price,quantity,line_total)
+        select id,'${latte}','${status}',5000,1,5000 from o`);
+    }
+    const online = report("read", range).online;
+    assert.equal(online.length, 1);
+    assert.equal(online[0].name, "completed");
+    assert.equal(online[0].amount, 5000);
+    assert.equal(online[0].category, "Drinks");
+    console.log(
+      "PASS historical costs and shop categories, unknown cost, completed-only online sales",
+    );
+
     assert.throws(() =>
       sql(
         "set request.jwt.claim.sub='" +

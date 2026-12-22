@@ -48,6 +48,7 @@ export function MerchantReports({
   initialChannel?: "pos" | "mkt";
 }) {
   const { t } = useApp();
+  const [view, setView] = useState(0);
   const [channel, setChannel] = useState<string>(initialChannel);
   const [preset, setPreset] = useState<RangePreset>("today");
   const [custom, setCustom] = useState<DayRange>(presetRange("last7"));
@@ -63,6 +64,7 @@ export function MerchantReports({
           key={JSON.stringify([shopId, range])}
           shopId={shopId}
           range={range}
+          {...{ view, setView }}
           channel={channel}
           setChannel={setChannel}
         />
@@ -75,14 +77,17 @@ function ReportRange({
   range,
   channel,
   setChannel,
+  view,
+  setView,
 }: {
   shopId: string;
   range: DayRange;
   channel: string;
+  view: number;
+  setView: (n: number) => void;
   setChannel: (value: string) => void;
 }) {
   const { t, lang } = useApp();
-  const [view, setView] = useState(0);
   const ledger = useLedger(shopId, range);
   const pos = useQuery({
     queryKey: ["rep-pos", shopId, range.start, range.end],
@@ -104,6 +109,7 @@ function ReportRange({
     snapshot &&
     a &&
     b &&
+    snapshot.sales.every((s) => s.items?.length && s.net === s.paid - (s.tax ?? 0)) &&
     snapshot.sales.length === a.completed_count &&
     snapshot.sales.reduce((n, s) => n + s.paid, 0) === a.completed_total &&
     snapshot.online.reduce((n, s) => n + s.amount, 0) === b.merchandise_subtotal;
@@ -113,22 +119,18 @@ function ReportRange({
       <ReportMenu view={view} set={setView} />
       {view === 0 && (
         <section className="surface p-4">
-          <h2 className="font-semibold">{t("rep.total")}</h2>
+          <h2 className="font-semibold">{lang === "my" ? "အသားတင်ရောင်းအား" : "Net sales"}</h2>
           {total !== null && a && b ? (
-            <>
-              {" "}
-              <ReportSummary a={a} b={b} tax={tax} total={total} />
-            </>
+            <ReportSummary a={a} b={b} tax={tax} total={total} />
           ) : (
             <p role="status">
-              {t(pos.isPending || online.isPending ? "common.loading" : "err.generic")}
+              {t(
+                ledger.isPending || pos.isPending || online.isPending
+                  ? "common.loading"
+                  : "err.generic",
+              )}
             </p>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">
-            {lang === "my"
-              ? "အွန်လိုင်းအော်ဒါ ပြီးစီးခြင်းသည် ငွေလက်ခံပြီးကြောင်း မဆိုလိုပါ။"
-              : "Completed online orders reflect fulfilment. Payment is unconfirmed."}
-          </p>
         </section>
       )}
       {view !== 5 &&

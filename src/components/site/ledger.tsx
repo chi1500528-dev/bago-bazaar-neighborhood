@@ -126,6 +126,7 @@ export function LedgerRows({
   const { lang, t } = useApp(),
     my = lang === "my",
     money = (n: number) => formatMMK(n, lang);
+  const [rank, setRank] = useState("quantity");
   const [cash, set] = useState(""),
     [busy, lock] = useState(false),
     [failed, error] = useState(false);
@@ -147,17 +148,20 @@ export function LedgerRows({
   const units = new Map<string, number>();
   const sums = new Map<string, number>();
   const add = (k: string, n: number) => sums.set(k, (sums.get(k) ?? 0) + n);
-  let known = true,
+  const employees = new Map<string, string>();
+  let missing = 0,
+    count = 0,
     cost = 0,
     net = 0;
   const line = (l: Line, value: number) => {
-    if (l.cost === null) known = false;
+    count++;
+    if (l.cost == null || !Number.isFinite(l.cost)) missing++;
     else cost += l.cost * l.qty;
     if (view === 1) {
       add(l.name, value);
       units.set(l.name, (units.get(l.name) ?? 0) + l.qty);
     }
-    if (view === 2) add(l.category || unassigned, value);
+    if (view === 2) add(l.category?.trim() || unassigned, value);
   };
   for (const l of data.online) {
     net += l.amount;
@@ -172,34 +176,95 @@ export function LedgerRows({
       left -= value;
       line(l, value);
     });
-    if (view === 3)
-      add(
-        s.actor
-          ? (s.cashier ?? (my ? "ငွေကိုင်" : "Cashier")) + " · " + s.actor.slice(0, 8)
-          : unassigned,
-        s.net,
-      );
+    if (view === 3) {
+      const id = s.actor ?? "";
+      if (id && !employees.has(id))
+        employees.set(
+          id,
+          s.cashier?.trim() || (my ? "ငွေကိုင်" : "Cashier") + " · " + id.slice(0, 8),
+        );
+      add(id, s.net);
+    }
     if (view === 4) add(t(("pay." + s.method) as "pay.cash"), s.paid);
     if (view === 6 && s.options?.modifier) add(s.options.modifier, s.options.amount);
     if (view === 7 && s.discount !== null)
       add("#" + s.number + " · " + s.options?.discount + "%", s.discount);
     if (view === 8 && s.tax !== null) add("#" + s.number + " · " + s.options?.rate + "%", s.tax);
   }
-  if (view === 0 && net === 0) return null;
   if (view === 0) {
-    add(my ? "အသားတင်ရောင်းအား" : "Net sales", net);
-    if (known) {
-      add(my ? "ရောင်းကုန်တန်ဖိုး" : "Recorded cost of goods", cost);
-      add(my ? "အကြမ်းအမြတ်" : "Gross profit", net - cost);
-    }
+    const complete = count > 0 && !missing;
+    return (
+      <section className="surface space-y-3 p-4">
+        <dl className="space-y-2">
+          <div className="flex flex-wrap justify-between gap-2">
+            <dt>{my ? "ရောင်းကုန်တန်ဖိုး" : "Cost of goods sold"}</dt>
+            <dd className="font-semibold tabular-nums">{complete ? money(cost) : "—"}</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2">
+            <dt>{my ? "အကြမ်းအမြတ်" : "Gross profit"}</dt>
+            <dd className="font-semibold tabular-nums">{complete ? money(net - cost) : "—"}</dd>
+          </div>
+        </dl>
+        {!complete && (
+          <p className="text-sm text-muted-foreground">
+            {!count
+              ? my
+                ? "ဤကာလတွင် အရောင်းမရှိပါ။"
+                : "No sales in this period."
+              : missing === count
+                ? my
+                  ? "ရောင်းချချိန် ကုန်ကျစရိတ် မမှတ်တမ်းတင်ထားပါ။"
+                  : "No costs recorded at sale time."
+                : my
+                  ? "ရောင်းချချိန် ကုန်ကျစရိတ် မှတ်တမ်းမပြည့်စုံပါ။"
+                  : "Partial cost records. Some items have no cost recorded at sale time."}
+          </p>
+        )}
+      </section>
+    );
   }
-  const rows = [...sums].sort((a, b) => b[1] - a[1]).slice(0, view === 1 ? 10 : undefined);
+  const rows = [...sums]
+    .sort(
+      ([a, x], [b, y]) =>
+        (view === 1 && rank === "quantity" ? units.get(b)! - units.get(a)! : 0) ||
+        y - x ||
+        a.localeCompare(b),
+    )
+    .slice(0, view === 1 ? 10 : undefined);
+  function employee(id: string) {
+    const label = employees.get(id);
+    if (!label) return unassigned;
+    return [...employees.values()].filter((x) => x === label).length > 1
+      ? label + " · " + id.slice(0, 8)
+      : label;
+  }
   return (
     <section className="surface space-y-3 p-4">
-      <h2 className="font-semibold">
-        {names[my ? "my" : "en"][view]}
-        {view === 1 ? " · Top 10" : ""}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">{names[my ? "my" : "en"][view]}</h2>
+        {view === 1 && (
+          <select
+            aria-label={my ? "အစီအစဉ်" : "Rank items"}
+            className="min-h-11 max-w-full rounded-xl border bg-card px-2 text-sm"
+            value={rank}
+            onChange={(e) => setRank(e.target.value)}
+          >
+            <option value="quantity">
+              {my ? "အရေအတွက်အလိုက် ထိပ်ဆုံး ၁၀" : "Top 10 by quantity"}
+            </option>
+            <option value="sales">
+              {my ? "အသားတင်ရောင်းအားအလိုက် ထိပ်ဆုံး ၁၀" : "Top 10 by net sales"}
+            </option>
+          </select>
+        )}
+      </div>
+      {view === 2 && sums.has(unassigned) && (
+        <p className="text-sm text-muted-foreground">
+          {my
+            ? "မသတ်မှတ်ထားသော ရောင်းကုန်များအတွက် ရောင်းချချိန်တွင် ဆိုင်၏ အမျိုးအစား မှတ်တမ်းမရှိပါ။"
+            : "Unassigned items have no shop category recorded at sale time."}
+        </p>
+      )}
       {view === 9 ? (
         <>
           <div className="flex flex-wrap gap-2">
@@ -249,14 +314,14 @@ export function LedgerRows({
             className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-t pt-2 text-sm"
           >
             <span className="wrap-anywhere">
-              {name}
+              {view === 3 ? employee(name) : name}
               {view === 1 ? " × " + units.get(name) : ""}
             </span>
             <b className="tabular-nums">{money(n)}</b>
           </div>
         ))
       )}
-      {((!rows.length && view !== 9) || (!known && view === 0)) && (
+      {!rows.length && view !== 9 && (
         <p className="text-muted-foreground">
           {my ? "မှတ်တမ်းမပြည့်စုံပါ" : "Not recorded or incomplete"}
         </p>
