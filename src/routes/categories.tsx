@@ -94,15 +94,29 @@ const cardClass =
 const discClass =
   "grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary-soft text-primary";
 
-/** A category's approved round image; a subcategory without one keeps the existing neutral icon. */
+/**
+ * Main categories always show the Home category artwork (still on touch, the Home hover motion
+ * on desktop). A subcategory keeps its own image, or the existing neutral icon without one.
+ */
 function CategoryImage({ category, motion }: { category: Category; motion: boolean }) {
-  const art = (
-    <CategoryArtwork slug={category.slug} icon={category.icon} customPath={category.image_url} />
-  );
-  if (category.parent_id || category.image_url) return <span className={discClass}>{art}</span>;
+  if (category.parent_id)
+    return (
+      <span className={discClass}>
+        <CategoryArtwork
+          slug={category.slug}
+          icon={category.icon}
+          customPath={category.image_url}
+        />
+      </span>
+    );
   return (
     <span className="block size-11 shrink-0">
-      <CategoryTurn key={category.slug} slug={category.slug} motion={motion} fallback={art} />
+      <CategoryTurn
+        key={category.slug}
+        slug={category.slug}
+        motion={motion}
+        fallback={<CategoryArtwork slug={category.slug} icon={category.icon} />}
+      />
     </span>
   );
 }

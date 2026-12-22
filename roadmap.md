@@ -155,3 +155,10 @@ These are future follow-ups, not work authorized during documentation cleanup:
 - [ ] Keep separately recorded VPS/app performance work for an explicitly scoped future task; no audit or configuration changes now.
 
 No publishing, deployment, production transactions or database changes were performed during this documentation transition. Google Cloud VPS/Caddy/Bun/Nitro `node-server` stays the current hosting; alternatives remain historical/optional.
+
+## Customer flow redesign — approved Dec 23, 2026
+
+- [ ] Checkpoint 1: Categories directory uses Home artwork; Saved in-stock filter; stale opening-hours test corrected; outstanding checks from `18b5c3d`.
+- [ ] Checkpoint 2: Product Detail, Cart (line counts, Clear all, summary) and Checkout / Guest Checkout (COD, KBZPay, WavePay shown; only COD orders).
+- [ ] Checkpoint 3: Account layout, dedicated Notifications page (device-local read state; cross-device SQL draft for review only), Address Book and separate Add/Edit Address view.
+- [ ] Checkpoint 4: bilingual example placeholders across Marketplace, My Shop, Staff and Admin forms.

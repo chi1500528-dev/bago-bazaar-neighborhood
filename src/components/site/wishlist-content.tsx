@@ -26,7 +26,12 @@ import { ProductCard, useAddToCart } from "@/components/site/cards";
 export function WishlistContent({
   onOpen,
   words = "",
+  inStockOnly = false,
+  onInStockOnly,
 }: {
+  /** The Saved page's own filter: hides saved products that are out of stock. */
+  inStockOnly?: boolean;
+  onInStockOnly?: (on: boolean) => void;
   onOpen?: (p: Product) => void;
   /** The Saved page's own search: narrows this account's saved products by product or shop name. */
   words?: string;
@@ -74,12 +79,13 @@ export function WishlistContent({
   // A heart tapped off leaves the grid at once and returns if the removal fails.
   const saved = (q.data ?? []).filter((p) => !removing.includes(p.id));
   const needle = words.trim().toLowerCase();
-  const shown = needle
-    ? saved.filter(
-        (p) =>
-          p.name.toLowerCase().includes(needle) || p.shops.name.toLowerCase().includes(needle),
-      )
-    : saved;
+  const shown = saved.filter(
+    (p) =>
+      (!inStockOnly || p.stock > 0) &&
+      (!needle ||
+        p.name.toLowerCase().includes(needle) ||
+        p.shops.name.toLowerCase().includes(needle)),
+  );
   return (
     <div className="space-y-3">
       <div className="flex min-w-0 items-center justify-between gap-2">
@@ -103,6 +109,21 @@ export function WishlistContent({
           </Button>
         )}
       </div>
+      {onInStockOnly && saved.length > 0 && (
+        <button
+          type="button"
+          aria-pressed={inStockOnly}
+          onClick={() => onInStockOnly(!inStockOnly)}
+          className={
+            "relative inline-flex h-8 items-center rounded-full border px-3 text-xs font-semibold after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-ring " +
+            (inStockOnly
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-hairline bg-card text-foreground")
+          }
+        >
+          {t("filter.in_stock")}
+        </button>
+      )}
       <AlertDialog
         open={confirm}
         onOpenChange={(open) => {

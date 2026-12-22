@@ -239,7 +239,9 @@ it("views saved details, validates changes, cancels and retains a failed save un
   expect(await screen.findByText("Address A")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   await editShop();
-  expect(screen.getByLabelText("Closes")).toHaveValue("21:00");
+  // The hours dropdown shows its choice as text (theme-aware dropdown, not a native select).
+  expect(screen.getByLabelText("Closes")).toHaveTextContent("21:00");
+  expect(screen.getByLabelText("Opens")).toHaveTextContent("09:00");
   const save = () => screen.getByRole("button", { name: "Save" });
   expect(save()).toBeDisabled();
   const name = screen.getByDisplayValue("Shop A");
