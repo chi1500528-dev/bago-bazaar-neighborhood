@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -487,13 +488,13 @@ export function CsvImport({
                 {f}
                 {(f === "name" || f === "price") && " *"}
               </Label>
-              <select
+              <Choice aria-label={f}
                 className="h-10 rounded-md border bg-card px-2 text-sm"
                 value={map[f] ?? ""}
-                onChange={(e) =>
+                onValueChange={(v) =>
                   setMap({
                     ...map,
-                    [f]: e.target.value === "" ? undefined : Number(e.target.value),
+                    [f]: v === "" ? undefined : Number(v),
                   })
                 }
               >
@@ -503,7 +504,7 @@ export function CsvImport({
                     {h}
                   </option>
                 ))}
-              </select>
+              </Choice>
             </div>
           ))}
           <div className="flex gap-2">

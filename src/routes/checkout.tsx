@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { GuestCheckout } from "@/components/site/guest-order";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
@@ -626,10 +627,10 @@ function CheckoutForAccount({
                 {field(
                   "township",
                   t("checkout.township"),
-                  <select
+                  <Choice
                     id="township"
                     value={form.township}
-                    onChange={(e) => change("township", e.target.value)}
+                    onValueChange={(v) => change("township", v)}
                     className="field-select w-full"
                   >
                     <option value="">—</option>
@@ -638,7 +639,7 @@ function CheckoutForAccount({
                         {pick(x.name_my, x.name_en)}
                       </option>
                     ))}
-                  </select>,
+                  </Choice>,
                 )}
                 <div className="sm:col-span-2">
                   {field(

@@ -169,12 +169,12 @@ it("keeps child-only access independent", () => {
 it("shares all ten views with Reports-only staff without owner reads, exports or writes", async () => {
   const { container } = mount({ ...full, tools: ["reports"], orders: false });
   await screen.findByText("7,300 MMK");
-  const menu = screen.getByRole("combobox");
-  expect(within(menu).getAllByRole("option")).toHaveLength(10);
+  HTMLElement.prototype.hasPointerCapture ??= () => false;
+  HTMLElement.prototype.scrollIntoView ??= () => {};
   fireEvent.click(screen.getByRole("button", { name: /Custom/i }));
   await screen.findByText("7,300 MMK");
   const dates = () =>
-    Array.from(container.querySelectorAll<HTMLInputElement>("input[type=date]"), (x) => x.value);
+    Array.from(container.querySelectorAll<HTMLInputElement>("[data-date]"), (x) => x.dataset["date"]);
   const before = dates();
   for (const [index, pattern] of [
     /Net sales/,
@@ -188,9 +188,10 @@ it("shares all ten views with Reports-only staff without owner reads, exports or
     /#1/,
     /No shifts/,
   ].entries()) {
-    fireEvent.change(screen.getByRole("combobox", { name: "Reports" }), {
-      target: { value: index },
-    });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Reports" }), { key: "Enter" });
+    const choices = await screen.findAllByRole("option");
+    expect(choices).toHaveLength(10);
+    fireEvent.click(choices[index]!);
     expect(screen.getAllByText(pattern).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(
       /gross profit|cost of goods|csv|export|open shift|close shift/i,

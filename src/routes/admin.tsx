@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -302,12 +303,12 @@ function ListFilters({
       <Button type="submit" variant="outline">
         {t("common.search")}
       </Button>
-      <select
+      <Choice
         className="field-select"
         aria-label={t("admin.filter")}
         value={filter}
-        onChange={(event) => {
-          const value = event.target.value;
+        onValueChange={(v) => {
+          const value = v;
           void navigate({ search: (current) => ({ ...current, filter: value, page: undefined }) });
         }}
       >
@@ -316,7 +317,7 @@ function ListFilters({
             {t(key)}
           </option>
         ))}
-      </select>
+      </Choice>
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer } from "lucide-react";
@@ -102,10 +103,10 @@ export function BarcodeLabelDialog({
                 <Label htmlFor="label-size" className="text-xs">
                   {t("bc.size")}
                 </Label>
-                <select
+                <Choice
                   id="label-size"
                   value={size}
-                  onChange={(e) => setSize(e.target.value as LabelSizeId)}
+                  onValueChange={(v) => setSize(v as LabelSizeId)}
                   className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
                 >
                   {LABEL_SIZES.map((s) => (
@@ -113,7 +114,7 @@ export function BarcodeLabelDialog({
                       {t(`bc.size_${s.id}`)}
                     </option>
                   ))}
-                </select>
+                </Choice>
               </div>
             </div>
             {copies === null && (

@@ -1,3 +1,5 @@
+import { DateChoice } from "@/components/ui/date-choice";
+import { Choice } from "@/components/ui/choice";
 import { HomeBanner } from "./home-banner";
 import { desktopArt, shopTarget, currentBanner } from "@/lib/domain/mobile-home";
 import { brandingAssets } from "@/lib/branding-assets";
@@ -221,11 +223,11 @@ export function Categories(scope: AdminScope) {
                 />
                 <label className="block space-y-1.5 text-sm font-medium">
                   <span>{t("admin.parent")}</span>
-                  <select
+                  <Choice aria-label={t("admin.parent")}
                     className="field-select w-full"
                     value={edit.parent_id ?? ""}
-                    onChange={(event) =>
-                      setEdit({ ...edit, parent_id: event.target.value || null })
+                    onValueChange={(v) =>
+                      setEdit({ ...edit, parent_id: v || null })
                     }
                   >
                     <option value="">{t("admin.category_root")}</option>
@@ -239,7 +241,7 @@ export function Categories(scope: AdminScope) {
                         {pick(parent.name_my, parent.name_en)}
                       </option>
                     ))}
-                  </select>
+                  </Choice>
                 </label>
                 <AdminField
                   text={t("admin.sort")}
@@ -545,22 +547,18 @@ export function Promotions(scope: AdminScope) {
                   onChange={(event) => setEdit({ ...edit, link: event.target.value })}
                 />
                 <p className="text-sm text-muted-foreground">{t("admin.promo_timezone")}</p>
-                <AdminField
-                  text={t("admin.starts")}
-                  type="date"
+                <label className="block space-y-1.5 text-sm font-medium"><span>{t("admin.starts")}</span><DateChoice className="h-11 w-full" label={t("admin.starts")}
                   value={promotionDay(edit.starts_at)}
-                  onChange={(event) =>
-                    setEdit({ ...edit, starts_at: promotionDayBoundary(event.target.value) ?? "" })
+                  onValueChange={(v) =>
+                    setEdit({ ...edit, starts_at: promotionDayBoundary(v) ?? "" })
                   }
-                />
-                <AdminField
-                  text={t("admin.ends")}
-                  type="date"
+                /></label>
+                <label className="block space-y-1.5 text-sm font-medium"><span>{t("admin.ends")}</span><DateChoice className="h-11 w-full" label={t("admin.ends")}
                   value={promotionDay(edit.ends_at, true)}
-                  onChange={(event) =>
-                    setEdit({ ...edit, ends_at: promotionDayBoundary(event.target.value, true) })
+                  onValueChange={(v) =>
+                    setEdit({ ...edit, ends_at: promotionDayBoundary(v, true) })
                   }
-                />
+                /></label>
                 <AdminField
                   text={t("admin.sort")}
                   type="number"

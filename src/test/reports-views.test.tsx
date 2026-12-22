@@ -77,10 +77,11 @@ it("keeps one net total, merchandise only, and the same custom dates across all 
   fireEvent.click(screen.getByRole("button", { name: /Custom/i }));
   await screen.findByText("6,300 MMK");
   const dates = () =>
-    Array.from(container.querySelectorAll<HTMLInputElement>("input[type=date]"), (x) => x.value);
+    Array.from(container.querySelectorAll<HTMLInputElement>("[data-date]"), (x) => x.dataset["date"]);
   const before = dates();
   expect(before).toHaveLength(2);
-  const menu = screen.getByRole("combobox");
+  HTMLElement.prototype.hasPointerCapture ??= () => false;
+  HTMLElement.prototype.scrollIntoView ??= () => {};
   for (const [i, label] of [
     "Gross profit",
     "Latte × 1",
@@ -93,14 +94,17 @@ it("keeps one net total, merchandise only, and the same custom dates across all 
     "270 MMK",
     /55,670/,
   ].entries()) {
-    fireEvent.change(menu, { target: { value: i } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Reports" }), { key: "Enter" });
+    const choices = await screen.findAllByRole("option");
+    expect(choices).toHaveLength(10);
+    fireEvent.click(choices[i]!);
     screen.getByText(label);
     expect(dates()).toEqual(before);
     expect(!!screen.queryByLabelText("Rank items")).toBe(i === 1);
   }
 });
 const props = { shop: "A", refresh: () => {} };
-it("caps ranking by quantity or sales at ten", () => {
+it("caps ranking by quantity or sales at ten", async () => {
   const online = Array.from({ length: 11 }, (_, i) => ({
     ...line,
     name: "P" + i,
@@ -110,7 +114,8 @@ it("caps ranking by quantity or sales at ten", () => {
   render(<LedgerRows {...props} data={{ ...data, sales: [], online }} view={1} />);
   expect(screen.getAllByText(/ × /)).toHaveLength(10);
   expect(screen.getAllByText(/ × /)[0]!.textContent).toBe("P10 × 11");
-  fireEvent.change(screen.getByLabelText("Rank items"), { target: { value: "sales" } });
+  fireEvent.keyDown(screen.getByLabelText("Rank items"), { key:"Enter" });
+  fireEvent.click((await screen.findAllByRole("option"))[1]!);
   expect(screen.getAllByText(/ × /)[0]!.textContent).toBe("P0 × 1");
   expect(screen.queryByText("P10 × 11")).toBeNull();
 });

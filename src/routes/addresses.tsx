@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -242,10 +243,10 @@ function Addresses() {
             </div>
             <div className="space-y-1.5">
               <Label>{t("checkout.township")}</Label>
-              <select
+              <Choice aria-label={t("checkout.township")}
                 className="field-select w-full"
                 value={edit.township_id}
-                onChange={(e) => setEdit({ ...edit, township_id: e.target.value })}
+                onValueChange={(v) => setEdit({ ...edit, township_id: v })}
               >
                 <option value="">—</option>
                 {towns.data?.map((x) => (
@@ -253,7 +254,7 @@ function Addresses() {
                     {pick(x.name_my, x.name_en)}
                   </option>
                 ))}
-              </select>
+              </Choice>
             </div>
             <div className="space-y-1.5">
               <Label>{t("checkout.address")}</Label>

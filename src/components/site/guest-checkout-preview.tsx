@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { useState } from "react";
 import { Phone } from "lucide-react";
 import { useApp } from "@/lib/app-state";
@@ -28,10 +29,10 @@ export function GuestCheckoutPreview({ order }: { order: Parameters<typeof guest
           if (!errors.length) setReviewing(true);
         }}>
           <label className="block space-y-1 text-sm">{t("checkout.method")}
-            <select className={control} value={method} onChange={e => setMethod(e.target.value === "delivery" ? "delivery" : "pickup")}>
+            <Choice aria-label={t("checkout.method")} className={control} value={method} onValueChange={(v) => setMethod(v === "delivery" ? "delivery" : "pickup")}>
               <option value="pickup">{t("shop.pickup")}</option>
               <option value="delivery">{t("shop.delivery")}</option>
-            </select>
+            </Choice>
           </label>
           {(["name", "phone", ...(method === "delivery" ? ["address"] : [])] as const).map(field => (
             <label key={field} className="block space-y-1 text-sm">{t(field === "name" ? "guest.name" : field === "phone" ? "guest.phone" : "guest.address")}

@@ -1,3 +1,4 @@
+import { Choice } from "@/components/ui/choice";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -339,14 +340,14 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
         <fieldset disabled={busy || !!request.current} className="min-w-0 space-y-3">
           <label className="block">
             {t("checkout.method")}
-            <select
-              className="block min-h-11 w-full rounded-xl border bg-surface px-3"
+            <Choice aria-label={t("checkout.method")}
+              className="min-h-11 w-full rounded-xl border bg-surface px-3"
               value={mode}
-              onChange={(e) => setMethod(e.target.value as DeliveryMethod)}
+              onValueChange={(v) => setMethod(v as DeliveryMethod)}
             >
               {s.offers_pickup && <option value="pickup">{t("shop.pickup")}</option>}
               {s.offers_delivery && <option value="delivery">{t("shop.delivery")}</option>}
-            </select>
+            </Choice>
           </label>
           <label className="block">
             {t("guest.name")}
