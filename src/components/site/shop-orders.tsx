@@ -97,11 +97,15 @@ export function ShopOrdersScreen({
                 label: t("orders.progress"),
                 count: today ? counts?.progress : undefined,
               },
-              {
-                id: "history",
-                label: t("orders.tab_history"),
-                count: today ? counts?.history : undefined,
-              },
+              ...(canView
+                ? [
+                    {
+                      id: "history" as const,
+                      label: t("orders.tab_history"),
+                      count: today ? counts?.history : undefined,
+                    },
+                  ]
+                : []),
             ]}
           />
         </div>

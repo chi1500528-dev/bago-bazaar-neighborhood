@@ -1,3 +1,4 @@
+import { workspace, staffWrite, type StaffScope } from "@/lib/staff-workspace";
 import { ShopOrdersScreen } from "@/components/site/shop-orders";
 import { InventoryScreen } from "@/components/site/inventory-screen";
 import { ShopShell, type ShopItem } from "@/components/site/shop-shell";
@@ -890,11 +891,13 @@ function ShopForm({
   );
 }
 
-function MerchantProducts({
+export function MerchantProducts({
+  staff,
   shop,
   initialFilter,
 }: {
-  shop: ShopRow;
+  shop: Pick<ShopRow, "id">;
+  staff?: StaffScope;
   initialFilter: InventoryFilter;
 }) {
   const { t, lang } = useApp();
@@ -908,9 +911,24 @@ function MerchantProducts({
   const term = search.trim();
   // Server-side, shop-scoped page with deterministic order; keyed under ["my-products", shopId] so existing invalidations refresh it.
   const q = useQuery({
-    queryKey: ["my-products", shop.id, "page", filter, term, page],
+    queryKey: [
+      "my-products",
+      shop.id,
+      "page",
+      filter,
+      term,
+      page,
+      ...(staff ? [staff.shop.tools.includes("products"), staff.shop.tools.includes("stock")] : []),
+    ],
     queryFn: async ({ signal }) => {
       const f = inventoryQuery(filter, page);
+      if (staff)
+        return workspace<{ rows: ProductRow[]; count: number }>(staff, "inventory", {
+          filter,
+          q: term,
+          offset: f.from,
+          limit: INVENTORY_PAGE_SIZE,
+        });
       const matchingProducts = (head = false) => {
         let rows = supabase
           .from("products")
@@ -955,21 +973,26 @@ function MerchantProducts({
   };
   return (
     <div>
-      <ShopCategories shopId={shop.id} />
-      <ImportHistory shopId={shop.id} />
-      <p className="mb-2 text-sm font-semibold">{t("merchant.add_products")}</p>
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <Button className="h-11" onClick={() => setEditing("new")}>
-          <Plus className="size-4" />
-          {t("merchant.add_one")}
-        </Button>
-        <Button className="h-11" variant="outline" onClick={() => setMode("tpl")}>
-          {t("merchant.from_catalog")}
-        </Button>
-        <Button className="h-11" variant="outline" onClick={() => setMode("csv")}>
-          {t("merchant.import_csv")}
-        </Button>
-      </div>
+      {!staff && (
+        <>
+          {" "}
+          <ShopCategories shopId={shop.id} />
+          <ImportHistory shopId={shop.id} />
+          <p className="mb-2 text-sm font-semibold">{t("merchant.add_products")}</p>
+          <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <Button className="h-11" onClick={() => setEditing("new")}>
+              <Plus className="size-4" />
+              {t("merchant.add_one")}
+            </Button>
+            <Button className="h-11" variant="outline" onClick={() => setMode("tpl")}>
+              {t("merchant.from_catalog")}
+            </Button>
+            <Button className="h-11" variant="outline" onClick={() => setMode("csv")}>
+              {t("merchant.import_csv")}
+            </Button>
+          </div>
+        </>
+      )}
       <div className="sticky-controls mb-2 space-y-2">
         <div className="flex gap-2">
           <Input
@@ -1007,7 +1030,9 @@ function MerchantProducts({
           aria-label={t("filter.title")}
           className="flex gap-1 md:flex-wrap md:gap-2"
         >
-          {INVENTORY_FILTERS.map((v) => (
+          {INVENTORY_FILTERS.filter(
+            (v) => !staff || staff.shop.tools.includes("stock") || !(v === "low" || v === "out"),
+          ).map((v) => (
             <button
               key={v}
               type="button"
@@ -1087,13 +1112,23 @@ function MerchantProducts({
           </p>
           <InventoryScreen
             rows={q.data!.rows}
-            price
-            stock
+            price={!staff || staff.shop.tools.includes("products")}
+            stock={!staff || staff.shop.tools.includes("stock")}
             online
             actions={(p) => (
               <>
                 {" "}
-                <StockActions shopId={shop.id} product={p} compact onEdit={() => setEditing(p)} />
+                <StockActions
+                  shopId={shop.id}
+                  staff={staff}
+                  product={p}
+                  compact
+                  onEdit={
+                    !staff || staff.shop.tools.includes("products")
+                      ? () => setEditing(p)
+                      : undefined
+                  }
+                />
               </>
             )}
           />
@@ -1131,6 +1166,7 @@ function MerchantProducts({
           </DialogHeader>
           {editing && (
             <ProductForm
+              staff={staff}
               shopId={shop.id}
               product={editing === "new" ? undefined : editing}
               onDone={() => setEditing(null)}
@@ -1159,18 +1195,20 @@ function MerchantProducts({
 }
 
 function ProductForm({
+  staff,
   shopId,
   product,
   onDone,
 }: {
   shopId: string;
+  staff?: StaffScope | undefined;
   product?: ProductRow | undefined;
   onDone: () => void;
 }) {
   const { t, pick, lang } = useApp();
   const [draftLang, setDraftLang] = useState<DraftLang>(lang);
   const qc = useQueryClient();
-  const cats = useQuery(categoriesQuery);
+  const cats = useQuery({ ...categoriesQuery, enabled: !staff });
   const [f, setF] = useState({
     name: product?.name ?? "",
     description: product?.description ?? "",
@@ -1187,7 +1225,7 @@ function ProductForm({
   const [details, setDetails] = useState<DescDetails>({});
   const live = useQuery({
     queryKey: ["my-products", shopId, "one", product?.id],
-    enabled: !!product,
+    enabled: !staff && !!product,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("products")
@@ -1203,13 +1241,32 @@ function ProductForm({
   const errs = validateProduct(f);
   const [busy, setBusy] = useState(false);
   const all = cats.data ?? [];
-  const own = useQuery(shopCategoriesQuery(shopId));
+  const own = useQuery({ ...shopCategoriesQuery(shopId), enabled: !staff });
   const save = async () => {
     if (errs.length) {
       toast.error(t(`pe.${errs[0]}` as TKey));
       return;
     }
     setBusy(true);
+    if (staff) {
+      try {
+        if (!product) throw new Error();
+        await staffWrite(staff, "edit", {
+          id: product.id,
+          version: product.updated_at,
+          name: f.name.trim(),
+          description: f.description,
+          price: Number(f.price),
+        });
+        onDone();
+      } catch {
+        toast.error(t("err.generic"));
+      } finally {
+        setBusy(false);
+        void qc.invalidateQueries({ queryKey: ["my-products", shopId] });
+      }
+      return;
+    }
     const payload = {
       name: f.name.trim(),
       description: f.description || null,
@@ -1332,56 +1389,66 @@ function ProductForm({
           </div>
         )}
       </div>
-      <div className="space-y-1.5">
-        <Label>{t("merchant.category")}</Label>
-        <select
-          className="h-9 w-full rounded-md border bg-card px-2 text-sm"
-          value={f.category_id}
-          onChange={(e) => setF({ ...f, category_id: e.target.value })}
-        >
-          <option value="">—</option>
-          {all
-            .filter((c) => !c.parent_id)
-            .map((c) => [
-              <option key={c.id} value={c.id}>
-                {pick(c.name_my, c.name_en)}
-              </option>,
-              ...all
-                .filter((s) => s.parent_id === c.id)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    — {pick(s.name_my, s.name_en)}
+      {!staff && (
+        <>
+          {" "}
+          <div className="space-y-1.5">
+            <Label>{t("merchant.category")}</Label>
+            <select
+              className="h-9 w-full rounded-md border bg-card px-2 text-sm"
+              value={f.category_id}
+              onChange={(e) => setF({ ...f, category_id: e.target.value })}
+            >
+              <option value="">—</option>
+              {all
+                .filter((c) => !c.parent_id)
+                .map((c) => [
+                  <option key={c.id} value={c.id}>
+                    {pick(c.name_my, c.name_en)}
+                  </option>,
+                  ...all
+                    .filter((s) => s.parent_id === c.id)
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        — {pick(s.name_my, s.name_en)}
+                      </option>
+                    )),
+                ])}
+            </select>
+          </div>
+          {(own.data ?? []).length > 0 && (
+            <div className="space-y-1.5">
+              <Label>{t("merchant.shop_category")}</Label>
+              <select
+                className="h-9 w-full rounded-md border bg-card px-2 text-sm"
+                value={f.shop_category_id}
+                onChange={(e) => setF({ ...f, shop_category_id: e.target.value })}
+              >
+                <option value="">—</option>
+                {own.data!.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
                   </option>
-                )),
-            ])}
-        </select>
-      </div>
-      {(own.data ?? []).length > 0 && (
-        <div className="space-y-1.5">
-          <Label>{t("merchant.shop_category")}</Label>
-          <select
-            className="h-9 w-full rounded-md border bg-card px-2 text-sm"
-            value={f.shop_category_id}
-            onChange={(e) => setF({ ...f, shop_category_id: e.target.value })}
-          >
-            <option value="">—</option>
-            {own.data!.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
+                ))}
+              </select>
+            </div>
+          )}
+        </>
       )}
       <div className={`grid gap-2 ${product ? "grid-cols-2" : "grid-cols-3"}`}>
         <div className="space-y-1.5">
           <Label className="text-xs">{t("merchant.price")}</Label>
           <Input inputMode="numeric" value={f.price} onChange={num("price")} />
         </div>
-        <div className="space-y-1.5">
-          <Label className="text-xs">{t("merchant.sale_price")}</Label>
-          <Input inputMode="numeric" value={f.sale_price} onChange={num("sale_price")} />
-        </div>
+        {!staff && (
+          <>
+            {" "}
+            <div className="space-y-1.5">
+              <Label className="text-xs">{t("merchant.sale_price")}</Label>
+              <Input inputMode="numeric" value={f.sale_price} onChange={num("sale_price")} />
+            </div>
+          </>
+        )}
         {!product && (
           <div className="space-y-1.5">
             <Label className="text-xs">{t("merchant.stock")}</Label>
@@ -1389,13 +1456,18 @@ function ProductForm({
           </div>
         )}
       </div>
-      {product && (
+      {!staff && (
         <>
-          <StockActions
-            shopId={shopId}
-            product={{ id: product.id, name: product.name, stock: liveStock ?? product.stock }}
-          />
-          <p className="text-xs text-muted-foreground">{t("stk.stock_locked")}</p>
+          {" "}
+          {product && (
+            <>
+              <StockActions
+                shopId={shopId}
+                product={{ id: product.id, name: product.name, stock: liveStock ?? product.stock }}
+              />
+              <p className="text-xs text-muted-foreground">{t("stk.stock_locked")}</p>
+            </>
+          )}
         </>
       )}
       {errs
@@ -1405,59 +1477,64 @@ function ProductForm({
             {t(`pe.${e}` as TKey)}
           </p>
         ))}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1.5">
-          <Label className="text-xs">{t("merchant.sku")}</Label>
-          <Input value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} />
-        </div>
-        <div className="space-y-1.5">
-          <Label className="text-xs">{t("merchant.barcode")}</Label>
-          <Input
-            inputMode="numeric"
-            value={f.barcode}
-            onChange={(e) => setF({ ...f, barcode: e.target.value })}
+      {!staff && (
+        <>
+          {" "}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">{t("merchant.sku")}</Label>
+              <Input value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">{t("merchant.barcode")}</Label>
+              <Input
+                inputMode="numeric"
+                value={f.barcode}
+                onChange={(e) => setF({ ...f, barcode: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setScanning(true)}>
+              <Camera className="size-4" />
+              {t("scan.button")}
+            </Button>
+            {!f.barcode.trim() ? (
+              <Button type="button" variant="outline" size="sm" onClick={generateBarcode}>
+                <Barcode className="size-4" />
+                {t("bc.generate")}
+              </Button>
+            ) : printable ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setLabelOpen(true)}>
+                <Printer className="size-4" />
+                {t("bc.print")}
+              </Button>
+            ) : (
+              <p className="self-center text-xs text-muted-foreground">{t("bc.save_first")}</p>
+            )}
+          </div>
+          <BarcodeScanner open={scanning} onClose={() => setScanning(false)} onRead={onScanned} />
+          {product && printable && (
+            <BarcodeLabelDialog
+              open={labelOpen}
+              onClose={() => setLabelOpen(false)}
+              name={product.name}
+              code={f.barcode.trim()}
+            />
+          )}
+          <ImageField
+            multiple
+            label={t("merchant.images")}
+            value={f.images}
+            onChange={(v) => setF({ ...f, images: v })}
           />
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => setScanning(true)}>
-          <Camera className="size-4" />
-          {t("scan.button")}
-        </Button>
-        {!f.barcode.trim() ? (
-          <Button type="button" variant="outline" size="sm" onClick={generateBarcode}>
-            <Barcode className="size-4" />
-            {t("bc.generate")}
-          </Button>
-        ) : printable ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => setLabelOpen(true)}>
-            <Printer className="size-4" />
-            {t("bc.print")}
-          </Button>
-        ) : (
-          <p className="self-center text-xs text-muted-foreground">{t("bc.save_first")}</p>
-        )}
-      </div>
-      <BarcodeScanner open={scanning} onClose={() => setScanning(false)} onRead={onScanned} />
-      {product && printable && (
-        <BarcodeLabelDialog
-          open={labelOpen}
-          onClose={() => setLabelOpen(false)}
-          name={product.name}
-          code={f.barcode.trim()}
-        />
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={f.is_active} onCheckedChange={(v) => setF({ ...f, is_active: v })} />
+            {f.is_active ? t("common.active") : t("merchant.hidden")}
+          </label>
+          {product && <StockHistory productId={product.id} />}
+        </>
       )}
-      <ImageField
-        multiple
-        label={t("merchant.images")}
-        value={f.images}
-        onChange={(v) => setF({ ...f, images: v })}
-      />
-      <label className="flex items-center gap-2 text-sm">
-        <Switch checked={f.is_active} onCheckedChange={(v) => setF({ ...f, is_active: v })} />
-        {f.is_active ? t("common.active") : t("merchant.hidden")}
-      </label>
-      {product && <StockHistory productId={product.id} />}
       <Button onClick={save} disabled={busy} className="w-full">
         {t("common.save")}
       </Button>
@@ -1467,11 +1544,13 @@ function ProductForm({
 
 const MERCHANT_ORDER_PAGE_SIZE = 25;
 
-function MerchantOrders({
+export function MerchantOrders({
+  staff,
   initialOrder,
   shopId,
   initialView,
 }: {
+  staff?: StaffScope;
   initialOrder?: string | undefined;
   shopId: string;
   initialView: OrderView | null;
@@ -1485,9 +1564,23 @@ function MerchantOrders({
   const [only, setOnly] = useState<HistoryStatus | null>(null);
   const [page, setPage] = useState(0);
   const [picked, setPicked] = useState<string | null>(initialOrder ?? null);
+  const bounds = () => {
+    const { from, to } = rangeBounds(presetRange("today"));
+    return today ? { from: from.toISOString(), to: to.toISOString() } : {};
+  };
   const counts = useQuery({
     queryKey: ["shop-orders", shopId, "counts", today],
     queryFn: async (): Promise<Partial<Record<MerchantOrderTab, number>>> => {
+      if (staff) {
+        const { counts } = await workspace<{ counts: Record<string, number> | null }>(
+          staff,
+          "orders",
+          { ...bounds(), statuses: [], limit: 1 },
+        );
+        const sum = (tab: MerchantOrderTab) =>
+          orderTabStatuses(tab, null).reduce((n, k) => n + (counts?.[k] ?? 0), 0);
+        return { new: sum("new"), progress: sum("progress"), history: sum("history") };
+      }
       if (!today) {
         const { count, error } = await supabase
           .from("orders")
@@ -1510,7 +1603,15 @@ function MerchantOrders({
   });
   const active = tab ?? defaultMerchantOrderTab(counts.data ?? {});
   const q = useQuery({
-    queryKey: ["shop-orders", shopId, active, only, today, page],
+    queryKey: [
+      "shop-orders",
+      shopId,
+      active,
+      only,
+      today,
+      page,
+      ...(staff ? [staff.shop.orders] : []),
+    ],
     enabled: tab !== null || counts.isFetched,
     queryFn: async ({ signal }) => {
       const { from, to } = rangeBounds(presetRange("today"));
@@ -1528,6 +1629,13 @@ function MerchantOrders({
           : rows;
       };
       const start = page * MERCHANT_ORDER_PAGE_SIZE;
+      if (staff)
+        return workspace<{ rows: NonNullable<typeof data>; count: number }>(staff, "orders", {
+          ...bounds(),
+          statuses: orderTabStatuses(active, only),
+          offset: start,
+          limit: MERCHANT_ORDER_PAGE_SIZE,
+        });
       const { data, error, count } = await scopedOrders()
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
@@ -1574,6 +1682,7 @@ function MerchantOrders({
   };
   return (
     <ShopOrdersScreen
+      canView={!staff || staff.shop.orders}
       {...{
         active,
         today,
@@ -1590,7 +1699,14 @@ function MerchantOrders({
         setPicked,
       }}
       detail={(id, embedded) => (
-        <OrderDetail key={id} id={id} as="merchant" merchantShopId={shopId} embedded={embedded} />
+        <OrderDetail
+          staff={staff}
+          key={id}
+          id={id}
+          as="merchant"
+          merchantShopId={shopId}
+          embedded={embedded}
+        />
       )}
     />
   );

@@ -4,11 +4,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import { formatMMK } from "@/lib/domain/rules";
 import { yangonStamp, type DayRange } from "@/lib/domain/reports";
-import type { Assignment } from "@/lib/staff-access";
+import type { StaffScope } from "@/lib/staff-workspace";
 import type { Snapshot } from "./ledger";
 import type { TKey } from "@/lib/i18n/dict";
 
-export type StaffScope = { account: string; shop: Assignment; recheck: () => void };
+export type { StaffScope };
 type Entry = {
   at: string;
   number: number;

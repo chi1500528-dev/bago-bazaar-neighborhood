@@ -26,6 +26,7 @@ export const staffTools = [
   "orders",
   "manage",
   "pos",
+  "adjust",
   "products",
   "stock",
   "reports",
@@ -44,6 +45,7 @@ export const toolLabels = {
   orders: "merchant.orders",
   manage: "staff.manage",
   pos: "pos.tab",
+  adjust: "staff.adjust",
   products: "merchant.products",
   stock: "staff.editStock",
   reports: "rep.tab",
@@ -59,7 +61,7 @@ export function permittedTabs(shop: Assignment) {
   );
 }
 export const permissionGroups: Tool[][] = [
-  ["pos"],
+  ["pos", "adjust"],
   ["orders", "manage"],
   ["products", "stock"],
   ["reports"],
@@ -71,6 +73,7 @@ export function useStaffShops(account?: string, refresh = false) {
     enabled: !!account,
     queryFn: async () => (await staffAccess<Assignment[]>("workspaces", {})) ?? [],
     staleTime: 15000,
+    refetchInterval: refresh ? 30000 : false,
     refetchOnMount: refresh ? "always" : true,
     refetchOnWindowFocus: "always",
     retry: false,
