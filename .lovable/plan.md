@@ -1,85 +1,97 @@
-# Bago Market — five briefs reviewed (plan only)
+# Home and Marketplace navigation redesign
 
-Nothing was built, written to the database or deployed. The two images are used as layout references only. Each part below can be approved on its own.
+Scope: the Marketplace Home page, the shared Marketplace header, bottom bar and desktop footer. Nothing else is redesigned. No database, SQL, policy, permission, checkout, Guest Checkout, pricing or stock change. Nothing is published or deployed.
 
-Suggested order: A (two bugs) → B (shop page) → C (categories) → D (Contact, Terms, Privacy, once you send the inputs) → E (guest checkout, needs a database change with its own approval).
+## What I confirmed in the current code and data
 
-## A. Two customer bugs — no database change
+- Home (`/`) today: phones show the four shortcut tabs, the banner and shop-grouped cards; desktop shows the category row above the banner, then shop cards. Phone and desktop are two separate trees switched in JavaScript at 768 px.
+- The Shops page is Home with `?tab=shops` (All / Featured / Following). Categories is `/categories`. Saved is `/wishlist`.
+- The bottom bar is the floating four-icon pill: Home, Chat, Cart, Orders. It is hidden on a loaded product page and while a chat conversation is open.
+- Phone header shows only Workspace and Account. Desktop header order is Logo, Shops, search, [Orders, Saved, Cart], Chat, Workspace, Account. There is no Categories button.
+- The footer has an Account & Settings link and a three-column left-aligned layout.
+- Marketplace taxonomy (read-only check of the live data): 29 main categories, 13 subcategories. Only four main categories have subcategories: Food (Myanmar Food, Rice & Curry, Snacks, Drinks), Groceries (4), Fashion (4), Phones (1).
+- 8 public products exist right now: 4 in Baby, 1 in Food, 3 with no Marketplace category.
+- The public product query already supports category filtering, visibility rules and paging before the page limit.
 
-**1. Max price ignores the sale price**
-- Cause: the catalog filter compares Min/Max with the regular price only. The iPhone 13 case is 8,000 regular, so Max 7,000 drops it although the card shows 6,500.
-- Fix: filter on the selling price inside the database, before pagination: "sale price ≤ Max, or no sale price and regular price ≤ Max" (same for Min). This is safe because the database already refuses a sale price that is not below the regular price (checked live: no exceptions). It applies to Search, category pages and shop pages.
-- Not included: sorting by price still orders by regular price. Correct sale-price sorting needs the pending `catalog-effective-price.sql` column, which stays deferred and unapplied.
+## Layout rule for devices
 
-**2. Shop chat lost after sign-in**
-- Cause: the signed-out "Chat with shop" button opens sign-in with no return address, and the list of allowed return addresses contains only account pages, so sign-in ends on Home.
-- Fix: allow exactly two more internal destinations, the shop page and the product page with `chat=1`. After sign-in the customer lands on that shop and the chat panel opens once; nothing is sent. Missing shop → existing "not found" state; chat fails to load → existing retry box.
-- Unchanged: returns for Cart, Checkout, Orders and Wishlist, Google sign-in, and merchants going to My Shop.
+- App-style (bottom bar, compact header, no green footer): every phone and tablet, including touch tablets in landscape up to 1279 px wide.
+- Desktop style (horizontal header, green footer, no bottom bar): 1024 px and wider with a mouse/trackpad, and everything from 1280 px.
+- One fluid page for all sizes, replacing the two separate Home trees.
 
-## B. Public shop page
+```text
+Phone / tablet                      Laptop / desktop
+[Logo        Saved Orders WS Acct]  [Logo Shops Categories [  search  ] (Saved Cart Orders Chat) WS Acct]
+[ search ............... filter ]   [ compact banner ]
+[ compact banner ]                  [ All  o  o  o  o  o  o  o  o   > ]
+[ All  o  o  o  o  -> ]             [ All | chip | chip | chip ]   (only when real subcategories)
+[ All | chip | chip -> ]            [ card card card card card ]
+[ card ][ card ]                    [ green compact footer ]
+[ Home Shops Cart Chat Categories ]
+```
 
-Reused: the shop page, the shared product browser, the existing filter sheet, product card, Chat button and shop category list.
+## Steps
 
-- Header: shorter cover; shop name → Delivery / Pickup badges (only those the shop offers) → opening hours on their own line with a clock (only when set). The township chip leaves the badge row.
-- One "About & contact" section, closed by default: description, full address, tap-to-call phone and the delivery note. It replaces today's always-visible contact block and the separate About.
-- Products: search + one Filter + Sort in a toolbar, then category buttons, then the grid. The desktop left Filter card is removed for shops only; Filter opens the existing sheet (price, in stock, delivery/pickup). Category and Search pages keep their current layout.
-- Category buttons: "All" plus only this shop's categories that have a published product (today 4 of the pilot shop's 6; the 2 empty ones stay hidden). One swipe row on mobile. Works together with search, filter and sort.
-- Grid: 2 columns on mobile, 4 on desktop. Shop name hidden on cards in this grid only; prices, wishlist and Add to Cart unchanged; calm placeholder for missing photos.
-- Flags: Sort remains the existing drop-down; no "On sale" filter is added.
+1. Phone and tablet header
+   - Logo left; Saved (with count), Orders, Workspace, Account right, using the existing approved icons, 44 px tap areas, no backing circles.
+   - Workspace keeps its current rule: hidden for guests and customer-only accounts; same menu and destinations.
+   - Saved count stays hidden for guests, while loading and at zero. Guest Account keeps its current sign-in menu.
+   - Compact rounded search with the existing filter sheet under the logo row on Home (and Categories, as today).
+   - Remove the four shortcut tabs from Home, Shops and Categories. The pages and the `?tab=saved` address keep working.
 
-## C. Marketplace categories
+2. Bottom bar
+   - Full-width fixed bar, five tabs in order: Home, Shops, Cart, Chat, Categories, with short Myanmar/English labels and green active state.
+   - Home → `/`; Shops → `/?tab=shops`; Cart → `/cart`; Chat → `/messages`; Categories → `/categories`.
+   - Cart count and unread Chat count kept. Safe-area padding; page content gets matching bottom clearance.
+   - Keep the exceptions: hidden on the full product page and on an open chat conversation; checkout and cart action bars sit above it as now.
 
-- **Home cards**: tighter padding and label spacing in the category cards only; swipe row kept; nothing else on Home changes.
-- **Categories directory**: compact heading; cards with artwork on top and the name attached below. Tapping a main category opens a panel under its row with image-based subcategory cards in a sideways row (arrows on desktop only when cards are off screen). Tapping a subcategory (small down/up chevron) opens a sideways row of its products below; tapping again closes it. No page change and no forced scrolling. "View all" stays a separate link to the existing category page. A main category without subcategories shows its own product row.
-- **Category detail**: one card with the image and the name in an attached footer; image-based subcategory cards. No products at all → compact empty state without filter/sort. Filters returning nothing → controls stay.
-- Data found: 29 main categories all have images. 16 subcategories exist, only 1 has an image; the Admin category form already uploads subcategory images into the existing field, so no new field is needed — the rest show the icon fallback until you upload. **No published product is assigned to a subcategory today**, so every subcategory product row would say "No products yet" until shops choose subcategories.
+3. Desktop header
+   - Order: Logo, Shops, Categories (opens the Categories page), flexible search with filter, one compact group Saved / Cart / Orders / Chat, then Workspace and Account.
+   - Counts, destinations, role visibility and sticky behaviour unchanged.
 
-## D. Contact, Terms, Privacy — findings
+4. Home content
+   - Order on every device: banner → main category bar → subcategory chips (conditional) → product grid.
+   - Banner: same artwork, animation, headline and button; only its height is made compact.
+   - Category bar: All first and selected by default, then the real main categories with the approved round thumbnails and label below; green ring on the selected one; horizontal scroll; end arrow on desktop.
+   - Selecting a category filters Home in place and is kept in the address (`/?category=food`), so Back and reload keep it.
+   - Subcategory chips appear only when the selected main category has real Marketplace subcategories; first chip is All; changing the main category resets it.
+   - Shop-grouped cards leave Home only. Shops, Featured, Following and Saved views are untouched.
+   - The existing desktop Promotions strip stays below the grid, shown only when an active promotion exists.
 
-- **Contact**: shows "Direct contact details have yet to be published"; no email. Needs one approved support email and a short "use shop chat for product, delivery, pickup" note. No form.
-- **Terms**: one placeholder sentence in each language. Draft sections: who sells (the shops, not Bago Market), shop approval, one-shop cart, shop delivery or pickup, payment on delivery/pickup only, order questions and cancellation as the app works today, account rules, contact.
-- **Privacy**: four short lines plus "full policy soon". Data actually handled: email/Google sign-in, name, phone, saved addresses, order recipient details, chat messages, wishlist, shop details and photos; cart, language and theme stay in the browser. Stored with Supabase; site runs on your Google Cloud server; Google is involved only for Google sign-in.
-- **Deletion finding**: "Delete my account" removes the sign-in, profile and roles and closes owned shops. Saved addresses, past orders (recipient name, phone, address), wishlist and chat messages are **not** removed. The current page says name and phone are deleted, which is only partly true. You decide: delete addresses, wishlist and chats too, and keep or anonymise order contact details.
-- **Public deletion link**: none exists. Proposal: a "Delete your account" section at `/privacy#delete-account` with the in-app steps and the support email.
-- Bilingual draft wording follows once the inputs below arrive, with open items marked. No legal or Google Play compliance claim.
+5. Product grid and card
+   - Real public products from all eligible shops, newest first, loaded in pages with the existing "More" button, loading, error and empty states.
+   - Columns: 2 on phones, 3–4 on tablets, 5 at 1440 px, 6+ on wider screens. Fixed track sizes, so one or two results keep normal card size from the left.
+   - New compact Home card: thin border, rounded, square inset image (real photo, existing fallback), heart top-right without a circle (same instant save and rollback), discount and out-of-stock badges only when true.
+   - Shop icon + shop name on one line, product name on one line, green price on one line, each with ellipsis; full names kept in accessible labels and tooltips. The original price sits on the price line so heights never change.
+   - Full-width green pill Add to Cart pinned at the same level, 44 px touch area, disabled for out-of-stock. Image/name → product page; shop name → shop page.
+   - Search, Shop pages, Categories and Saved keep their current cards.
 
-## E. Shop share links and guest checkout pilot
+6. Desktop footer
+   - Compact green footer: logo directly on green with a shortened description (left); About, Contact, Help/FAQ (center); Terms, Privacy, Register as a merchant (right); thin divider and centered copyright.
+   - Remove only the Account & Settings link. Not shown on phones and tablets.
 
-**Works today**: `/shops/<slug>` opens signed-out; the logo and Home tab lead to Bago Market Home; no other shops are promoted on the shop page or checkout. My Shop has "View as customer" but **no copy-link control**.
+7. Checks
+   - Screens at 320, 360, 390, 768, 1024, 1280, 1440 and 1920 px in Myanmar and English, light and dark.
+   - Guest, customer and merchant header visibility; Saved and Cart counts; category and subcategory filtering; one-line card labels; equal card heights; bottom-bar clearance; open chat and product page exceptions.
+   - Signed-in checks use stubbed sessions and read-only live data; no orders, saves or database writes.
+   - Not possible from here: real Android WebView and physical tablet checks; I will say so.
 
-**Blocked by the current database**: checkout requires sign-in; the order function refuses callers without an account; every order must have a customer account; orders are readable only by their customer, the shop and admin.
+## Data limits I will report, not work around
 
-**Proposed flow**
-- My Shop: a "Copy shop link" button (public address only).
-- Checkout, pilot shop only: "Continue as guest" beside sign-in. Guest enters name and phone; address only for delivery. Cart is kept when switching to sign-in or after a recoverable error. Chat, Wishlist, saved addresses and order history still need sign-in.
-- After ordering: confirmation with fulfilment method, a note that the shop will call to confirm, and a private status link with a long random code. The page shows status, items and total only.
-- Lost link: the guest calls the shop, which finds the order by number and phone. Cancellation: the guest asks the shop, using the existing shop-side cancel. No new rules.
-
-**Smallest database change (separate approval, staged for review first)**
-- Orders may have no customer account when they carry a guest code (only a scrambled copy is stored).
-- A guest-checkout switch per shop, changeable by admin only, off by default. Turning it off stops new guest orders; existing ones keep working.
-- Two new server-only functions: place a guest order (same price, stock, fulfilment and duplicate-request checks as today) and read one guest order by its code. Table permissions are not loosened; guests never read tables directly.
-- Fake-order safeguards: phone format check, one order per repeated request, and a limit on open guest orders per phone per shop.
-- App: checkout, a new guest order page, merchant order cards showing "Guest", Privacy text for guest name, phone and address.
-
-## Verification after each approval
-
-- 390 px and 1280 px, Myanmar and English, with screenshots (shop page with About & contact open; directory with a product row open; category detail).
-- Checks: hours order, single desktop Filter, category + search + filter together, card alignment, no sideways page scroll, arrow size, Chat and cart unchanged, price filter at 7,000 and 6,000, sign-in return to chat.
-- Signed-in and order-writing checks use sample data in the browser only; live writes stay blocked, as agreed for barcode work. Android Chrome and the installed app are reported separately and marked untested unless run on a device.
-
-## Decisions needed from you
-
-1. Support email to publish on Contact.
-2. Account deletion: what else to remove, and whether past orders keep contact details.
-3. Terms: who may cancel and until when, refund/return stance, how disputes are handled.
-4. Guest pilot: maximum open guest orders per phone (suggest 2), and whether the status page shows the shop phone.
-5. Categories: accept empty subcategory product rows for now, or hide subcategories without products.
+- Subcategory chips can only appear for Food, Groceries, Fashion and Phones. The chip names come from the real data, so they differ from the Stitch examples (no "salads").
+- With 8 public products, most categories will show the existing empty state. The 3 products without a Marketplace category appear only under All.
 
 ## Technical details
 
-- A: `src/lib/catalog.ts`, `src/lib/domain/auth-return.ts`, `src/components/site/chat.tsx`, `src/routes/shops.$slug.tsx`, `src/routes/p.$id.tsx`, tests.
-- B: `src/routes/shops.$slug.tsx`, `src/components/site/browser.tsx` (opt-in shop layout), `cards.tsx` (opt-in hide shop name), one read of published category ids in `src/lib/queries.ts`, dictionary keys.
-- C: `src/routes/index.tsx`, `home-layout.css`, `src/routes/categories.tsx`, `src/routes/c.$slug.tsx`, `scroll-rail.tsx`, `catalogQuery` reused.
-- D: `contact.tsx`, `terms.tsx`, `privacy.tsx`, dictionary; optional change to `account.functions.ts` after decision 2.
-- E: SQL staged in `supabase/pending/guest-checkout.sql`; server functions with the service key; `checkout.tsx`, new guest order route, `merchant.tsx`.
+- `src/lib/domain/mobile-home.ts`: add optional `category` and `sub` slugs to Home search; pure helper that maps a selection to category IDs (main = itself + children, sub = that child), with a test.
+- `src/lib/catalog.ts`: optional page size on `catalogQuery`; Home uses 30. Reuses existing visibility filters and stable ordering.
+- `src/routes/index.tsx`: one responsive Home; loader pre-fills categories, banner and the first product page instead of the discover shop feed.
+- New `home-category-bar.tsx` and `home-product-card.tsx`; `mobile-home.tsx` keeps the Shops/Featured/Following/Saved views and Quick View for them.
+- `shell.tsx`, `desktop-tools.tsx`, `styles.css`: headers, five-tab `BottomNav`, footer; one custom breakpoint variant for the app/desktop switch, applied to the shell, bottom clearance and the phone chat rule. `mobile-shortcuts.tsx` and its test are removed.
+- `dict.ts`: shortened footer description and any missing short labels, both languages.
+- Update affected tests, `AGENTS.md` (Home/navigation rules replaced by this decision) and `roadmap.md`.
+
+## Optional ideas (not included)
+
+- Use the new compact product card on Search, Shop, Categories and Saved too.
+- Use the Home product page size on Search for even rows.
