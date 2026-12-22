@@ -333,7 +333,7 @@ export type Database = {
         Row: {
           address: string | null
           created_at: string
-          customer_id: string
+          customer_id: string | null
           delivery_fee: number
           delivery_method: Database["public"]["Enums"]["delivery_method"]
           id: string
@@ -353,7 +353,7 @@ export type Database = {
         Insert: {
           address?: string | null
           created_at?: string
-          customer_id: string
+          customer_id?: string | null
           delivery_fee?: number
           delivery_method: Database["public"]["Enums"]["delivery_method"]
           id?: string
@@ -372,7 +372,7 @@ export type Database = {
         Update: {
           address?: string | null
           created_at?: string
-          customer_id?: string
+          customer_id?: string | null
           delivery_fee?: number
           delivery_method?: Database["public"]["Enums"]["delivery_method"]
           id?: string
@@ -495,6 +495,7 @@ export type Database = {
           shop_id: string
           status: string
           subtotal: number
+          ticket_details: Json | null
           total: number
           void_reason: string | null
           voided_at: string | null
@@ -514,6 +515,7 @@ export type Database = {
           shop_id: string
           status?: string
           subtotal: number
+          ticket_details?: Json | null
           total: number
           void_reason?: string | null
           voided_at?: string | null
@@ -532,6 +534,7 @@ export type Database = {
           shop_id?: string
           status?: string
           subtotal?: number
+          ticket_details?: Json | null
           total?: number
           void_reason?: string | null
           voided_at?: string | null
@@ -1370,6 +1373,8 @@ export type Database = {
       }
       can_access_conversation: { Args: { _id: string }; Returns: boolean }
       can_view_order: { Args: { _order_id: string }; Returns: boolean }
+      guest_budget: { Args: { p_action: string }; Returns: boolean }
+      guest_order_status: { Args: { p_digest: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1382,6 +1387,18 @@ export type Database = {
       orders_report_range: {
         Args: { p_end: string; p_shop_id: string; p_start: string }
         Returns: Json
+      }
+      place_guest_order: {
+        Args: {
+          p_address: string
+          p_digest: string
+          p_items: Json
+          p_method: Database["public"]["Enums"]["delivery_method"]
+          p_phone: string
+          p_recipient_name: string
+          p_shop_id: string
+        }
+        Returns: number
       }
       place_order: {
         Args: {
@@ -1437,6 +1454,24 @@ export type Database = {
         Returns: undefined
       }
       shop_is_public: { Args: { _shop_id: string }; Returns: boolean }
+      shop_reporting: {
+        Args: { args: Json; op: string; p_shop: string }
+        Returns: Json
+      }
+      staff_access_v1: { Args: { action: string; args?: Json }; Returns: Json }
+      staff_report_range_v1: {
+        Args: {
+          p_end: string
+          p_membership: string
+          p_slug: string
+          p_start: string
+        }
+        Returns: Json
+      }
+      staff_workspace_v1: {
+        Args: { a?: Json; op: string; p_member: string; p_slug: string }
+        Returns: Json
+      }
       update_order_status: {
         Args: {
           p_order_id: string
