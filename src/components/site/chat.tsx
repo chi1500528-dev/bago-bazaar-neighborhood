@@ -1,4 +1,4 @@
-import { workspace, type StaffScope } from "@/lib/staff-workspace";
+import { staffUnreadKey, workspace, type StaffScope } from "@/lib/staff-workspace";
 import { ShopBubble } from "./shop-parts";
 import { ShoppingIcon } from "./shopping-icon";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -221,7 +221,8 @@ function Thread({
       .then(() => {
         readThrough.current = lastTimestamp;
         onRead?.(lastTimestamp);
-        if (!staff)
+        if (staff) void qc.invalidateQueries({ queryKey: staffUnreadKey(staff) });
+        else
           void recordNotificationRead(qc, scope.account, conversationId, scope.side, lastTimestamp);
       })
       .catch(() => {
@@ -289,7 +290,10 @@ function Thread({
         setAttach(null);
         void qc.invalidateQueries({ queryKey: key, exact: true });
         void qc.invalidateQueries({ queryKey: inboxKey(scope), exact: true });
-        void qc.invalidateQueries({ queryKey: ["notify-feed", scope.account], exact: true });
+        void qc.invalidateQueries({
+          queryKey: staff ? staffUnreadKey(staff) : ["notify-feed", scope.account],
+          exact: true,
+        });
       }
     } finally {
       sending.current = false;
@@ -805,13 +809,18 @@ function Inbox({
       const saved = states.data?.find((state) => state.conversation_id === row.id);
       if (staff) await workspace(staff, "flag", { id: row.id, ...patch });
       else await setChatState(token, scope.account, saved, row.id, patch);
+      if (staff && "archived_at" in patch)
+        void qc.invalidateQueries({ queryKey: staffUnreadKey(staff) });
       await qc.invalidateQueries({ queryKey: stateKey, exact: true });
       if (patch.archived_at && selectedId === row.id) setSelected(null);
     });
   const refreshUnread = () =>
     Promise.all([
       qc.invalidateQueries({ queryKey: inboxKey(scope) }),
-      qc.invalidateQueries({ queryKey: ["notify-feed", scope.account], exact: true }),
+      qc.invalidateQueries({
+        queryKey: staff ? staffUnreadKey(staff) : ["notify-feed", scope.account],
+        exact: true,
+      }),
     ]);
   const markUnread = (row: Conversation) =>
     attempt(async () => {
@@ -826,8 +835,8 @@ function Inbox({
       if (staff) await workspace(staff, "flag", { id: row.id, read_at: row.last_message_at });
       else await advanceChatRead(scope, token, row.id, row.last_message_at);
       setRead((marks) => ({ ...marks, [row.id]: row.last_message_at }));
-      if (!staff)
-        void recordNotificationRead(qc, scope.account, row.id, scope.side, row.last_message_at);
+      if (staff) void qc.invalidateQueries({ queryKey: staffUnreadKey(staff) });
+      else void recordNotificationRead(qc, scope.account, row.id, scope.side, row.last_message_at);
     });
 
   const menu = (row: Conversation, className?: string) => {

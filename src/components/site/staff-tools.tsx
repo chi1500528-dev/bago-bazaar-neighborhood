@@ -6,10 +6,10 @@ import { ChatInbox } from "./chat";
 import { MerchantReports } from "./reports";
 import { useEffect, useState } from "react";
 import { staffAccess, permittedTabs, type StaffTab, type Assignment } from "@/lib/staff-access";
-import type { StaffScope } from "@/lib/staff-workspace";
+import { staffUnreadKey, workspace, type StaffScope } from "@/lib/staff-workspace";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/lib/app-state";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 export function StaffTools({ shop, account }: { shop: Assignment; account: string }) {
   const { t } = useApp();
@@ -21,10 +21,23 @@ export function StaffTools({ shop, account }: { shop: Assignment; account: strin
   useEffect(() => {
     if (tab && !allowed.includes(tab)) set(undefined);
   }, [tab, allowed]);
-  if (!selected) return <p>{t("staff.none")}</p>;
   const staff = { account, shop, recheck };
   const shopId = "staff:" + shop.membership;
-  const tiles = shopTabs(t);
+  const canChat = allowed.includes("chat");
+  const unread = useQuery({
+    queryKey: staffUnreadKey(staff),
+    enabled: canChat,
+    queryFn: () => workspace<number>(staff, "unread"),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: "always",
+    gcTime: 0,
+    retry: false,
+  });
+  if (!selected) return <p>{t("staff.none")}</p>;
+  const tiles = shopTabs(t, {
+    newOrders: 0,
+    shopMessages: canChat && unread.isSuccess ? unread.data : 0,
+  });
   const identity = (
     <div className="min-w-0 wrap-anywhere">
       <h1 className="font-semibold">{shop.shop}</h1>

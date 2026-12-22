@@ -836,7 +836,23 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
       assert.ok(work("inbox").some((x) => x.id === conversation));
       const sent = work("send", { id: conversation, body: "Staff test", key: crypto.randomUUID() });
       assert.ok(work("messages", { id: conversation }).some((x) => x.id === sent.id));
-      assert.ok(work("flag", { id: conversation, pinned_at: new Date().toISOString() }));
+      sql(
+        "update public.conversations set last_message='Badge fixture',last_message_at=now() where id='" +
+          conversation +
+          "'",
+      );
+      assert.equal(work("unread"), 1);
+      assert.equal(work("unread", {}, B), null);
+      assert.ok(work("flag", { id: conversation, read_at: "infinity" }));
+      assert.equal(work("unread"), 0);
+      assert.ok(
+        work("flag", { id: conversation, read_at: "epoch", archived_at: new Date().toISOString() }),
+      );
+      assert.equal(work("unread"), 0);
+      assert.ok(
+        work("flag", { id: conversation, archived_at: null, pinned_at: new Date().toISOString() }),
+      );
+      assert.equal(work("unread"), 1);
       assert.equal(work("states").length, 1);
       assert.equal(work("messages", { id: idOf("conversations", "id", shopB) }), null);
       for (const [tool, op] of [
@@ -850,6 +866,7 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
         await grant(tool, false);
         if (!["manage", "stock"].includes(tool)) assert.equal(work(op), null);
       }
+      assert.equal(work("unread"), null);
       await control(oa, shopA, second.id, "enabled", false);
       assert.equal(work("orders"), null);
       sql(content("supabase/pending/staff-workspace.rollback.sql"));

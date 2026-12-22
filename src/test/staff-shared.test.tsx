@@ -42,11 +42,12 @@ const full: Assignment = {
   orders: true,
   tools: ["manage", "pos", "products", "stock", "reports", "chat"],
 };
-function mount(shop: Assignment) {
+function mount(shop: Assignment, unread = () => 0) {
   rpc.mockImplementation(async (name, { action, args, op, p_member, p_slug }) => {
     if (name === "staff_workspace_v1") {
       expect(p_member).toBe(shop.membership);
       expect(p_slug).toBe(shop.slug);
+      if (op === "unread") return { data: unread() };
       return {
         data:
           op === "catalog"
@@ -112,11 +113,14 @@ function mount(shop: Assignment) {
     };
   });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>
-      <StaffPage slug="local" />
-    </QueryClientProvider>,
-  );
+  return {
+    ...render(
+      <QueryClientProvider client={qc}>
+        <StaffPage slug="local" />
+      </QueryClientProvider>,
+    ),
+    qc,
+  };
 }
 const nav = () => within(screen.getAllByRole("navigation")[0]!).getAllByRole("button");
 it("renders both shared navigation bars in owner order, then removes the revoked report and its data", async () => {
@@ -229,4 +233,32 @@ it("replays an old pending register ticket before allowing a new sale", async ()
   await screen.findByText("Latte");
   expect(rpc).toHaveBeenCalledWith("staff_access_v1", { action: "sale", args });
   expect(localStorage.getItem(key)).toBeNull();
+});
+
+it("shows the scoped Messages badge on both bars and hides it at zero or after revocation", async () => {
+  const account = { ...full };
+  let n = 32;
+  const { qc } = mount(account, () => n);
+  const badges = () =>
+    screen.getAllByRole("navigation").flatMap((el) => within(el).queryAllByText("32"));
+  await waitFor(() => expect(badges()).toHaveLength(2));
+  expect(
+    badges().every(
+      (el) =>
+        el.classList.contains("bg-gold") && el.closest("button")?.textContent?.includes("Messages"),
+    ),
+  ).toBe(true);
+  n = 0;
+  await qc.invalidateQueries({ queryKey: ["staff-unread", "employee", "m", "local"] });
+  await waitFor(() => expect(badges()).toHaveLength(0));
+  expect(nav()[4]?.textContent).toBe("Messages");
+  n = 32;
+  await qc.invalidateQueries({ queryKey: ["staff-unread"] });
+  await waitFor(() => expect(badges()).toHaveLength(2));
+  account.tools = ["pos"];
+  await qc.invalidateQueries({ queryKey: ["staff-workspaces"] });
+  await waitFor(() =>
+    expect(nav().map((el) => el.textContent)).toEqual(["Counter POS", "Online Orders"]),
+  );
+  expect(badges()).toHaveLength(0);
 });

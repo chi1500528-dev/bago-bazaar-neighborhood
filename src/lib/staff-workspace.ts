@@ -3,6 +3,8 @@ import { staffAccess, type Assignment } from "./staff-access";
 import type { PendingPosSale } from "./domain/pos-session";
 import type { CheckoutResult, Day } from "./pos";
 export type StaffScope = { account: string; shop: Assignment; recheck: () => void };
+export const staffUnreadKey = ({ account, shop }: StaffScope) =>
+  ["staff-unread", account, shop.membership, shop.slug] as const;
 type Args = Record<string, unknown>;
 function request(s: StaffScope, op: string, a: Args) {
   return supabase.rpc(

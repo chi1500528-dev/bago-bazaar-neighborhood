@@ -154,7 +154,14 @@ begin
    cid:=(a->>'id')::uuid;
    newer:=coalesce(a->>'direction'='newer',false);
    marker:=(a#>>'{cursor,at}')::timestamptz;
-   if op='states' then
+   -- Match the Staff inbox Unread view across all pages, without returning message data.
+   if op='unread' then
+     return (select to_jsonb(count(*)) from public.conversations c
+       left join staff_access.inbox_state r on r.membership=m.id and r.conversation_id=c.id
+       where c.shop_id=m.shop_id and c.customer_id<>m.account_id
+       and nullif(c.last_message,'') is not null and r.archived_at is null
+       and c.last_message_at>coalesce(r.read_at,'epoch'::timestamptz));
+   elsif op='states' then
      return coalesce((select jsonb_agg(jsonb_build_object('conversation_id',r.conversation_id,
        'archived_at',r.archived_at,'pinned_at',r.pinned_at)) from staff_access.inbox_state r
        join public.conversations c on c.id=r.conversation_id where r.membership=m.id and c.shop_id=m.shop_id
