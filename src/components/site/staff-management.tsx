@@ -5,7 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useApp } from "@/lib/app-state";
-import { staffAccess, staffTools, toolLabels, type Tool } from "@/lib/staff-access";
+import {
+  staffAccess,
+  permissionGroups,
+  staffTools,
+  toolLabels,
+  type Tool,
+} from "@/lib/staff-access";
 import { toast } from "sonner";
 
 type Member = {
@@ -111,21 +117,30 @@ export function StaffManagement({ shop }: { shop: string }) {
               {t(m.active ? "common.active" : "staff.disabled")}
             </span>
           </div>
-          <div className="grid gap-x-6 divide-y border-y sm:grid-cols-2">
-            {staffTools.map((k) => (
-              <div
-                key={k}
-                className="flex min-h-12 items-center justify-between gap-2 py-2 text-sm"
-              >
-                <label className="flex-1" htmlFor={m.id + k}>
-                  {t(toolLabels[k])}
-                </label>
-                <Switch
-                  id={m.id + k}
-                  disabled={busy}
-                  checked={k === "orders" ? m.orders : m.tools.includes(k)}
-                  onCheckedChange={(value) => change("permission", { id: m.id, tool: k, value })}
-                />
+          <div className="grid gap-x-6 divide-y border-y">
+            {permissionGroups.map((group) => (
+              <div key={group[0]}>
+                {group.map((k, i) => (
+                  <div
+                    key={k}
+                    className={
+                      "flex min-h-12 items-center justify-between gap-2 py-2 text-sm " +
+                      (i ? "pl-6" : "font-semibold")
+                    }
+                  >
+                    <label className="flex-1" htmlFor={m.id + k}>
+                      {t(k === "orders" ? "staff.view" : toolLabels[k])}
+                    </label>
+                    <Switch
+                      id={m.id + k}
+                      disabled={busy}
+                      checked={k === "orders" ? m.orders : m.tools.includes(k)}
+                      onCheckedChange={(value) =>
+                        change("permission", { id: m.id, tool: k, value })
+                      }
+                    />
+                  </div>
+                ))}
               </div>
             ))}
           </div>
@@ -175,11 +190,20 @@ export function StaffManagement({ shop }: { shop: string }) {
             </label>
             <fieldset className="divide-y">
               <legend className="font-semibold">{t("staff.permissions")}</legend>
-              {staffTools.map((k) => (
-                <label key={k} className="flex min-h-11 items-center gap-3">
-                  <input type="checkbox" name={k} className="size-5 accent-primary" />
-                  {t(toolLabels[k])}
-                </label>
+              {permissionGroups.map((group) => (
+                <div key={group[0]}>
+                  {group.map((k, i) => (
+                    <label
+                      key={k}
+                      className={
+                        "flex min-h-11 items-center gap-3 " + (i ? "pl-6" : "font-semibold")
+                      }
+                    >
+                      <input type="checkbox" name={k} className="size-5 accent-primary" />
+                      {t(k === "orders" ? "staff.view" : toolLabels[k])}
+                    </label>
+                  ))}
+                </div>
               ))}
             </fieldset>
             <Button disabled={busy}>{t("common.save")}</Button>

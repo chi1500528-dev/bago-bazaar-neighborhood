@@ -829,6 +829,217 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
   ];
 
   return (
+    <InboxScreen
+      frame={frame}
+      market={market}
+      selectedId={selectedId}
+      list={
+        <>
+          <div className="shrink-0 space-y-2.5 border-b border-hairline p-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                aria-label={t(market ? "chat.search_customer" : "chat.search")}
+                placeholder={t(market ? "chat.search_customer" : "chat.search")}
+                className="h-11 w-full rounded-full border border-hairline bg-page-canvas pl-10 pr-4 text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
+              />
+            </div>
+            <div className="flex gap-1.5">
+              {views.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={view === item.id}
+                  onClick={() => setView(item.id)}
+                  className={cn(
+                    "inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
+                    view === item.id
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-hairline bg-card text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span className="truncate">{item.label}</span>
+                  {!!item.n && (
+                    <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
+                      {item.n > 99 ? "99+" : item.n}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ul ref={listBox} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {list.newest.isError && (
+              <li>
+                <ErrorBox onRetry={() => void list.newest.refetch()} />
+              </li>
+            )}
+            {!rows.length && (
+              <li className="px-4 py-10 text-center text-sm text-muted-foreground">
+                {t(
+                  search.trim()
+                    ? "chat.no_results"
+                    : view === "archived"
+                      ? "chat.no_archived"
+                      : view === "unread"
+                        ? "chat.no_unread"
+                        : "chat.no_conversations",
+                )}
+              </li>
+            )}
+            {rows.map((row) => {
+              const isNew = unread(row);
+              return (
+                <li
+                  key={row.id}
+                  className={cn(
+                    "flex items-center border-b border-hairline transition-colors hover:bg-primary-soft/60",
+                    selectedId === row.id && "bg-primary-soft",
+                  )}
+                >
+                  <button
+                    data-conversation={row.id}
+                    onClick={() => setSelected(row)}
+                    aria-current={selectedId === row.id || undefined}
+                    className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <Avatar name={title(row)} className="size-11" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-sm">
+                        {row.id in flags.pinned && view !== "archived" && (
+                          <Pin
+                            role="img"
+                            aria-label={t("chat.pinned")}
+                            className="size-3.5 shrink-0 text-primary"
+                          />
+                        )}
+                        <span className={cn("truncate", isNew ? "font-bold" : "font-semibold")}>
+                          {title(row)}
+                        </span>
+                        <time
+                          dateTime={row.last_message_at}
+                          className={cn(
+                            "ml-auto shrink-0 text-xs font-normal",
+                            isNew ? "font-semibold text-primary" : "text-muted-foreground",
+                          )}
+                        >
+                          {when(row.last_message_at)}
+                        </time>
+                      </span>
+                      <span className="mt-0.5 flex items-center gap-2">
+                        <span
+                          className={cn(
+                            "line-clamp-1 min-w-0 flex-1 text-xs",
+                            isNew ? "font-medium text-foreground" : "text-muted-foreground",
+                          )}
+                        >
+                          {row.last_message}
+                        </span>
+                        {isNew && (
+                          <span
+                            className="size-2.5 shrink-0 rounded-full bg-gold"
+                            role="img"
+                            aria-label={t("chat.new")}
+                          />
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                  {menu(row)}
+                </li>
+              );
+            })}
+            {list.hasOlder && view !== "archived" && (
+              <li className="space-y-1 p-3 text-center">
+                {list.olderError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {t("common.error")}
+                  </p>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={list.loadingOlder}
+                  onClick={() => void list.loadOlder()}
+                >
+                  {t(
+                    list.loadingOlder
+                      ? "common.loading"
+                      : list.olderError
+                        ? "common.retry"
+                        : "chat.more_conversations",
+                  )}
+                </Button>
+              </li>
+            )}
+          </ul>
+        </>
+      }
+    >
+      {current ? (
+        <>
+          <div className="flex shrink-0 items-center gap-2 border-b border-hairline bg-card py-2 pl-1 pr-1 md:pl-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              onClick={() => setSelected(null)}
+              aria-label={t("chat.back")}
+            >
+              <ChevronLeft />
+            </Button>
+            <Avatar name={title(current)} />
+            <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate font-semibold">
+              {scope.side === "customer" && current.shops?.slug ? (
+                <Link
+                  to="/shops/$slug"
+                  params={{ slug: current.shops.slug }}
+                  className="hover:underline"
+                >
+                  {title(current)}
+                </Link>
+              ) : (
+                title(current)
+              )}
+            </h2>
+            {menu(current)}
+          </div>
+          <ChatThread
+            conversationId={current.id}
+            side={scope.side}
+            shopId={current.shop_id}
+            onRead={(at) => setRead((currentRead) => ({ ...currentRead, [current.id]: at }))}
+          />
+        </>
+      ) : (
+        <div className="m-auto grid place-items-center gap-3 p-6 text-center">
+          <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
+            <MessagesSquare aria-hidden className="size-6" />
+          </span>
+          <p className="text-sm text-muted-foreground">{t("chat.pick")}</p>
+        </div>
+      )}
+    </InboxScreen>
+  );
+}
+
+export function InboxScreen({
+  frame,
+  market = false,
+  selectedId,
+  list,
+  children,
+}: {
+  frame?: React.Ref<HTMLDivElement>;
+  market?: boolean;
+  selectedId?: string | null;
+  list: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
     <div
       ref={frame}
       data-open={selectedId ? "true" : undefined}
@@ -843,193 +1054,12 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
           selectedId ? "hidden" : "flex",
         )}
       >
-        <div className="shrink-0 space-y-2.5 border-b border-hairline p-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label={t(market ? "chat.search_customer" : "chat.search")}
-              placeholder={t(market ? "chat.search_customer" : "chat.search")}
-              className="h-11 w-full rounded-full border border-hairline bg-page-canvas pl-10 pr-4 text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
-            />
-          </div>
-          <div className="flex gap-1.5">
-            {views.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={view === item.id}
-                onClick={() => setView(item.id)}
-                className={cn(
-                  "inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
-                  view === item.id
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-hairline bg-card text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <span className="truncate">{item.label}</span>
-                {!!item.n && (
-                  <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
-                    {item.n > 99 ? "99+" : item.n}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-        <ul ref={listBox} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {list.newest.isError && (
-            <li>
-              <ErrorBox onRetry={() => void list.newest.refetch()} />
-            </li>
-          )}
-          {!rows.length && (
-            <li className="px-4 py-10 text-center text-sm text-muted-foreground">
-              {t(
-                search.trim()
-                  ? "chat.no_results"
-                  : view === "archived"
-                    ? "chat.no_archived"
-                    : view === "unread"
-                      ? "chat.no_unread"
-                      : "chat.no_conversations",
-              )}
-            </li>
-          )}
-          {rows.map((row) => {
-            const isNew = unread(row);
-            return (
-              <li
-                key={row.id}
-                className={cn(
-                  "flex items-center border-b border-hairline transition-colors hover:bg-primary-soft/60",
-                  selectedId === row.id && "bg-primary-soft",
-                )}
-              >
-                <button
-                  data-conversation={row.id}
-                  onClick={() => setSelected(row)}
-                  aria-current={selectedId === row.id || undefined}
-                  className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                >
-                  <Avatar name={title(row)} className="size-11" />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-sm">
-                      {row.id in flags.pinned && view !== "archived" && (
-                        <Pin
-                          role="img"
-                          aria-label={t("chat.pinned")}
-                          className="size-3.5 shrink-0 text-primary"
-                        />
-                      )}
-                      <span className={cn("truncate", isNew ? "font-bold" : "font-semibold")}>
-                        {title(row)}
-                      </span>
-                      <time
-                        dateTime={row.last_message_at}
-                        className={cn(
-                          "ml-auto shrink-0 text-xs font-normal",
-                          isNew ? "font-semibold text-primary" : "text-muted-foreground",
-                        )}
-                      >
-                        {when(row.last_message_at)}
-                      </time>
-                    </span>
-                    <span className="mt-0.5 flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "line-clamp-1 min-w-0 flex-1 text-xs",
-                          isNew ? "font-medium text-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {row.last_message}
-                      </span>
-                      {isNew && (
-                        <span
-                          className="size-2.5 shrink-0 rounded-full bg-gold"
-                          role="img"
-                          aria-label={t("chat.new")}
-                        />
-                      )}
-                    </span>
-                  </span>
-                </button>
-                {menu(row)}
-              </li>
-            );
-          })}
-          {list.hasOlder && view !== "archived" && (
-            <li className="space-y-1 p-3 text-center">
-              {list.olderError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {t("common.error")}
-                </p>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={list.loadingOlder}
-                onClick={() => void list.loadOlder()}
-              >
-                {t(
-                  list.loadingOlder
-                    ? "common.loading"
-                    : list.olderError
-                      ? "common.retry"
-                      : "chat.more_conversations",
-                )}
-              </Button>
-            </li>
-          )}
-        </ul>
+        {list}{" "}
       </div>
       <div className={cn("min-h-0 min-w-0 flex-col", selectedId ? "flex" : "hidden md:flex")}>
-        {current ? (
-          <>
-            <div className="flex shrink-0 items-center gap-2 border-b border-hairline bg-card py-2 pl-1 pr-1 md:pl-4">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="md:hidden"
-                onClick={() => setSelected(null)}
-                aria-label={t("chat.back")}
-              >
-                <ChevronLeft />
-              </Button>
-              <Avatar name={title(current)} />
-              <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate font-semibold">
-                {scope.side === "customer" && current.shops?.slug ? (
-                  <Link
-                    to="/shops/$slug"
-                    params={{ slug: current.shops.slug }}
-                    className="hover:underline"
-                  >
-                    {title(current)}
-                  </Link>
-                ) : (
-                  title(current)
-                )}
-              </h2>
-              {menu(current)}
-            </div>
-            <ChatThread
-              conversationId={current.id}
-              side={scope.side}
-              shopId={current.shop_id}
-              onRead={(at) => setRead((currentRead) => ({ ...currentRead, [current.id]: at }))}
-            />
-          </>
-        ) : (
-          <div className="m-auto grid place-items-center gap-3 p-6 text-center">
-            <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
-              <MessagesSquare aria-hidden className="size-6" />
-            </span>
-            <p className="text-sm text-muted-foreground">{t("chat.pick")}</p>
-          </div>
-        )}
+        {children}{" "}
       </div>
     </div>
   );
 }
+export { Avatar as InboxAvatar };

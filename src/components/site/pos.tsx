@@ -746,78 +746,7 @@ function PosSellSession({
 
   const thumbs = new Map((products.data ?? []).map((p) => [p.id, p.images[0]]));
   const itemCount = lines.reduce((a, l) => a + l.quantity, 0);
-  const cartList = !lines.length ? (
-    <p className="py-6 text-center text-sm text-muted-foreground">{t("pos.empty")}</p>
-  ) : (
-    <ul className="pos-cart divide-y divide-border/70">
-      {lines.map((l) => {
-        const short = l.quantity > l.stock;
-        return (
-          <li
-            key={l.productId}
-            className={`py-2.5 ${changed.includes(l.productId) ? "rounded bg-gold-soft/60 px-2" : ""}`}
-          >
-            <div className="flex items-start gap-2.5">
-              <MediaImg
-                path={thumbs.get(l.productId)}
-                alt=""
-                className="size-11 shrink-0 rounded-lg bg-muted"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 text-sm font-medium leading-snug">{l.name}</span>
-                <span className="block text-xs text-muted-foreground tabular-nums">
-                  {formatMMK(l.unitPrice, lang)}
-                </span>
-                {short && (
-                  <span className="block text-xs font-medium text-destructive tabular-nums">
-                    {t("pos.no_stock")} · {t("pos.stock_n", { n: l.stock })}
-                  </span>
-                )}
-              </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-10 shrink-0 rounded-xl text-muted-foreground"
-                disabled={locked}
-                onClick={() => setQty(l.productId, 0)}
-                aria-label={t("pos.remove")}
-              >
-                <Trash2 className="size-4" />
-              </Button>
-            </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center rounded-xl border border-border">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-11 rounded-xl"
-                  disabled={locked}
-                  onClick={() => setQty(l.productId, l.quantity - 1)}
-                  aria-label={t("pos.decrease")}
-                >
-                  <Minus className="size-4" />
-                </Button>
-                <span className="min-w-9 text-center text-base font-semibold tabular-nums">
-                  {l.quantity}
-                </span>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-11 rounded-xl"
-                  onClick={() => setQty(l.productId, l.quantity + 1)}
-                  disabled={locked || l.quantity >= l.stock}
-                  aria-label={t("pos.increase")}
-                >
-                  <Plus className="size-4" />
-                </Button>
-              </span>
-              <b className="text-sm tabular-nums">{formatMMK(l.unitPrice * l.quantity, lang)}</b>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
+  const cartList = <SaleLines {...{ lines, thumbs, changed, locked, setQty }} />;
   // One panel for the desktop card and the phone sheet, so checkout logic cannot diverge.
   const checkoutPanel = (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -877,70 +806,7 @@ function PosSellSession({
               : t("err.generic")}
           </div>
         )}
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 border-y border-border/70 py-2.5">
-          <span className="font-semibold">{t("pos.total")}</span>
-          <b className="text-2xl tabular-nums text-price">{formatMMK(total, lang)}</b>
-        </div>
-        <ShopTender method={method} setMethod={setMethod} setCash={setCash} locked={locked} />
-        {method === "cash" && (
-          <div className="space-y-2">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
-              <Label htmlFor="pos-cash" className="text-sm">
-                {t("pos.received")}
-              </Label>
-              <Input
-                id="pos-cash"
-                inputMode="numeric"
-                className="h-11 text-right tabular-nums"
-                disabled={locked}
-                value={cash}
-                onChange={(e) => setCash(e.target.value.replace(/\D/g, ""))}
-              />
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {CASH_STEPS.map((n) => (
-                <Button
-                  key={n}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="min-h-9 rounded-full px-2.5 tabular-nums"
-                  disabled={locked}
-                  onClick={() => setCash(String(Number(cash || 0) + n))}
-                >
-                  +{n.toLocaleString("en-US")}
-                </Button>
-              ))}
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                className="min-h-9 rounded-full px-2.5"
-                disabled={locked || !total}
-                onClick={() => setCash(String(total))}
-              >
-                {t("pos.exact")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="min-h-9 rounded-full px-2.5"
-                disabled={locked || !cash}
-                onClick={() => setCash("")}
-              >
-                {t("pos.clear")}
-              </Button>
-            </div>
-          </div>
-        )}
-        {typeof change === "number" && (
-          <p className="flex items-center justify-between gap-2 rounded-xl bg-primary-soft px-3 py-2 text-sm">
-            <span>{t("pos.change")}</span>
-            <b className="text-base tabular-nums text-price">{formatMMK(change, lang)}</b>
-          </p>
-        )}
-        {change === "too_low" && <p className="text-sm text-destructive">{t("pos.too_low")}</p>}
+        <SalePayment {...{ total, method, setMethod, setCash, locked, cash, change }} />
         {uncertain && (
           <p role="status" className="notice bg-gold-soft text-sm text-gold-foreground">
             {t("pos.locked")}
@@ -968,9 +834,11 @@ function PosSellSession({
   );
   const displayedProducts = needle ? matches : (products.data ?? []);
   return (
-    <>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(15rem,42%)] lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-3">
+    <SaleScreen
+      {...{ cartOpen, setCartOpen, itemCount, total, uncertain, checkoutPanel }}
+      controls={
+        <>
+          {" "}
           <div
             className={`sticky-controls grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] ${full ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto_auto]"}`}
           >
@@ -1038,10 +906,243 @@ function PosSellSession({
           {needle && matches.length >= POS_SEARCH_LIMIT && (
             <p className="text-xs text-muted-foreground">{t("pos.search_limit")}</p>
           )}
-          {displayedProducts.length > 0 && (
+        </>
+      }
+      products={displayedProducts}
+      locked={locked}
+      quantity={(id) => lines.find((l) => l.productId === id)?.quantity ?? 0}
+      add={add}
+    />
+  );
+}
+type CartEntry = {
+  productId: string;
+  name: string;
+  quantity: number;
+  stock: number;
+  unitPrice: number;
+};
+export function SaleLines({
+  lines,
+  thumbs,
+  changed = [],
+  locked,
+  setQty,
+}: {
+  lines: CartEntry[];
+  thumbs?: ReadonlyMap<string, string | undefined | null>;
+  changed?: string[];
+  locked: boolean;
+  setQty: (id: string, n: number) => void;
+}) {
+  const { lang, t } = useApp();
+  const cartList = !lines.length ? (
+    <p className="py-6 text-center text-sm text-muted-foreground">{t("pos.empty")}</p>
+  ) : (
+    <ul className="pos-cart divide-y divide-border/70">
+      {lines.map((l) => {
+        const short = l.quantity > l.stock;
+        return (
+          <li
+            key={l.productId}
+            className={`py-2.5 ${changed.includes(l.productId) ? "rounded bg-gold-soft/60 px-2" : ""}`}
+          >
+            <div className="flex items-start gap-2.5">
+              <MediaImg
+                path={thumbs?.get(l.productId)}
+                alt=""
+                className="size-11 shrink-0 rounded-lg bg-muted"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 text-sm font-medium leading-snug">{l.name}</span>
+                <span className="block text-xs text-muted-foreground tabular-nums">
+                  {formatMMK(l.unitPrice, lang)}
+                </span>
+                {short && (
+                  <span className="block text-xs font-medium text-destructive tabular-nums">
+                    {t("pos.no_stock")} · {t("pos.stock_n", { n: l.stock })}
+                  </span>
+                )}
+              </span>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-10 shrink-0 rounded-xl text-muted-foreground"
+                disabled={locked}
+                onClick={() => setQty(l.productId, 0)}
+                aria-label={t("pos.remove")}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center rounded-xl border border-border">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-11 rounded-xl"
+                  disabled={locked}
+                  onClick={() => setQty(l.productId, l.quantity - 1)}
+                  aria-label={t("pos.decrease")}
+                >
+                  <Minus className="size-4" />
+                </Button>
+                <span className="min-w-9 text-center text-base font-semibold tabular-nums">
+                  {l.quantity}
+                </span>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-11 rounded-xl"
+                  onClick={() => setQty(l.productId, l.quantity + 1)}
+                  disabled={locked || l.quantity >= l.stock}
+                  aria-label={t("pos.increase")}
+                >
+                  <Plus className="size-4" />
+                </Button>
+              </span>
+              <b className="text-sm tabular-nums">{formatMMK(l.unitPrice * l.quantity, lang)}</b>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+  return cartList;
+}
+export function SalePayment({
+  total,
+  method,
+  setMethod,
+  setCash,
+  locked,
+  cash,
+  change,
+}: {
+  total: number;
+  method: PayMethod;
+  setMethod: (m: PayMethod) => void;
+  setCash: (s: string) => void;
+  locked: boolean;
+  cash: string;
+  change: ReturnType<typeof cashChange>;
+}) {
+  const { lang, t } = useApp();
+  return (
+    <>
+      {" "}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 border-y border-border/70 py-2.5">
+        <span className="font-semibold">{t("pos.total")}</span>
+        <b className="text-2xl tabular-nums text-price">{formatMMK(total, lang)}</b>
+      </div>
+      <ShopTender method={method} setMethod={setMethod} setCash={setCash} locked={locked} />
+      {method === "cash" && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
+            <Label htmlFor="pos-cash" className="text-sm">
+              {t("pos.received")}
+            </Label>
+            <Input
+              id="pos-cash"
+              inputMode="numeric"
+              className="h-11 text-right tabular-nums"
+              disabled={locked}
+              value={cash}
+              onChange={(e) => setCash(e.target.value.replace(/\D/g, ""))}
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {CASH_STEPS.map((n) => (
+              <Button
+                key={n}
+                type="button"
+                size="sm"
+                variant="outline"
+                className="min-h-9 rounded-full px-2.5 tabular-nums"
+                disabled={locked}
+                onClick={() => setCash(String(Number(cash || 0) + n))}
+              >
+                +{n.toLocaleString("en-US")}
+              </Button>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="min-h-9 rounded-full px-2.5"
+              disabled={locked || !total}
+              onClick={() => setCash(String(total))}
+            >
+              {t("pos.exact")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="min-h-9 rounded-full px-2.5"
+              disabled={locked || !cash}
+              onClick={() => setCash("")}
+            >
+              {t("pos.clear")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {typeof change === "number" && (
+        <p className="flex items-center justify-between gap-2 rounded-xl bg-primary-soft px-3 py-2 text-sm">
+          <span>{t("pos.change")}</span>
+          <b className="text-base tabular-nums text-price">{formatMMK(change, lang)}</b>
+        </p>
+      )}
+      {change === "too_low" && <p className="text-sm text-destructive">{t("pos.too_low")}</p>}
+    </>
+  );
+}
+export function SaleScreen<
+  P extends {
+    id: string;
+    name: string;
+    price: number;
+    sale_price: number | null;
+    stock: number;
+    images?: string[];
+    sku?: string | null;
+  },
+>({
+  cartOpen,
+  setCartOpen,
+  itemCount,
+  total,
+  uncertain,
+  checkoutPanel,
+  controls,
+  products,
+  locked,
+  quantity,
+  add,
+}: {
+  cartOpen: boolean;
+  setCartOpen: (v: boolean) => void;
+  itemCount: number;
+  total: number;
+  uncertain: boolean;
+  checkoutPanel: React.ReactNode;
+  controls: React.ReactNode;
+  products: P[];
+  locked: boolean;
+  quantity: (id: string) => number;
+  add: (p: P) => void;
+}) {
+  const { lang, t } = useApp();
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(15rem,42%)] lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-3">
+          {controls}
+          {products.length > 0 && (
             <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-4">
-              {displayedProducts.map((p) => {
-                const inSale = lines.find((l) => l.productId === p.id)?.quantity ?? 0;
+              {products.map((p) => {
+                const inSale = quantity(p.id);
                 return (
                   <li key={p.id}>
                     <button
@@ -1051,7 +1152,7 @@ function PosSellSession({
                       className={`pos-tap relative flex h-full min-h-11 w-full flex-col gap-1 rounded-xl border bg-card p-2 text-left transition hover:border-primary/50 disabled:opacity-50 ${inSale ? "border-primary/60" : "border-border/70"}`}
                     >
                       <MediaImg
-                        path={p.images[0]}
+                        path={p.images?.[0]}
                         alt=""
                         className="aspect-[4/3] w-full rounded-lg bg-muted"
                       />
@@ -1102,7 +1203,7 @@ function PosSellSession({
         </div>
       </div>
       <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-        {lines.length > 0 && (
+        {itemCount > 0 && (
           <div className="pos-checkout-bar fixed inset-x-0 z-40 border-t border-border bg-card p-3 md:hidden">
             <Button
               className="flex h-auto min-h-12 w-full flex-wrap justify-between gap-x-3 rounded-xl px-4 py-2.5"

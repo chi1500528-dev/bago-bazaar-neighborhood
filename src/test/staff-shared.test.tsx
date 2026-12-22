@@ -1,0 +1,180 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { translate } from "@/lib/i18n/dict";
+import { StaffPage } from "@/components/site/staff-page";
+import { permittedTabs, type Assignment } from "@/lib/staff-access";
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
+vi.mock("@/lib/app-state", () => ({
+  useApp: () => ({
+    lang: "en",
+    session: { user: { id: "employee" } },
+    t: (key: Parameters<typeof translate>[1], vars?: Parameters<typeof translate>[2]) =>
+      translate("en", key, vars),
+  }),
+}));
+vi.mock("@/components/site/shell", () => ({
+  RequireAuth: ({ children }: { children: React.ReactNode }) => children,
+  WorkspaceHeader: () => null,
+}));
+vi.mock("@/components/site/bits", () => ({
+  MediaImg: () => null,
+  EmptyState: () => null,
+  StatusBadge: () => null,
+}));
+vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => true }));
+afterEach(() => {
+  cleanup();
+  rpc.mockReset();
+});
+const full: Assignment = {
+  slug: "local",
+  membership: "m",
+  shop: "Shop A",
+  name: "Cashier",
+  orders: true,
+  tools: ["manage", "pos", "products", "stock", "reports", "chat"],
+};
+function mount(shop: Assignment) {
+  rpc.mockImplementation(async (name, { action, args }) => {
+    if (name === "staff_report_range_v1") {
+      const input = rpc.mock.calls.at(-1)![1];
+      expect(input.p_slug).toBe(shop.slug);
+      expect(input.p_membership).toBe(shop.membership);
+      const items = [{ name: "Tea", qty: 1, amount: 6500, category: "Drinks" }];
+      return {
+        data: shop.tools.includes("reports")
+          ? {
+              sales: [
+                {
+                  number: 1,
+                  at: "2026-12-01T00:00:00Z",
+                  method: "cash",
+                  net: 6500,
+                  paid: 6500,
+                  tax: 0,
+                  discount: 0,
+                  actor: "1",
+                  cashier: "Staff",
+                  options: { modifier: "Milk", amount: 500, rate: 0, discount: 0 },
+                  items,
+                },
+              ],
+              orders: [
+                {
+                  number: 2,
+                  at: "2026-12-01T01:00:00Z",
+                  method: "pickup",
+                  items: [{ ...items[0], amount: 800 }],
+                },
+              ],
+              shifts: [],
+            }
+          : null,
+      };
+    }
+    expect(name).toBe("staff_access_v1");
+    if (action === "workspaces") return { data: [{ ...shop }] };
+    expect(args.slug).toBe(shop.slug);
+    expect(args.membership).toBe(shop.membership);
+    return {
+      data: {
+        orders: true,
+        rows: action === "pos" ? [{ id: "p", name: "Latte", price: 5000, stock: 5 }] : [],
+      },
+    };
+  });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <StaffPage slug="local" />
+    </QueryClientProvider>,
+  );
+}
+const nav = () => within(screen.getAllByRole("navigation")[0]!).getAllByRole("button");
+it("renders both shared navigation bars in owner order, then removes the revoked report and its data", async () => {
+  const account = { ...full };
+  mount(account);
+  await screen.findByText("Latte");
+  for (const el of screen.getAllByRole("navigation"))
+    expect(
+      within(el)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Counter POS", "Online Orders", "Products", "Reports", "Messages"]);
+  for (const i of [1, 2, 4, 3]) {
+    fireEvent.click(nav()[i]!);
+    await waitFor(() => expect(nav()[i]).toHaveAttribute("aria-current", "page"));
+  }
+  await screen.findByText(/6,500/);
+  account.tools = ["pos"];
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  await screen.findByText("Latte");
+  expect(screen.queryByText(/6,500/)).toBeNull();
+  expect(screen.queryByText("Reports")).toBeNull();
+  expect(nav()[0]).toHaveAttribute("aria-current", "page");
+});
+it("opens POS only and never queries Reports even with a report URL hint", async () => {
+  window.history.replaceState(null, "", "/staff/workspace/local?tab=reports");
+  mount({ ...full, tools: ["pos"], orders: false });
+  await screen.findByText("Latte");
+  expect(nav()).toHaveLength(1);
+  expect(rpc.mock.calls.map((c) => c[1].action)).toEqual(["workspaces", "pos"]);
+});
+it("keeps child-only access independent", () => {
+  expect(permittedTabs({ ...full, orders: false, tools: ["stock", "manage"] })).toEqual([
+    "orders",
+    "products",
+  ]);
+  expect(permittedTabs({ ...full, orders: false, tools: [] })).toEqual([]);
+});
+
+it("shares all ten views with Reports-only staff without owner reads, exports or writes", async () => {
+  const { container } = mount({ ...full, tools: ["reports"], orders: false });
+  await screen.findByText("7,300 MMK");
+  const menu = screen.getByRole("combobox");
+  expect(within(menu).getAllByRole("option")).toHaveLength(10);
+  fireEvent.click(screen.getByRole("button", { name: /Custom/i }));
+  await screen.findByText("7,300 MMK");
+  const dates = () =>
+    Array.from(container.querySelectorAll<HTMLInputElement>("input[type=date]"), (x) => x.value);
+  const before = dates();
+  for (const [index, pattern] of [
+    /Net sales/,
+    /Tea × 2/,
+    /Drinks/,
+    /Staff$/,
+    /6,500/,
+    /#1/,
+    /Milk/,
+    /#1/,
+    /#1/,
+    /No shifts/,
+  ].entries()) {
+    fireEvent.change(screen.getByRole("combobox", { name: "Reports" }), {
+      target: { value: index },
+    });
+    expect(screen.getAllByText(pattern).length).toBeGreaterThan(0);
+    expect(container.textContent).not.toMatch(
+      /gross profit|cost of goods|csv|export|open shift|close shift/i,
+    );
+    expect(dates()).toEqual(before);
+    if (index === 1) screen.getByLabelText("Rank items");
+    if (index === 5) {
+      fireEvent.click(screen.getByText(/#1/));
+      screen.getByText(/Tea × 1/);
+      const online = screen.getAllByRole("tab")[1]!;
+      fireEvent.mouseDown(online, { button: 0 });
+      await screen.findByText(/#2/);
+      expect(container.querySelector('a[href*="receipt"]')).toBeNull();
+    }
+  }
+  expect(
+    rpc.mock.calls.every(
+      ([name, args]) =>
+        name === "staff_report_range_v1" ||
+        (name === "staff_access_v1" && args.action === "workspaces"),
+    ),
+  ).toBe(true);
+});

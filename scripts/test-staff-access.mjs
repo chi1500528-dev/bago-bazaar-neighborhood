@@ -254,9 +254,13 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
       );
       const o = await c.from("orders").select("shop_id");
       assert.ifError(o.error);
+      const bOrders =
+        label === "rollback" && process.argv.includes("--reports")
+          ? [shopB, shopB, shopB, shopB]
+          : [shopB];
       assert.deepEqual(
         o.data.map((x) => x.shop_id).sort(),
-        i === 1 ? [shopA] : i === 2 ? [shopB] : [shopA, shopB].sort(),
+        i === 1 ? [shopA] : i === 2 ? bOrders : [shopA, ...bOrders].sort(),
       );
       person.token = token;
       person.c = c;
@@ -642,6 +646,36 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
     );
     report("close", { id: r.shift, cash: 55670 });
     assert.equal(report("read", range).shifts[0].expected, 55670);
+    stage = "historical sales";
+    sql(`update product_costs set cost_price=4000 where product_id='${latte}';
+         update shop_categories set name='Drinks' where shop_id='${shopB}';`);
+    const original = report("read", range).sales[0];
+    assert.equal(original.items[0].cost, 2400);
+    assert.equal(original.items[0].category, "Coffee");
+    assert.equal(original.cashier, "Owner");
+    const other = sql(
+      `insert into products(shop_id,name,price,stock) values ('${shopB}','Tea',5000,5) returning id`,
+    );
+    report("sell", { ...bill, key: "tea-no-cost", items: [{ product_id: other, quantity: 1 }] });
+    const tea = report("read", range).sales.find((s) => s.items[0].name === "Tea");
+    assert.equal(tea.items[0].cost, null);
+    assert.equal(tea.items[0].category, null);
+    stage = "online completion";
+    for (const status of ["completed", "pending", "cancelled"]) {
+      sql(`with o as (insert into orders(customer_id,shop_id,delivery_method,recipient_name,phone,subtotal,total,idempotency_key,status)
+        values ('${customer.id}','${shopB}','pickup','Fixture','0',5000,5000,'test-${status}','${status}') returning id)
+        insert into order_items(order_id,product_id,name,unit_price,quantity,line_total)
+        select id,'${latte}','${status}',5000,1,5000 from o`);
+    }
+    const online = report("read", range).online;
+    assert.equal(online.length, 1);
+    assert.equal(online[0].name, "completed");
+    assert.equal(online[0].amount, 5000);
+    assert.equal(online[0].category, "Drinks");
+    console.log(
+      "PASS historical costs and shop categories, unknown cost, completed-only online sales",
+    );
+
     assert.throws(() =>
       sql(
         "set request.jwt.claim.sub='" +
@@ -650,6 +684,63 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
           shopB +
           "','read','{}')",
       ),
+    );
+    stage = "Staff Reports permissions";
+    sql(content("supabase/migrations/20261119070810_cc1e10af-eb9c-43ae-93cf-a52f813e6d1d.sql"));
+    sql(content("supabase/pending/staff-reports.sql"));
+    const readStaff = (actor = worker, slug = B, id = namedMember.id) =>
+      sql(
+        `set request.jwt.claim.sub='${actor}';set role authenticated;
+      select public.staff_report_range_v1('${id}','${slug}','${day}','${day}')`,
+      );
+    const staffData = JSON.parse(readStaff());
+    assert.equal(staffData.sales.length, 2);
+    assert.equal(staffData.orders.length, 1);
+    assert.equal(staffData.orders[0].items[0].amount, 5000);
+    assert.equal(staffData.shifts[0].expected, 55670);
+    const receipt = staffData.sales.find((x) => x.number === r.number);
+    assert.equal(receipt.net, 5400);
+    assert.equal(receipt.options.amount, 1000);
+    assert.equal(receipt.items[0].category, "Coffee");
+    assert.doesNotMatch(
+      JSON.stringify(staffData),
+      /cost|profit|export|csv|address|phone|email|recipient|customer|:2400[,}]|[a-f0-9]{8}-[a-f0-9]{4}-/i,
+    );
+    assert.equal(readStaff(worker, A), "");
+    assert.equal(readStaff(worker, B, second.id), "");
+    assert.equal(readStaff(customer.id), "");
+    for (const fn of ["pos_report_range", "orders_report_range"]) {
+      const query = `select public.${fn}('${shopB}','${day}','${day}')`;
+      assert.throws(() =>
+        sql(`set request.jwt.claim.sub='${worker}';set role authenticated;${query}`),
+      );
+      assert.ok(sql(`set request.jwt.claim.sub='${ob.id}';set role authenticated;${query}`));
+    }
+    assert.throws(() =>
+      sql(
+        `set request.jwt.claim.sub='${worker}';set role authenticated;select public.shop_reporting('${shopB}','read','${JSON.stringify(range)}')`,
+      ),
+    );
+    assert.equal(
+      sql(
+        "select has_function_privilege('anon','public.staff_report_range_v1(uuid,text,date,date)','EXECUTE')",
+      ),
+      "f",
+    );
+    await control(ob, shopB, namedMember.id, "enabled", false);
+    assert.equal(readStaff(), "");
+    await control(ob, shopB, namedMember.id, "enabled", true);
+    assert.ok(readStaff());
+    await rpc(ob, "permission", { shop: shopB, id: namedMember.id, tool: "reports", value: false });
+    assert.equal(readStaff(), "");
+    sql(content("supabase/pending/staff-reports.rollback.sql"));
+    assert.equal(
+      sql("select to_regprocedure('public.staff_report_range_v1(uuid,text,date,date)') is null"),
+      "t",
+    );
+    assert.equal(report("read", range).sales.length, 2);
+    console.log(
+      "PASS restricted Staff receipts, exports denied, scoped grants, revocation and rollback",
     );
     sql(content("supabase/pending/reporting.rollback.sql"));
     console.log("PASS isolated Latte sale, replay, ten dimensions, cash close and rollback");

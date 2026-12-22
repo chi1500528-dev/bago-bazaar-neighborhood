@@ -41,14 +41,30 @@ export type Assignment = {
   tools: Tool[];
 };
 export const toolLabels = {
-  orders: "staff.view",
+  orders: "merchant.orders",
   manage: "staff.manage",
   pos: "pos.tab",
   products: "merchant.products",
-  stock: "merchant.stock",
+  stock: "staff.editStock",
   reports: "rep.tab",
-  chat: "chat.short",
+  chat: "chat.title",
 } as const;
+export const primaryTools = ["pos", "orders", "products", "reports", "chat"] as const;
+export type StaffTab = (typeof primaryTools)[number];
+export function permittedTabs(shop: Assignment) {
+  return primaryTools.filter((k) =>
+    k === "orders"
+      ? shop.orders || shop.tools.includes("manage")
+      : shop.tools.includes(k) || (k === "products" && shop.tools.includes("stock")),
+  );
+}
+export const permissionGroups: Tool[][] = [
+  ["pos"],
+  ["orders", "manage"],
+  ["products", "stock"],
+  ["reports"],
+  ["chat"],
+];
 export function useStaffShops(account?: string, refresh = false) {
   return useQuery({
     queryKey: ["staff-workspaces", account],

@@ -1,3 +1,6 @@
+import { type Snapshot } from "./ledger";
+import { StaffReceipts, useStaffReport, type StaffScope, type StaffResult } from "./staff-report";
+import { RefreshCw } from "lucide-react";
 import { ShopTotals } from "./shop-parts";
 import { ReportMenu, LedgerRows, useLedger } from "./ledger";
 import { useState } from "react";
@@ -40,14 +43,15 @@ function download(name: string, csv: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function MerchantReports({
-  shopId,
-  initialChannel = "pos",
-}: {
-  shopId: string;
-  initialChannel?: "pos" | "mkt";
-}) {
+export function MerchantReports(
+  props:
+    | { shopId: string; initialChannel?: "pos" | "mkt"; staff?: never }
+    | { staff: StaffScope; shopId?: never; initialChannel?: never },
+) {
+  const { staff, initialChannel = "pos" } = props;
+  const shopId = staff ? staff.shop.membership : props.shopId;
   const { t } = useApp();
+  const [view, setView] = useState(0);
   const [channel, setChannel] = useState<string>(initialChannel);
   const [preset, setPreset] = useState<RangePreset>("today");
   const [custom, setCustom] = useState<DayRange>(presetRange("last7"));
@@ -55,47 +59,16 @@ export function MerchantReports({
   const ok = validRange(range);
   return (
     <div className="space-y-4">
-      <div className="surface space-y-2 p-1 md:p-3">
-        <div className="grid grid-cols-[0.85fr_1.15fr_1fr_1fr_1fr] gap-0.5">
-          {RANGE_PRESETS.map((p) => (
-            <button
-              key={p}
-              aria-pressed={preset === p}
-              className={
-                "min-h-11 min-w-0 rounded-xl px-0.5 text-[11px] font-medium leading-relaxed wrap-anywhere sm:text-sm " +
-                (preset === p
-                  ? "bg-primary text-primary-foreground"
-                  : "text-foreground hover:bg-muted")
-              }
-              onClick={() => setPreset(p)}
-            >
-              {t(("rep." + p) as TKey)}
-            </button>
-          ))}
-        </div>
-        {preset === "custom" && (
-          <div className="grid grid-cols-2 gap-1 text-xs">
-            {(["start", "end"] as const).map((k) => (
-              <label key={k} className="grid min-w-0 gap-1">
-                {t(k === "start" ? "rep.from" : "rep.to")}
-                <Input
-                  type="date"
-                  className="h-11 min-w-0 w-full px-1 text-xs"
-                  value={custom[k]}
-                  onChange={(e) => setCustom({ ...custom, [k]: e.target.value })}
-                />
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
+      <ReportDates {...{ preset, setPreset, custom, setCustom }} />
       {!ok ? (
         <p className="text-sm text-destructive">{t("rep.bad_range")}</p>
       ) : (
         <ReportRange
+          staff={staff}
           key={JSON.stringify([shopId, range])}
           shopId={shopId}
           range={range}
+          {...{ view, setView }}
           channel={channel}
           setChannel={setChannel}
         />
@@ -103,19 +76,37 @@ export function MerchantReports({
     </div>
   );
 }
-function ReportRange({
-  shopId,
-  range,
-  channel,
-  setChannel,
-}: {
+type RangeProps = {
   shopId: string;
   range: DayRange;
   channel: string;
-  setChannel: (value: string) => void;
-}) {
-  const { t, lang } = useApp();
-  const [view, setView] = useState(0);
+  view: number;
+  setView: (n: number) => void;
+  setChannel: (v: string) => void;
+};
+function ReportRange({ staff, ...props }: RangeProps & { staff: StaffScope | undefined }) {
+  return staff ? <StaffRange {...props} staff={staff} /> : <OwnerRange {...props} />;
+}
+function StaffRange({ staff, ...props }: RangeProps & { staff: StaffScope }) {
+  const result = useStaffReport(staff, props.range);
+  const data = result.isError ? null : result.data;
+  return (
+    <ReportBody
+      {...props}
+      staff={true}
+      receipts={data}
+      snapshot={data?.snapshot}
+      a={data?.a}
+      b={data?.b}
+      tax={data?.tax ?? 0}
+      total={data?.total ?? null}
+      pending={result.isPending}
+      retry={() => void result.refetch()}
+    />
+  );
+}
+function OwnerRange(props: RangeProps) {
+  const { shopId, range } = props;
   const ledger = useLedger(shopId, range);
   const pos = useQuery({
     queryKey: ["rep-pos", shopId, range.start, range.end],
@@ -137,55 +128,83 @@ function ReportRange({
     snapshot &&
     a &&
     b &&
+    snapshot.sales.every((s) => s.items?.length && s.net === s.paid - (s.tax ?? 0)) &&
     snapshot.sales.length === a.completed_count &&
     snapshot.sales.reduce((n, s) => n + s.paid, 0) === a.completed_total &&
     snapshot.online.reduce((n, s) => n + s.amount, 0) === b.merchandise_subtotal;
   const total = original === null || !reconciled ? null : original - tax;
   return (
+    <ReportBody
+      {...props}
+      staff={false}
+      snapshot={reconciled ? snapshot : undefined}
+      a={a}
+      b={b}
+      tax={tax}
+      total={total}
+      pending={ledger.isPending || pos.isPending || online.isPending}
+      retry={() => {
+        void ledger.refetch();
+        void pos.refetch();
+        void online.refetch();
+      }}
+    />
+  );
+}
+function ReportBody({
+  shopId,
+  range,
+  view,
+  setView,
+  channel,
+  setChannel,
+  staff,
+  receipts,
+  snapshot,
+  a,
+  b,
+  tax,
+  total,
+  pending,
+  retry,
+}: RangeProps & {
+  staff: boolean;
+  receipts?: StaffResult | null | undefined;
+  snapshot: Snapshot | undefined;
+  a: StaffResult["a"] | null | undefined;
+  b: StaffResult["b"] | null | undefined;
+  tax: number;
+  total: number | null;
+  pending: boolean;
+  retry: () => void;
+}) {
+  const { t, lang } = useApp();
+  return (
     <>
       <ReportMenu view={view} set={setView} />
+      {staff && (
+        <Button size="sm" variant="outline" onClick={retry}>
+          <RefreshCw />
+          {t("staff.refresh")}
+        </Button>
+      )}
       {view === 0 && (
         <section className="surface p-4">
-          <h2 className="font-semibold">{t("rep.total")}</h2>
+          <h2 className="font-semibold">{lang === "my" ? "အသားတင်ရောင်းအား" : "Net sales"}</h2>
           {total !== null && a && b ? (
-            <>
-              <p className="text-2xl font-bold text-price wrap-anywhere">
-                {formatMMK(total, lang)}
-              </p>
-              <ShopTotals a={a} b={b} tax={tax} />{" "}
-            </>
+            <ReportSummary a={a} b={b} tax={tax} total={total} />
           ) : (
-            <p role="status">
-              {t(pos.isPending || online.isPending ? "common.loading" : "err.generic")}
-            </p>
+            <p role="status">{t(pending ? "common.loading" : "err.generic")}</p>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">
-            {lang === "my"
-              ? "အွန်လိုင်းအော်ဒါ ပြီးစီးခြင်းသည် ငွေလက်ခံပြီးကြောင်း မဆိုလိုပါ။"
-              : "Completed online orders reflect fulfilment. Payment is unconfirmed."}
-          </p>
         </section>
       )}
-      {view !== 5 &&
-        (snapshot && reconciled ? (
-          <LedgerRows
-            view={view}
-            shop={shopId}
-            data={snapshot}
-            refresh={() => void ledger.refetch()}
-          />
-        ) : ledger.isPending ? (
-          t("common.loading")
-        ) : (
-          <ErrorBox
-            onRetry={() => {
-              void ledger.refetch();
-              void pos.refetch();
-              void online.refetch();
-            }}
-          />
-        ))}
-      {view === 5 && (
+      {view !== 5 && snapshot && !(staff && view === 0) && (
+        <LedgerRows view={view} data={snapshot} shop={shopId} readOnly={staff} refresh={retry} />
+      )}
+      {!snapshot &&
+        (staff || view !== 5) &&
+        (pending ? t("common.loading") : <ErrorBox onRetry={retry} />)}
+      {view === 5 && (!staff || receipts) && (
         <Tabs value={channel} onValueChange={setChannel}>
           <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl">
             <TabsTrigger
@@ -202,10 +221,23 @@ function ReportRange({
             </TabsTrigger>
           </TabsList>
           <TabsContent value="pos">
-            <PosReportView shopId={shopId} range={range} />
+            {staff ? (
+              receipts && <StaffReceipts rows={receipts.sales} online={false} />
+            ) : (
+              <PosReportView shopId={shopId} range={range} />
+            )}
           </TabsContent>
           <TabsContent value="mkt">
-            <OrdersReportView shopId={shopId} range={range} />
+            {staff ? (
+              receipts && (
+                <>
+                  <Note tone="gold">{t("rep.mkt_note")}</Note>
+                  <StaffReceipts rows={receipts.orders} online />
+                </>
+              )
+            ) : (
+              <OrdersReportView shopId={shopId} range={range} />
+            )}
           </TabsContent>
         </Tabs>
       )}
@@ -469,5 +501,77 @@ function ProfitPanel({
       )}
       <Note>{t("pf.no_net")}</Note>
     </div>
+  );
+}
+
+export function ReportDates({
+  preset,
+  setPreset,
+  custom,
+  setCustom,
+}: {
+  preset: RangePreset;
+  setPreset: (p: RangePreset) => void;
+  custom: DayRange;
+  setCustom: (v: DayRange) => void;
+}) {
+  const { t } = useApp();
+  return (
+    <div className="surface space-y-2 p-1 md:p-3">
+      <div className="grid grid-cols-[0.85fr_1.15fr_1fr_1fr_1fr] gap-0.5">
+        {RANGE_PRESETS.map((p) => (
+          <button
+            key={p}
+            aria-pressed={preset === p}
+            className={
+              "min-h-11 min-w-0 rounded-xl px-0.5 text-[11px] font-medium leading-relaxed wrap-anywhere sm:text-sm " +
+              (preset === p
+                ? "bg-primary text-primary-foreground"
+                : "text-foreground hover:bg-muted")
+            }
+            onClick={() => setPreset(p)}
+          >
+            {t(("rep." + p) as TKey)}
+          </button>
+        ))}
+      </div>
+      {preset === "custom" && (
+        <div className="grid grid-cols-2 gap-1 text-xs">
+          {(["start", "end"] as const).map((k) => (
+            <label key={k} className="grid min-w-0 gap-1">
+              {t(k === "start" ? "rep.from" : "rep.to")}
+              <Input
+                type="date"
+                className="h-11 min-w-0 w-full px-1 text-xs"
+                value={custom[k]}
+                onChange={(e) => setCustom({ ...custom, [k]: e.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ReportSummary({
+  a,
+  b,
+  tax,
+  total,
+}: {
+  a: { completed_total: number; completed_count: number };
+  b: { merchandise_subtotal: number; completed_count: number };
+  tax?: number;
+  total: number | null;
+}) {
+  const { lang } = useApp();
+  return (
+    <>
+      {total !== null && (
+        <p className="text-2xl font-bold text-price wrap-anywhere">{formatMMK(total, lang)}</p>
+      )}
+      <ShopTotals a={a} b={b} tax={tax ?? 0} />
+    </>
   );
 }
