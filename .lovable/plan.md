@@ -1,102 +1,94 @@
-# Home, navigation, product cards, Categories and Saved redesign
+# Product Detail, Cart, Checkout, Account, Notifications, Addresses and form examples
 
-Scope: Marketplace Home, the shared Marketplace header, bottom bar and desktop footer, one shared compact product card on every full customer product grid, the Categories directory, Category Detail and the Saved page. Search and public Shop Detail change only their product grids. No database, SQL, policy, permission, checkout, Guest Checkout, pricing, stock, Messages, POS, Reports or workspace change. Nothing is published or deployed.
+Continues from checkpoint `18b5c3d`. Visual work plus the few interactions named below. No database, SQL, policy, permission, pricing, stock, order, Guest Checkout server or payment rule changes. Nothing is published or deployed. No real orders, messages or address writes during checks.
 
-## What I confirmed in the current code and data
+## What I confirmed before planning
 
-- Home (`/`): phones show four shortcut tabs, the banner and shop-grouped cards; desktop shows the category row above the banner, then shop cards. Two separate trees switched in JavaScript at 768 px.
-- Shops is Home with `?tab=shops` (All / Featured / Following). Saved is `/wishlist` (and `?tab=saved`).
-- Bottom bar: floating four-icon pill (Home, Chat, Cart, Orders), hidden on a loaded product page and an open chat conversation.
-- Phone header shows only Workspace and Account. Desktop order is Logo, Shops, search, [Orders, Saved, Cart], Chat, Workspace, Account; no Categories button.
-- Categories (`/categories`) is a category rail plus shop cards; `?category=<slug>` selects one, and old `/c/<slug>` links redirect there.
-- The full product card is used in three places: Search and public Shop Detail (shared product browser) and Saved. The shop-card product strips use their own small tiles.
-- Saved shows a title, a separate count line and Clear all; all saved products of the account are loaded at once.
-- Live data (read-only): 29 main categories, 13 subcategories under four of them: Food 4, Groceries 4, Fashion 4, Phones 1. All 29 main categories have the approved round thumbnail. Only 2 of the 13 subcategories have an image (Myanmar Food, Mobile Phones); the other 11 have none.
-- 8 public products today: 4 in Baby, 1 in Food, 3 without a Marketplace category.
+- Categories directory: a main category with an Admin-uploaded image shows that image instead of the Home artwork. All 29 main categories have one, so the directory never shows the Home artwork today.
+- Opening-hours test ("Closes 21:00"): not a regression in opening hours. The hours are read correctly ("9:00 AM–9:00 PM" becomes 09:00 and 21:00). On Dec 22 the hours dropdown was replaced by the theme-aware dropdown, which shows its choice as text; the test (last edited Dec 20) still reads it like the old dropdown and gets an empty value. The Home redesign did not touch it.
+- Cart badges (phone bar, desktop header, desktop tools) count total units today, not product lines. The cart has no "Clear all" action yet.
+- Cart page: one bordered section per shop with a separate summary box per shop; no overall summary.
+- Product Detail: the breadcrumb sits inside the right-hand column; phone bar shows a category label; desktop has two full-width button rows.
+- Checkout: fulfilment choice, collapsible sections, payment is one line of text (pay on delivery). Guest Checkout is a separate screen with a dropdown for delivery/pickup.
+- Account: Notifications is an expanding row listing an unread-chat link and the last five orders.
+- Notifications data: order status changes are stored with real timestamps and are readable only by people allowed to see the order. Promotions: 1 exists, 0 are currently published. There is no stored "read" marker for notifications anywhere.
+- Addresses: stored as label, recipient, phone, township and one address text. 3 saved addresses, all single-line. The add/edit form opens inline above the list.
+- Form examples: only about 28 fields in 18 files have any placeholder today.
+- Reference images received: Product Detail (phone, desktop), Cart (phone, desktop), Checkout delivery (phone, desktop), Account (phone), Address Book, Add Address (phone, desktop). Checkout pickup, desktop Account and Notifications were not among them; I will build those from your written description in the same visual system.
 
-## Layout rule for devices
+## Checkpoint 1 — finish the previous batch
 
-- App-style (bottom bar, compact header, no green footer): phones and tablets, including touch tablets in landscape up to 1279 px.
-- Desktop style: 1024 px and wider with a mouse or trackpad, and everything from 1280 px.
-- One fluid page per screen; no fixed 390 or 1440 layouts.
+1. Categories directory: main categories always use the Home category artwork (still on phones/tablets, existing hover motion with reduced-motion fallback on desktop). Subcategories keep their own image or the neutral fallback. Uploaded images and records are untouched.
+2. Categories and Saved controls: keep the on-page search; add the existing sort control to Saved only where it is meaningful (newest saved, price, name) and an in-stock toggle; Categories directory keeps search only (no invented filters). Neither ever opens Marketplace Search.
+3. Opening-hours test: update the stale check to read the shown choice ("21:00") from the new dropdown. Same expectation, no behaviour change.
+4. Run the outstanding checks: Category Detail highlight, expand/collapse, Back, return from product, search/filter/sort, old category links; Saved search/removal/rollback/badge; Search and Shop Detail grids and Quick View; shop-card strips unchanged; guest/customer/merchant Workspace visibility; wide Android-app tablet layout.
 
-```text
-Phone / tablet                        Laptop / desktop
-[Logo          Saved Orders WS Acct]  [Logo Shops Categories [ search ] (Saved Cart Orders Chat) WS Acct]
-[ search ................ filter ]    [ page content ]
-[ page content ]                      [ compact green footer ]
-[ Home Shops Cart Chat Categories ]
+## Checkpoint 2 — Product Detail, Cart, Checkout
 
-Category Detail on phone / tablet:  [<  Category name   Saved Orders WS Acct]
-```
+Product Detail
+- Phone/tablet: top bar with Back + label and Cart with count; no logo, no category label, no bottom tabs. Square rounded image panel with the full product visible, gallery thumbnails kept, discount badge top-left, heart top-right without a circle. Then name, green price, original price only when discounted, stock chip, compact seller card with Visit Shop, quantity card, description under a thin divider. Fixed bottom bar: Chat, price × quantity, Add to Cart.
+- Desktop: breadcrumb "Home / Product name" above the two columns. Left: square gallery. Right: stock chip, name, price, description card, seller card, one action card (quantity left; Chat and Add to Cart right).
+- Unchanged: address, Back history, Saved, price, stock limits, Chat sign-in return, add-to-cart logic.
 
-## Steps
+Cart
+- Phone/tablet: header "Cart (N)" with Clear all; the one-shop hint; one rounded card per shop (shop name + Visit Shop, product rows with small image, name, unit price, quantity control, icon-only Remove, tinted footer with that shop's subtotal and Checkout (units)). Bottom tabs with Cart active.
+- Desktop: Cart header with logo, "Cart (N)", Continue Shopping, Clear all. Shop cards left; one Cart Summary right showing shop count, total units and merchandise value only. No combined checkout button. Green footer kept.
+- Counts: title and every Cart badge show distinct product lines; summary shows total units; each Checkout button shows that shop's units.
+- Clear all: confirmation first; empties only the cart currently in use on this device (guest cart or this account's cart); Cancel changes nothing.
+- No delivery fee anywhere in Cart.
 
-1. Shared headers and bottom bar
-   - Phone/tablet header: logo left; Saved (count), Orders, Workspace, Account right; existing icons, 44 px tap areas, no backing circles. Rounded search with the existing filter under it on Home, Categories, Category Detail and Saved (each with its own scope, below).
-   - Workspace keeps its rule: hidden for guests and customer-only accounts. Guest Account keeps its sign-in menu. Saved count hidden for guests, while loading and at zero.
-   - Remove the four shortcut tabs. Their pages and addresses keep working.
-   - Bottom bar: full-width fixed, five labelled tabs in order Home (`/`), Shops (`/?tab=shops`), Cart, Chat (`/messages`), Categories; green active state; Cart and unread Chat counts; safe-area padding and matching page clearance. Still hidden on the full product page and an open conversation; cart/checkout action bars stay above it.
-   - Desktop header: Logo, Shops, Categories, flexible search with filter, one compact group Saved / Cart / Orders / Chat, then Workspace and Account. Counts, destinations, role rules and sticky behaviour unchanged.
-   - Desktop footer: compact green; logo directly on green with a shortened description (left); About, Contact, Help/FAQ (center); Terms, Privacy, Register as a merchant (right); thin divider, centered copyright. Only the Account & Settings link is removed.
+Checkout (signed-in and Guest)
+- Phone/tablet: header with Back to Cart and title, no bottom tabs. Item summary card, Delivery/Pickup segmented buttons (only what the shop offers), contact/address card, payment card, optional note, merchandise-only summary. Fixed bottom bar with total and Place Order, with keyboard and safe-area clearance.
+- Desktop: checkout header with logo, Back to Cart and title. Left: fulfilment, contact/address, payment, note. Right: item summary, total, Place Order, kept in view while scrolling. Green footer kept.
+- Payment: three choices: COD, KBZPay, WavePay. COD stays the only working method. Choosing KBZPay or WavePay shows "online payment is not available yet" and disables Place Order until COD is chosen again. Nothing about the choice is sent or stored.
+- Totals show merchandise only for delivery and pickup; the short "courier fee paid separately" note stays for delivery. The 1,500 MMK sample fee is not copied.
+- Pickup needs name and phone only and shows the shop's real pickup details. Delivery keeps saved-address selection, editable autofill, township and optional save.
+- Guest Checkout gets the same layout with its contact rules, tracking code and Find an order unchanged.
+- Validation, price/stock re-check, changed-price review, busy state, uncertain-result recovery and duplicate protection are untouched.
 
-2. Shared compact product card
-   - Thin border, rounded corners, square inset image (real photo, existing fallback), heart top-right with no circle (filled green when saved; same instant save and rollback), discount and out-of-stock badges only when true.
-   - Shop icon + shop name, product name and green price each on one line with ellipsis; full names kept in accessible labels and tooltips. The original price sits on the price line, so heights never change.
-   - Full-width green pill Add to Cart at the same level in every card, 44 px touch area, disabled when out of stock. Existing cart logic and Quick View hook unchanged.
-   - Grid: 2 columns on phones, 3–4 on tablets, 5 at 1440 px, more when wider; fixed track sizes so one or two results keep normal width from the left.
-   - Used on: Home (incl. category-filtered), Search results, Category Detail, Saved (page and `?tab=saved`), public Shop Detail (no shop line; Quick View kept).
-   - Not used on: Shop Card product strips (Shops, Featured, Following), Cart, Orders, POS, Merchant Products.
-   - Audit result: no other full customer product grid is in use; an unused category rail component still references the old card and will follow the shared card.
+## Checkpoint 3 — Account, Notifications, Addresses
 
-3. Home
-   - Order: banner (same artwork, animation, headline and button; compact height) → main category bar → subcategory text chips (conditional) → product grid.
-   - Category bar: All first and selected, real main categories with round thumbnails and label below, green ring on selection, horizontal scroll, end arrow on desktop. Selection filters Home in place and is kept in the address (`/?category=food&sub=…`).
-   - Text chips only when the selected category has real subcategories; first chip All; reset on parent change.
-   - Shop-grouped cards leave Home only. Paged real products, existing loading, error and empty states. The desktop Promotions strip stays below the grid when an active promotion exists.
+Account
+- Phone/tablet: profile card (avatar, name, email, role badge, Edit); My activity (Shipping Addresses, Notifications, conditional merchant registration/pending); Settings (Language, Appearance, Sound) as plain compact rows without icon boxes; Help and Policies; Sign out; red Delete Account.
+- Desktop: two columns. Left: profile, Sign out, Delete Account. Right: My activity and Settings. Help and Policies are not repeated on Marketplace desktop (they are in the footer) but stay in My Shop and Admin, which have no footer.
+- Profile editing, read-only email, deletion, roles and workspace Back destinations unchanged.
 
-4. Categories directory (`/categories`)
-   - Compact grid of the real main categories: round image left, name right, equal heights; 2 per row on phones, more columns when wider. No All tile, no shop or product feed.
-   - Search field filters category names in both languages on the page, with a "no match" state.
-   - Selecting a card opens Category Detail.
+Notifications (new signed-in page, opened from a right-chevron row)
+- Back to Account, title, Mark all as read. Chips: All, Orders, Promotions. No Chat here.
+- Orders: the customer's own real status changes, grouped Today / Yesterday / date, each linking to that Order Detail.
+- Promotions: only currently published promotions with their real start date. Today that list is empty and will say so.
+- Read state: there is no stored read marker, so in this step read/unread is remembered per account on the device being used and worded accordingly. It will not follow the customer to another device.
+- For read state that syncs across devices I will write a small review-only database draft (one table of the account's read markers, visible only to that account) with a validation checklist, and not apply it without your approval.
+- Guests are sent to sign in. Merchant/staff sounds, order alerts and chat badges are untouched.
 
-5. Category Detail (`/categories?category=<slug>`, so existing deep links and `/c/<slug>` redirects keep working)
-   - Phone/tablet header: Back arrow + category name in place of the logo, same header actions; Back returns to the directory. Desktop: global header unchanged, compact Back + title in the page.
-   - Search and filter act inside the category. No banner.
-   - "Subcategories" heading with "View all (N)" and chevron, N from real data. Collapsed: horizontal round tiles with names, All first, green ring. Expanded: the compact card grid replaces the row; collapsing keeps the selection. Section omitted when the category has none.
-   - Real product count and Sort (existing options) above the shared grid.
-   - Category, subcategory, search, filters and sort live in the address; the expanded state and scroll are restored when returning from a product.
-   - An old link to a subcategory opens its main category with that subcategory selected.
+Shipping Addresses
+- List: Back to Account, title, Add Address; one card per address with label icon, recipient, phone, address; default has a green border and badge; Edit, Set as default, Delete with confirmation.
+- Add/Edit becomes its own view (address-bar state, so Back returns to the list without saving). Type chips Home, Work, Family, Other with a custom label; existing custom labels are kept. Contact card; location card with Township, Ward/Village, House/street, optional delivery instructions; Set as default switch. Fixed Save on phone/tablet; two-column layout with Save bottom-right on desktop.
+- No database change: the three location fields are saved together in the existing address text on separate lines, and split again only when that is exactly reversible. Older single-line addresses open whole in the House/street box and save back unchanged unless edited. Ward and instructions stay optional so old addresses remain valid.
+- Checkout autofill keeps reading the same saved text.
 
-6. Saved (`/wishlist`)
-   - Search field filters this account's saved products by product or shop name on the page; it never opens Marketplace Search.
-   - One heading row: "Saved products (N)" left, small Clear all right. The separate count line is removed.
-   - Shared card with filled green heart; removal updates the grid and Saved badge at once, restored on failure. Out-of-stock items stay with purchase disabled.
-   - Clear all confirmation, empty state, guest sign-in, data and query keys unchanged.
+## Checkpoint 4 — helpful examples in fields
 
-7. Search and public Shop Detail
-   - Only the product grid switches to the shared card. Shop results on Search, filters, sort, shop cover, Follow, Chat, hours, delivery/pickup, map and shop category buttons are untouched.
+- Add bilingual examples in the dictionary and apply them across Marketplace, My Shop, Staff, Admin and shared forms: names, phone ("09-xxxxxxxxx"), email, ward, street, delivery instructions, product name/SKU/barcode/price/quantity, shop name/address/category, staff name, promotion and support fields; task-specific search hints; guidance text for passwords and codes.
+- Examples are hints only: never a starting value, never submitted, labels stay visible, no validation or submission change.
+- Report: which forms already had examples and which were updated.
 
-8. Checks
-   - 320, 360, 390, 768, 1024, 1280, 1440, 1920 px; Myanmar and English; light and dark.
-   - Guest / customer / merchant header visibility; Saved and Cart counts; Home category and chip filtering; directory → detail → Back; expand/collapse and filtering; return from a product; Saved search, removal and count; Search and Shop Detail cards with Quick View; Shop Card strips unchanged; bottom-bar clearance and full-screen exceptions.
-   - Signed-in checks use stubbed sessions and read-only live data; no saves, orders or writes to the live database.
-   - Not possible from here: real Android app and physical tablet checks.
+## Checks and report
 
-## Data limits I will report, not work around
-
-- Subcategories exist only for Food, Groceries, Fashion and Phones; names are the real ones, not the Stitch examples.
-- 11 of 13 subcategories have no image. Their round tile will show the existing neutral category icon until an image is uploaded in Admin. I will not generate or borrow images.
-- With 8 public products, most categories show the existing empty state. The 3 uncategorised products appear only under All on Home.
+- Widths 320, 360, 390, 768, 1024, 1280, 1440, 1920; Myanmar and English; light and dark; Android-app tablet in landscape.
+- Small tests for the rules that change: cart line count vs units, Clear all with cancel and account isolation, unsupported payment blocks Place Order, address text round-trip, notification grouping/filtering/read state.
+- Each checkpoint saved separately, with previews and a list of completed, unverified and blocked items.
 
 ## Technical details
 
-- `src/components/site/cards.tsx`: `ProductCard` restyled as the single shared card (`hideShop`, `onOpen` kept); shared grid class in `styles.css`. `shop-feed-card.tsx` tiles untouched.
-- `src/lib/domain/mobile-home.ts` + new pure helper for category selection → category IDs (main = itself + children, sub = that child), with tests; Home search gains optional `category` / `sub`.
-- `src/lib/catalog.ts`: optional page size (30 on Home and Category Detail) and a head-only exact count using the same filters.
-- `src/routes/index.tsx`: one responsive Home; loader pre-fills categories, banner and first product page.
-- `src/routes/categories.tsx`: directory when no `category`, detail otherwise; search params `category`, `sub`, `q`, `filters`, `sort` (all optional); reuses `catalogQuery`, the filter sheet and sort control. `categoryShopFeedQuery` stays in place, unused.
-- `wishlist-content.tsx`: heading row, local search, shared grid.
-- `shell.tsx`, `desktop-tools.tsx`, `styles.css`: headers (page-supplied Back/title slot and search scope), five-tab `BottomNav`, footer; one custom breakpoint variant for the app/desktop switch, applied to shell, bottom clearance and the phone chat rule. `mobile-shortcuts.tsx` and its test removed.
-- `dict.ts`: new short labels (Subcategories, View all (N), Show less, item count, category/saved search placeholders, shortened footer text) in both languages.
-- Update affected tests, `AGENTS.md`, `roadmap.md`.
+- Desktop layouts use the existing `desk` variant so the Android app stays app-style at any width.
+- Cart: new `clearCart` beside `removeLine` in app state, acting on the active cart key only; badges switch from summed quantity to `cart.length` in the shell and desktop tools.
+- Checkout: payment choice is local UI state; `place_order` and the guest order call keep their current arguments. Phone action bars reuse the shared shell bar tokens.
+- Notifications: new route reading `order_status_history` joined to the account's own orders (existing access rule) and `promotions` (existing public-read rule); read markers in account-keyed local storage; draft SQL only in `supabase/pending/`.
+- Addresses: compose/split helpers in a platform-neutral domain file with tests; form selected via a validated search param on `/addresses`.
+- All new wording in `src/lib/i18n/dict.ts`; semantic theme tokens only.
+
+## Optional ideas (not included)
+
+- Make switching the default address a single safe step shared by Addresses and Checkout (needs approved database work).
+- Separate stored fields for ward and delivery instructions.
