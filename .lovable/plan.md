@@ -86,4 +86,4 @@ Authentication
 - Shop Detail and Order Detail: new `shop` and `order` kinds in `focusKindFor`/`FocusHeader`.
 - Search: `FilterChips` from `CatalogFilters`; `CatalogFilterSheet` shows a sheet or centred dialog by `useDeskLayout`; price-range rule in `src/lib/domain` with a test.
 - Orders: chip-to-status map in `src/lib/domain/rules.ts`; `customerOrders` gains chip, search and counts; `orders.index.tsx` drops the split pane; merchant/staff use of `OrderDetail` unchanged.
-- Follower draft: `supabase/pending/shop-follower-count.sql`, review only. No migrations, publishing or deployment.
+- No migrations, publishing or deployment.
