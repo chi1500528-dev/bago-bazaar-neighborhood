@@ -1,30 +1,27 @@
-import { InventoryFigures } from "@/components/site/shop-parts";
+import { ShopOrdersScreen } from "@/components/site/shop-orders";
+import { InventoryScreen } from "@/components/site/inventory-screen";
 import { ShopShell, type ShopItem } from "@/components/site/shop-shell";
 import { mapEmbed, mapLink, type PublicShopFields } from "@/lib/domain/shop-location";
-import { ShoppingIcon } from "@/components/site/shopping-icon";
+import { shopTabs } from "@/components/site/shop-tabs";
 import { ChatInbox } from "@/components/site/chat";
 import { useUnreadCounts } from "@/lib/notify";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import {
   Users,
   SlidersHorizontal,
-  Package,
   Settings2,
   Eye,
-  Store,
   Plus,
   Pencil,
   Trash2,
   Check,
   X,
-  BarChart3,
   MoreHorizontal,
   Camera,
   Printer,
   Barcode,
   Share2,
   ChevronDown,
-  CalendarDays,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -44,15 +41,7 @@ import {
   type HistoryStatus,
   type MerchantOrderTab,
 } from "@/lib/domain/rules";
-import {
-  HistoryStatusFilter,
-  ORDER_SPLIT_QUERY,
-  OrderCardBody,
-  OrderPager,
-  OrderTabs,
-  orderCardClass,
-  orderPaneClass,
-} from "@/components/site/order-list";
+import { ORDER_SPLIT_QUERY } from "@/components/site/order-list";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { presetRange, rangeBounds } from "@/lib/domain/reports";
 import { MediaImg, StatusBadge, EmptyState, ErrorBox, LoadingGrid } from "@/components/site/bits";
@@ -305,37 +294,7 @@ function Dash({
   };
   const alerts = useUnreadCounts(s.id);
   const tiles = [
-    { id: "sell" as const, label: t("pos.tab"), sub: t("pos.tile"), icon: Store, n: 0 },
-    {
-      id: "orders" as const,
-      label: t("merchant.orders"),
-      sub: t("merchant.tile_orders"),
-      icon: () => (
-        <span className="[&_svg]:size-4">
-          <ShoppingIcon name="orders" />
-        </span>
-      ),
-      n: alerts.newOrders,
-    },
-    {
-      id: "chat" as const,
-      label: t("chat.title"),
-      sub: t("merchant.tile_chat"),
-      icon: () => (
-        <span className="[&_svg]:size-4">
-          <ShoppingIcon name="chat" />
-        </span>
-      ),
-      n: alerts.shopMessages,
-    },
-    {
-      id: "products" as const,
-      label: t("merchant.products"),
-      sub: t("merchant.tile_products"),
-      icon: Package,
-      n: 0,
-    },
-    { id: "reports" as const, label: t("rep.tab"), sub: t("rep.tile"), icon: BarChart3, n: 0 },
+    ...shopTabs(t, alerts),
     {
       id: "shop" as const,
       label: t("merchant.shop"),
@@ -1126,55 +1085,18 @@ function MerchantProducts({
           <p className="mb-2 text-xs text-muted-foreground">
             {t("inv.count", { n: q.data!.count })}
           </p>
-          <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
-            <div className="inventory-row gap-x-3 hidden border-b bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground xl:grid">
-              <span>{t("merchant.products")}</span>
-              <span className="text-right">{t("merchant.price")}</span>
-              <span className="text-center">{t("merchant.stock")}</span>
-              <span className="text-center">{t("inv.online")}</span>
-              <span className="text-right">{t("inv.actions")}</span>
-            </div>
-            <ul className="divide-y">
-              {q.data!.rows.map((p) => (
-                <li key={p.id} className="px-3 py-2.5">
-                  <div className="inventory-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <MediaImg
-                        path={p.images[0]}
-                        alt={p.name}
-                        className="size-11 shrink-0 rounded-lg border border-border/70 bg-card"
-                      />
-                      <div className="min-w-0">
-                        <p className="line-clamp-2 wrap-anywhere text-sm font-medium">{p.name}</p>
-                        <p className="text-xs text-muted-foreground wrap-anywhere">
-                          {p.sku || p.barcode}
-                          <span className="xl:hidden">
-                            {p.sku || p.barcode ? " · " : ""}
-                            {p.is_active ? t("common.active") : t("merchant.hidden")}
-                          </span>
-                        </p>
-                        {p.is_active && p.price <= 0 && (
-                          <p className="text-xs text-destructive">{t("merchant.zero_notice")}</p>
-                        )}
-                      </div>
-                    </div>
-                    <InventoryFigures p={p} />{" "}
-                    <span className="hidden text-sm xl:block xl:text-center">
-                      {p.is_active ? t("common.active") : t("merchant.hidden")}
-                    </span>
-                    <div className="flex justify-end max-xl:col-start-2 max-xl:row-start-1 max-xl:self-start">
-                      <StockActions
-                        shopId={shop.id}
-                        product={p}
-                        compact
-                        onEdit={() => setEditing(p)}
-                      />
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <InventoryScreen
+            rows={q.data!.rows}
+            price
+            stock
+            online
+            actions={(p) => (
+              <>
+                {" "}
+                <StockActions shopId={shop.id} product={p} compact onEdit={() => setEditing(p)} />
+              </>
+            )}
+          />
           {pages > 1 && (
             <div className="mt-3 flex items-center justify-between gap-2">
               <Button
@@ -1650,131 +1572,27 @@ function MerchantOrders({
     setPage(next.page ?? 0);
     setPicked(null);
   };
-  const emptyText = t(
-    active === "new"
-      ? "orders.none_new"
-      : active === "progress"
-        ? "orders.none_progress"
-        : today
-          ? "orders.empty_today"
-          : "orders.no_history",
-  );
-  const settling = totalPages !== undefined && page >= Math.max(totalPages, 1);
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 md:gap-3">
-        <h2 className="hidden min-w-0 text-xl font-bold text-heading md:block md:text-2xl">
-          {t("merchant.orders")}
-        </h2>
-        <button
-          type="button"
-          aria-pressed={today}
-          aria-label={t("orders.today_only")}
-          onClick={() => {
-            setToday(!today);
-            show({});
-          }}
-          className={`inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-xl border md:px-3 text-sm ${today ? "border-primary bg-primary text-primary-foreground md:bg-primary/10 md:text-primary" : "border-hairline bg-card"}`}
-        >
-          <CalendarDays aria-hidden className="size-4" />
-          <span className="hidden md:inline">{t("rep.today")}</span>
-        </button>
-        <div className="order-first min-w-0 md:order-last md:col-span-2 max-md:[&_button]:px-0.5 max-md:[&_button]:text-xs max-md:[&_button]:flex-wrap max-md:[&_button]:gap-0.5">
-          <OrderTabs
-            variant="underline"
-            label={t("orders.tabs")}
-            value={active}
-            onChange={(id) => show({ tab: id })}
-            tabs={[
-              { id: "new", label: t("orders.tab_new"), count: counts.data?.new },
-              {
-                id: "progress",
-                label: t("orders.progress"),
-                count: today ? counts.data?.progress : undefined,
-              },
-              {
-                id: "history",
-                label: t("orders.tab_history"),
-                count: today ? counts.data?.history : undefined,
-              },
-            ]}
-          />
-        </div>
-      </div>
-      {active === "history" && (
-        <HistoryStatusFilter value={only} onChange={(status) => show({ only: status })} />
+    <ShopOrdersScreen
+      {...{
+        active,
+        today,
+        setToday,
+        only,
+        show,
+        page,
+        totalPages,
+        counts: counts.data,
+        q,
+        rows,
+        wide,
+        picked,
+        setPicked,
+      }}
+      detail={(id, embedded) => (
+        <OrderDetail key={id} id={id} as="merchant" merchantShopId={shopId} embedded={embedded} />
       )}
-      {q.isPending || settling ? (
-        <p className="py-8 text-sm text-muted-foreground">{t("common.loading")}</p>
-      ) : q.isError ? (
-        <ErrorBox onRetry={() => q.refetch()} />
-      ) : !rows.length && !(wide && picked) ? (
-        <EmptyState text={emptyText} />
-      ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-4">
-          <div className="min-w-0">
-            {rows.length ? (
-              <ul className="grid min-w-0 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
-                {rows.map((o) => (
-                  <li key={o.id} className="min-w-0">
-                    <button
-                      type="button"
-                      aria-current={wide && picked === o.id ? "true" : undefined}
-                      onClick={() => setPicked(o.id)}
-                      className={orderCardClass(wide && picked === o.id)}
-                    >
-                      <OrderCardBody
-                        orderNo={o.order_no}
-                        name={o.recipient_name}
-                        status={o.status}
-                        delivery={o.delivery_method === "delivery"}
-                        createdAt={o.created_at}
-                        total={o.total}
-                      />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState text={emptyText} />
-            )}
-            {!!totalPages && (
-              <OrderPager
-                page={page}
-                totalPages={totalPages}
-                busy={q.isFetching}
-                onPage={(n) => show({ page: n })}
-              />
-            )}
-          </div>
-          {wide && (
-            <div className={orderPaneClass}>
-              {picked ? (
-                <OrderDetail
-                  key={picked}
-                  id={picked}
-                  as="merchant"
-                  merchantShopId={shopId}
-                  embedded
-                />
-              ) : (
-                <p className="py-10 text-center text-sm text-muted-foreground">
-                  {t("orders.pick")}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-      <Dialog open={!wide && !!picked} onOpenChange={(o) => !o && setPicked(null)}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="sr-only">{t("merchant.orders")}</DialogTitle>
-          </DialogHeader>
-          {!wide && picked && <OrderDetail id={picked} as="merchant" merchantShopId={shopId} />}
-        </DialogContent>
-      </Dialog>
-    </div>
+    />
   );
 }
 

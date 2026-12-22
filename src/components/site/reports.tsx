@@ -55,40 +55,7 @@ export function MerchantReports({
   const ok = validRange(range);
   return (
     <div className="space-y-4">
-      <div className="surface space-y-2 p-1 md:p-3">
-        <div className="grid grid-cols-[0.85fr_1.15fr_1fr_1fr_1fr] gap-0.5">
-          {RANGE_PRESETS.map((p) => (
-            <button
-              key={p}
-              aria-pressed={preset === p}
-              className={
-                "min-h-11 min-w-0 rounded-xl px-0.5 text-[11px] font-medium leading-relaxed wrap-anywhere sm:text-sm " +
-                (preset === p
-                  ? "bg-primary text-primary-foreground"
-                  : "text-foreground hover:bg-muted")
-              }
-              onClick={() => setPreset(p)}
-            >
-              {t(("rep." + p) as TKey)}
-            </button>
-          ))}
-        </div>
-        {preset === "custom" && (
-          <div className="grid grid-cols-2 gap-1 text-xs">
-            {(["start", "end"] as const).map((k) => (
-              <label key={k} className="grid min-w-0 gap-1">
-                {t(k === "start" ? "rep.from" : "rep.to")}
-                <Input
-                  type="date"
-                  className="h-11 min-w-0 w-full px-1 text-xs"
-                  value={custom[k]}
-                  onChange={(e) => setCustom({ ...custom, [k]: e.target.value })}
-                />
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
+      <ReportDates {...{ preset, setPreset, custom, setCustom }} />
       {!ok ? (
         <p className="text-sm text-destructive">{t("rep.bad_range")}</p>
       ) : (
@@ -149,10 +116,8 @@ function ReportRange({
           <h2 className="font-semibold">{t("rep.total")}</h2>
           {total !== null && a && b ? (
             <>
-              <p className="text-2xl font-bold text-price wrap-anywhere">
-                {formatMMK(total, lang)}
-              </p>
-              <ShopTotals a={a} b={b} tax={tax} />{" "}
+              {" "}
+              <ReportSummary a={a} b={b} tax={tax} total={total} />
             </>
           ) : (
             <p role="status">
@@ -469,5 +434,77 @@ function ProfitPanel({
       )}
       <Note>{t("pf.no_net")}</Note>
     </div>
+  );
+}
+
+export function ReportDates({
+  preset,
+  setPreset,
+  custom,
+  setCustom,
+}: {
+  preset: RangePreset;
+  setPreset: (p: RangePreset) => void;
+  custom: DayRange;
+  setCustom: (v: DayRange) => void;
+}) {
+  const { t } = useApp();
+  return (
+    <div className="surface space-y-2 p-1 md:p-3">
+      <div className="grid grid-cols-[0.85fr_1.15fr_1fr_1fr_1fr] gap-0.5">
+        {RANGE_PRESETS.map((p) => (
+          <button
+            key={p}
+            aria-pressed={preset === p}
+            className={
+              "min-h-11 min-w-0 rounded-xl px-0.5 text-[11px] font-medium leading-relaxed wrap-anywhere sm:text-sm " +
+              (preset === p
+                ? "bg-primary text-primary-foreground"
+                : "text-foreground hover:bg-muted")
+            }
+            onClick={() => setPreset(p)}
+          >
+            {t(("rep." + p) as TKey)}
+          </button>
+        ))}
+      </div>
+      {preset === "custom" && (
+        <div className="grid grid-cols-2 gap-1 text-xs">
+          {(["start", "end"] as const).map((k) => (
+            <label key={k} className="grid min-w-0 gap-1">
+              {t(k === "start" ? "rep.from" : "rep.to")}
+              <Input
+                type="date"
+                className="h-11 min-w-0 w-full px-1 text-xs"
+                value={custom[k]}
+                onChange={(e) => setCustom({ ...custom, [k]: e.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ReportSummary({
+  a,
+  b,
+  tax,
+  total,
+}: {
+  a: { completed_total: number; completed_count: number };
+  b: { merchandise_subtotal: number; completed_count: number };
+  tax?: number;
+  total: number | null;
+}) {
+  const { lang } = useApp();
+  return (
+    <>
+      {total !== null && (
+        <p className="text-2xl font-bold text-price wrap-anywhere">{formatMMK(total, lang)}</p>
+      )}
+      <ShopTotals a={a} b={b} tax={tax ?? 0} />
+    </>
   );
 }
