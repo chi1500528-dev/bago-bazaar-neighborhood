@@ -158,7 +158,8 @@ No publishing, deployment, production transactions or database changes were perf
 
 ## Customer flow redesign — approved Dec 23, 2026
 
-- [ ] Checkpoint 1: Categories directory uses Home artwork; Saved in-stock filter; stale opening-hours test corrected; outstanding checks from `18b5c3d`.
-- [ ] Checkpoint 2: Product Detail, Cart (line counts, Clear all, summary) and Checkout / Guest Checkout (COD, KBZPay, WavePay shown; only COD orders).
-- [ ] Checkpoint 3: Account layout, dedicated Notifications page (device-local read state; cross-device SQL draft for review only), Address Book and separate Add/Edit Address view.
-- [ ] Checkpoint 4: bilingual example placeholders across Marketplace, My Shop, Staff and Admin forms.
+- [x] Checkpoint 1: Categories directory uses Home artwork; Saved in-stock filter; stale opening-hours test corrected.
+- [ ] Outstanding browser checks from `18b5c3d`: Category Detail highlight/expand/Back/return from product, Saved search/removal/badge (signed in), Search and Shop Detail grids and Quick View, guest/customer/merchant Workspace visibility, wide Android-app tablet.
+- [x] Checkpoint 2: Product Detail, Cart (line counts, Clear all, summary) and Checkout / Guest Checkout (COD, KBZPay, WavePay shown; only COD orders). Checked as a guest at 390 and 1440 px in English; Myanmar, dark mode, other widths and signed-in Checkout still to check in a browser.
+- [ ] Checkpoint 3: Account layout, dedicated Notifications page (device-local read state), Address Book and separate Add/Edit Address view are built and covered by tests; not yet opened signed-in in a browser. `supabase/pending/notification-reads.sql` awaits owner review (not applied).
+- [ ] Checkpoint 4: example placeholders added so far on Checkout, Guest Checkout, Account edit and the address form. Still to audit: Login, Register, Reset Password, product and shop forms, POS/stock, Staff management, Admin content.

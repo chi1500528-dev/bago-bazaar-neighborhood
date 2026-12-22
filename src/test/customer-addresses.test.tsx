@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { translate } from "@/lib/i18n/dict";
-import { Route } from "@/routes/addresses";
+import { AddressBook } from "@/components/site/address-book";
 
 const api = vi.hoisted(() => ({ fetch: vi.fn(), write: vi.fn(), error: vi.fn() }));
 // The back arrow beside the title is a router link; a plain anchor stands in for it here.
@@ -29,9 +29,6 @@ vi.mock("@/components/site/cards", () => ({ useTownshipName: () => () => "Bago" 
 vi.mock("@/components/site/account-layout", () => ({
   AccountLayout: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@/components/site/shell", () => ({
-  RequireAuth: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("@/lib/addresses", () => ({
   addressesQueryKey: (id: string) => ["addresses", id],
   fetchAddresses: api.fetch,
@@ -51,16 +48,15 @@ vi.mock("@/lib/addresses", () => ({
 }));
 
 const addresses = [
-  { id: "old", label: "Home", is_default: true },
-  { id: "new", label: "Office", is_default: false },
+  { id: "old", label: "Home", is_default: true, address: "No. 1, First Street", recipient_name: "A", phone: "091" },
+  { id: "new", label: "Office", is_default: false, address: "No. 2, Second Street", recipient_name: "B", phone: "092" },
 ];
 
 function show() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const Page = Route.options.component!;
   render(
     <QueryClientProvider client={queryClient}>
-      <Page />
+      <AddressBook onEdit={vi.fn()} onClose={vi.fn()} />
     </QueryClientProvider>,
   );
 }
@@ -114,4 +110,26 @@ it("refreshes the list and lets the customer recover from a partial default chan
   expect(
     within(office).getByRole("button", { name: translate("en", "addr.make_default") }),
   ).toBeEnabled();
+});
+
+it("keeps the customer's own label and never rewrites an older one-line address", async () => {
+  const { addressType, addressTypeLabel, composeAddress, splitAddress, addressLabelFor } =
+    await import("@/lib/domain/address");
+  const t = (key: Parameters<typeof translate>[1]) => translate("en", key);
+  expect(addressTypeLabel("Office", t)).toBe("Office");
+  expect(addressType("အိမ်")).toBe("home");
+  expect(addressLabelFor("other", "  Shop ")).toBe("Shop");
+  expect(addressLabelFor("other", "")).toBeNull();
+  expect(addressLabelFor("family", "ignored")).toBe("Family");
+  const old = "No. 14, Hinthakone Ward, Bago";
+  expect(splitAddress(old)).toEqual({ street: old, ward: "", note: "" });
+  expect(composeAddress(splitAddress(old))).toBe(old);
+  const parts = { street: "No. 15, Shwemawdaw Road", ward: "Hinthakone Ward", note: "Green door" };
+  const saved = composeAddress(parts);
+  expect(splitAddress(saved)).toEqual(parts);
+  expect(splitAddress(composeAddress({ ...parts, ward: "" }))).toEqual({ ...parts, ward: "" });
+  // Any text the form did not write stays whole, so opening and saving it changes nothing.
+  for (const text of ["a\nb\nc", "a\nb\nc\nd", "a\n\n(x)", "line (not a note)"]) {
+    expect(composeAddress(splitAddress(text))).toBe(text);
+  }
 });

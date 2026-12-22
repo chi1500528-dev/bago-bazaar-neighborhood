@@ -22,6 +22,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as MerchantRouteImport } from './routes/merchant'
 import { Route as MessagesRouteImport } from './routes/messages'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SearchRouteImport } from './routes/search'
@@ -104,6 +105,11 @@ const MerchantRoute = MerchantRouteImport.update({
 const MessagesRoute = MessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -211,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/help': typeof HelpRoute
   '/merchant': typeof MerchantRoute
   '/messages': typeof MessagesRoute
+  '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
@@ -244,6 +251,7 @@ export interface FileRoutesByTo {
   '/help': typeof HelpRoute
   '/merchant': typeof MerchantRoute
   '/messages': typeof MessagesRoute
+  '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
@@ -278,6 +286,7 @@ export interface FileRoutesById {
   '/help': typeof HelpRoute
   '/merchant': typeof MerchantRoute
   '/messages': typeof MessagesRoute
+  '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
@@ -313,6 +322,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/merchant'
     | '/messages'
+    | '/notifications'
     | '/privacy'
     | '/reset-password'
     | '/search'
@@ -346,6 +356,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/merchant'
     | '/messages'
+    | '/notifications'
     | '/privacy'
     | '/reset-password'
     | '/search'
@@ -379,6 +390,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/merchant'
     | '/messages'
+    | '/notifications'
     | '/privacy'
     | '/reset-password'
     | '/search'
@@ -413,6 +425,7 @@ export interface RootRouteChildren {
   HelpRoute: typeof HelpRoute
   MerchantRoute: typeof MerchantRoute
   MessagesRoute: typeof MessagesRoute
+  NotificationsRoute: typeof NotificationsRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SearchRoute: typeof SearchRoute
@@ -524,6 +537,13 @@ declare module '@tanstack/react-router' {
       path: '/messages'
       fullPath: '/messages'
       preLoaderRoute: typeof MessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -669,6 +689,7 @@ const rootRouteChildren: RootRouteChildren = {
   HelpRoute: HelpRoute,
   MerchantRoute: MerchantRoute,
   MessagesRoute: MessagesRoute,
+  NotificationsRoute: NotificationsRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SearchRoute: SearchRoute,

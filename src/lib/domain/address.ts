@@ -14,7 +14,7 @@ const SAVED: Record<Exclude<AddressType, "other">, string> = {
 };
 const WORDS: Record<Exclude<AddressType, "other">, readonly string[]> = {
   home: ["home", "အိမ်"],
-  work: ["work", "office", "အလုပ်", "ရုံး"],
+  work: ["work", "အလုပ်"],
   family: ["family", "မိဘအိမ်"],
 };
 
