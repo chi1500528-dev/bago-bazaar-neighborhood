@@ -1,97 +1,102 @@
-# Home and Marketplace navigation redesign
+# Home, navigation, product cards, Categories and Saved redesign
 
-Scope: the Marketplace Home page, the shared Marketplace header, bottom bar and desktop footer. Nothing else is redesigned. No database, SQL, policy, permission, checkout, Guest Checkout, pricing or stock change. Nothing is published or deployed.
+Scope: Marketplace Home, the shared Marketplace header, bottom bar and desktop footer, one shared compact product card on every full customer product grid, the Categories directory, Category Detail and the Saved page. Search and public Shop Detail change only their product grids. No database, SQL, policy, permission, checkout, Guest Checkout, pricing, stock, Messages, POS, Reports or workspace change. Nothing is published or deployed.
 
 ## What I confirmed in the current code and data
 
-- Home (`/`) today: phones show the four shortcut tabs, the banner and shop-grouped cards; desktop shows the category row above the banner, then shop cards. Phone and desktop are two separate trees switched in JavaScript at 768 px.
-- The Shops page is Home with `?tab=shops` (All / Featured / Following). Categories is `/categories`. Saved is `/wishlist`.
-- The bottom bar is the floating four-icon pill: Home, Chat, Cart, Orders. It is hidden on a loaded product page and while a chat conversation is open.
-- Phone header shows only Workspace and Account. Desktop header order is Logo, Shops, search, [Orders, Saved, Cart], Chat, Workspace, Account. There is no Categories button.
-- The footer has an Account & Settings link and a three-column left-aligned layout.
-- Marketplace taxonomy (read-only check of the live data): 29 main categories, 13 subcategories. Only four main categories have subcategories: Food (Myanmar Food, Rice & Curry, Snacks, Drinks), Groceries (4), Fashion (4), Phones (1).
-- 8 public products exist right now: 4 in Baby, 1 in Food, 3 with no Marketplace category.
-- The public product query already supports category filtering, visibility rules and paging before the page limit.
+- Home (`/`): phones show four shortcut tabs, the banner and shop-grouped cards; desktop shows the category row above the banner, then shop cards. Two separate trees switched in JavaScript at 768 px.
+- Shops is Home with `?tab=shops` (All / Featured / Following). Saved is `/wishlist` (and `?tab=saved`).
+- Bottom bar: floating four-icon pill (Home, Chat, Cart, Orders), hidden on a loaded product page and an open chat conversation.
+- Phone header shows only Workspace and Account. Desktop order is Logo, Shops, search, [Orders, Saved, Cart], Chat, Workspace, Account; no Categories button.
+- Categories (`/categories`) is a category rail plus shop cards; `?category=<slug>` selects one, and old `/c/<slug>` links redirect there.
+- The full product card is used in three places: Search and public Shop Detail (shared product browser) and Saved. The shop-card product strips use their own small tiles.
+- Saved shows a title, a separate count line and Clear all; all saved products of the account are loaded at once.
+- Live data (read-only): 29 main categories, 13 subcategories under four of them: Food 4, Groceries 4, Fashion 4, Phones 1. All 29 main categories have the approved round thumbnail. Only 2 of the 13 subcategories have an image (Myanmar Food, Mobile Phones); the other 11 have none.
+- 8 public products today: 4 in Baby, 1 in Food, 3 without a Marketplace category.
 
 ## Layout rule for devices
 
-- App-style (bottom bar, compact header, no green footer): every phone and tablet, including touch tablets in landscape up to 1279 px wide.
-- Desktop style (horizontal header, green footer, no bottom bar): 1024 px and wider with a mouse/trackpad, and everything from 1280 px.
-- One fluid page for all sizes, replacing the two separate Home trees.
+- App-style (bottom bar, compact header, no green footer): phones and tablets, including touch tablets in landscape up to 1279 px.
+- Desktop style: 1024 px and wider with a mouse or trackpad, and everything from 1280 px.
+- One fluid page per screen; no fixed 390 or 1440 layouts.
 
 ```text
-Phone / tablet                      Laptop / desktop
-[Logo        Saved Orders WS Acct]  [Logo Shops Categories [  search  ] (Saved Cart Orders Chat) WS Acct]
-[ search ............... filter ]   [ compact banner ]
-[ compact banner ]                  [ All  o  o  o  o  o  o  o  o   > ]
-[ All  o  o  o  o  -> ]             [ All | chip | chip | chip ]   (only when real subcategories)
-[ All | chip | chip -> ]            [ card card card card card ]
-[ card ][ card ]                    [ green compact footer ]
+Phone / tablet                        Laptop / desktop
+[Logo          Saved Orders WS Acct]  [Logo Shops Categories [ search ] (Saved Cart Orders Chat) WS Acct]
+[ search ................ filter ]    [ page content ]
+[ page content ]                      [ compact green footer ]
 [ Home Shops Cart Chat Categories ]
+
+Category Detail on phone / tablet:  [<  Category name   Saved Orders WS Acct]
 ```
 
 ## Steps
 
-1. Phone and tablet header
-   - Logo left; Saved (with count), Orders, Workspace, Account right, using the existing approved icons, 44 px tap areas, no backing circles.
-   - Workspace keeps its current rule: hidden for guests and customer-only accounts; same menu and destinations.
-   - Saved count stays hidden for guests, while loading and at zero. Guest Account keeps its current sign-in menu.
-   - Compact rounded search with the existing filter sheet under the logo row on Home (and Categories, as today).
-   - Remove the four shortcut tabs from Home, Shops and Categories. The pages and the `?tab=saved` address keep working.
+1. Shared headers and bottom bar
+   - Phone/tablet header: logo left; Saved (count), Orders, Workspace, Account right; existing icons, 44 px tap areas, no backing circles. Rounded search with the existing filter under it on Home, Categories, Category Detail and Saved (each with its own scope, below).
+   - Workspace keeps its rule: hidden for guests and customer-only accounts. Guest Account keeps its sign-in menu. Saved count hidden for guests, while loading and at zero.
+   - Remove the four shortcut tabs. Their pages and addresses keep working.
+   - Bottom bar: full-width fixed, five labelled tabs in order Home (`/`), Shops (`/?tab=shops`), Cart, Chat (`/messages`), Categories; green active state; Cart and unread Chat counts; safe-area padding and matching page clearance. Still hidden on the full product page and an open conversation; cart/checkout action bars stay above it.
+   - Desktop header: Logo, Shops, Categories, flexible search with filter, one compact group Saved / Cart / Orders / Chat, then Workspace and Account. Counts, destinations, role rules and sticky behaviour unchanged.
+   - Desktop footer: compact green; logo directly on green with a shortened description (left); About, Contact, Help/FAQ (center); Terms, Privacy, Register as a merchant (right); thin divider, centered copyright. Only the Account & Settings link is removed.
 
-2. Bottom bar
-   - Full-width fixed bar, five tabs in order: Home, Shops, Cart, Chat, Categories, with short Myanmar/English labels and green active state.
-   - Home → `/`; Shops → `/?tab=shops`; Cart → `/cart`; Chat → `/messages`; Categories → `/categories`.
-   - Cart count and unread Chat count kept. Safe-area padding; page content gets matching bottom clearance.
-   - Keep the exceptions: hidden on the full product page and on an open chat conversation; checkout and cart action bars sit above it as now.
+2. Shared compact product card
+   - Thin border, rounded corners, square inset image (real photo, existing fallback), heart top-right with no circle (filled green when saved; same instant save and rollback), discount and out-of-stock badges only when true.
+   - Shop icon + shop name, product name and green price each on one line with ellipsis; full names kept in accessible labels and tooltips. The original price sits on the price line, so heights never change.
+   - Full-width green pill Add to Cart at the same level in every card, 44 px touch area, disabled when out of stock. Existing cart logic and Quick View hook unchanged.
+   - Grid: 2 columns on phones, 3–4 on tablets, 5 at 1440 px, more when wider; fixed track sizes so one or two results keep normal width from the left.
+   - Used on: Home (incl. category-filtered), Search results, Category Detail, Saved (page and `?tab=saved`), public Shop Detail (no shop line; Quick View kept).
+   - Not used on: Shop Card product strips (Shops, Featured, Following), Cart, Orders, POS, Merchant Products.
+   - Audit result: no other full customer product grid is in use; an unused category rail component still references the old card and will follow the shared card.
 
-3. Desktop header
-   - Order: Logo, Shops, Categories (opens the Categories page), flexible search with filter, one compact group Saved / Cart / Orders / Chat, then Workspace and Account.
-   - Counts, destinations, role visibility and sticky behaviour unchanged.
+3. Home
+   - Order: banner (same artwork, animation, headline and button; compact height) → main category bar → subcategory text chips (conditional) → product grid.
+   - Category bar: All first and selected, real main categories with round thumbnails and label below, green ring on selection, horizontal scroll, end arrow on desktop. Selection filters Home in place and is kept in the address (`/?category=food&sub=…`).
+   - Text chips only when the selected category has real subcategories; first chip All; reset on parent change.
+   - Shop-grouped cards leave Home only. Paged real products, existing loading, error and empty states. The desktop Promotions strip stays below the grid when an active promotion exists.
 
-4. Home content
-   - Order on every device: banner → main category bar → subcategory chips (conditional) → product grid.
-   - Banner: same artwork, animation, headline and button; only its height is made compact.
-   - Category bar: All first and selected by default, then the real main categories with the approved round thumbnails and label below; green ring on the selected one; horizontal scroll; end arrow on desktop.
-   - Selecting a category filters Home in place and is kept in the address (`/?category=food`), so Back and reload keep it.
-   - Subcategory chips appear only when the selected main category has real Marketplace subcategories; first chip is All; changing the main category resets it.
-   - Shop-grouped cards leave Home only. Shops, Featured, Following and Saved views are untouched.
-   - The existing desktop Promotions strip stays below the grid, shown only when an active promotion exists.
+4. Categories directory (`/categories`)
+   - Compact grid of the real main categories: round image left, name right, equal heights; 2 per row on phones, more columns when wider. No All tile, no shop or product feed.
+   - Search field filters category names in both languages on the page, with a "no match" state.
+   - Selecting a card opens Category Detail.
 
-5. Product grid and card
-   - Real public products from all eligible shops, newest first, loaded in pages with the existing "More" button, loading, error and empty states.
-   - Columns: 2 on phones, 3–4 on tablets, 5 at 1440 px, 6+ on wider screens. Fixed track sizes, so one or two results keep normal card size from the left.
-   - New compact Home card: thin border, rounded, square inset image (real photo, existing fallback), heart top-right without a circle (same instant save and rollback), discount and out-of-stock badges only when true.
-   - Shop icon + shop name on one line, product name on one line, green price on one line, each with ellipsis; full names kept in accessible labels and tooltips. The original price sits on the price line so heights never change.
-   - Full-width green pill Add to Cart pinned at the same level, 44 px touch area, disabled for out-of-stock. Image/name → product page; shop name → shop page.
-   - Search, Shop pages, Categories and Saved keep their current cards.
+5. Category Detail (`/categories?category=<slug>`, so existing deep links and `/c/<slug>` redirects keep working)
+   - Phone/tablet header: Back arrow + category name in place of the logo, same header actions; Back returns to the directory. Desktop: global header unchanged, compact Back + title in the page.
+   - Search and filter act inside the category. No banner.
+   - "Subcategories" heading with "View all (N)" and chevron, N from real data. Collapsed: horizontal round tiles with names, All first, green ring. Expanded: the compact card grid replaces the row; collapsing keeps the selection. Section omitted when the category has none.
+   - Real product count and Sort (existing options) above the shared grid.
+   - Category, subcategory, search, filters and sort live in the address; the expanded state and scroll are restored when returning from a product.
+   - An old link to a subcategory opens its main category with that subcategory selected.
 
-6. Desktop footer
-   - Compact green footer: logo directly on green with a shortened description (left); About, Contact, Help/FAQ (center); Terms, Privacy, Register as a merchant (right); thin divider and centered copyright.
-   - Remove only the Account & Settings link. Not shown on phones and tablets.
+6. Saved (`/wishlist`)
+   - Search field filters this account's saved products by product or shop name on the page; it never opens Marketplace Search.
+   - One heading row: "Saved products (N)" left, small Clear all right. The separate count line is removed.
+   - Shared card with filled green heart; removal updates the grid and Saved badge at once, restored on failure. Out-of-stock items stay with purchase disabled.
+   - Clear all confirmation, empty state, guest sign-in, data and query keys unchanged.
 
-7. Checks
-   - Screens at 320, 360, 390, 768, 1024, 1280, 1440 and 1920 px in Myanmar and English, light and dark.
-   - Guest, customer and merchant header visibility; Saved and Cart counts; category and subcategory filtering; one-line card labels; equal card heights; bottom-bar clearance; open chat and product page exceptions.
-   - Signed-in checks use stubbed sessions and read-only live data; no orders, saves or database writes.
-   - Not possible from here: real Android WebView and physical tablet checks; I will say so.
+7. Search and public Shop Detail
+   - Only the product grid switches to the shared card. Shop results on Search, filters, sort, shop cover, Follow, Chat, hours, delivery/pickup, map and shop category buttons are untouched.
+
+8. Checks
+   - 320, 360, 390, 768, 1024, 1280, 1440, 1920 px; Myanmar and English; light and dark.
+   - Guest / customer / merchant header visibility; Saved and Cart counts; Home category and chip filtering; directory → detail → Back; expand/collapse and filtering; return from a product; Saved search, removal and count; Search and Shop Detail cards with Quick View; Shop Card strips unchanged; bottom-bar clearance and full-screen exceptions.
+   - Signed-in checks use stubbed sessions and read-only live data; no saves, orders or writes to the live database.
+   - Not possible from here: real Android app and physical tablet checks.
 
 ## Data limits I will report, not work around
 
-- Subcategory chips can only appear for Food, Groceries, Fashion and Phones. The chip names come from the real data, so they differ from the Stitch examples (no "salads").
-- With 8 public products, most categories will show the existing empty state. The 3 products without a Marketplace category appear only under All.
+- Subcategories exist only for Food, Groceries, Fashion and Phones; names are the real ones, not the Stitch examples.
+- 11 of 13 subcategories have no image. Their round tile will show the existing neutral category icon until an image is uploaded in Admin. I will not generate or borrow images.
+- With 8 public products, most categories show the existing empty state. The 3 uncategorised products appear only under All on Home.
 
 ## Technical details
 
-- `src/lib/domain/mobile-home.ts`: add optional `category` and `sub` slugs to Home search; pure helper that maps a selection to category IDs (main = itself + children, sub = that child), with a test.
-- `src/lib/catalog.ts`: optional page size on `catalogQuery`; Home uses 30. Reuses existing visibility filters and stable ordering.
-- `src/routes/index.tsx`: one responsive Home; loader pre-fills categories, banner and the first product page instead of the discover shop feed.
-- New `home-category-bar.tsx` and `home-product-card.tsx`; `mobile-home.tsx` keeps the Shops/Featured/Following/Saved views and Quick View for them.
-- `shell.tsx`, `desktop-tools.tsx`, `styles.css`: headers, five-tab `BottomNav`, footer; one custom breakpoint variant for the app/desktop switch, applied to the shell, bottom clearance and the phone chat rule. `mobile-shortcuts.tsx` and its test are removed.
-- `dict.ts`: shortened footer description and any missing short labels, both languages.
-- Update affected tests, `AGENTS.md` (Home/navigation rules replaced by this decision) and `roadmap.md`.
-
-## Optional ideas (not included)
-
-- Use the new compact product card on Search, Shop, Categories and Saved too.
-- Use the Home product page size on Search for even rows.
+- `src/components/site/cards.tsx`: `ProductCard` restyled as the single shared card (`hideShop`, `onOpen` kept); shared grid class in `styles.css`. `shop-feed-card.tsx` tiles untouched.
+- `src/lib/domain/mobile-home.ts` + new pure helper for category selection → category IDs (main = itself + children, sub = that child), with tests; Home search gains optional `category` / `sub`.
+- `src/lib/catalog.ts`: optional page size (30 on Home and Category Detail) and a head-only exact count using the same filters.
+- `src/routes/index.tsx`: one responsive Home; loader pre-fills categories, banner and first product page.
+- `src/routes/categories.tsx`: directory when no `category`, detail otherwise; search params `category`, `sub`, `q`, `filters`, `sort` (all optional); reuses `catalogQuery`, the filter sheet and sort control. `categoryShopFeedQuery` stays in place, unused.
+- `wishlist-content.tsx`: heading row, local search, shared grid.
+- `shell.tsx`, `desktop-tools.tsx`, `styles.css`: headers (page-supplied Back/title slot and search scope), five-tab `BottomNav`, footer; one custom breakpoint variant for the app/desktop switch, applied to shell, bottom clearance and the phone chat rule. `mobile-shortcuts.tsx` and its test removed.
+- `dict.ts`: new short labels (Subcategories, View all (N), Show less, item count, category/saved search placeholders, shortened footer text) in both languages.
+- Update affected tests, `AGENTS.md`, `roadmap.md`.
