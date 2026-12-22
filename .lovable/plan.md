@@ -30,7 +30,7 @@ Follower count
 Shop Detail
 - Phone/tablet: compact Back (to the originating list, fallback Shops) and Cart bar with the real count; the five bottom tabs stay visible with Shops active. Desktop keeps header and footer.
 - Compact cover, shared identity, real township, product count and delivery/pickup eligibility; Follow and Chat side by side with today's sign-in rules.
-- "Shop information" as one expandable section, closed by default, holding the real description, address, phone, hours, delivery and pickup notes and the existing map. Nothing invented; empty items are omitted.
+- "Shop information" as one expandable section, closed by default, holding the real description, address, phone, hours, delivery and pickup notes and the existing map. Nothing invented.
 - One row with in-shop search, Filter and Sort, then the shop's own category chips from All (real count), scoped to this shop. Grid, Save, stock, cart and Quick View unchanged.
 
 Search and Filter
@@ -76,7 +76,7 @@ Authentication
 
 ## Limits I already know
 
-- The real Android app cannot be run here; it will be reported as not tested.
+- The real Android app cannot be run here: reported as not tested.
 - Signed-in screens, active orders and featured shops are checked with stubbed data, not a real account.
 - Follower counts are omitted; the count draft waits for your review.
 
