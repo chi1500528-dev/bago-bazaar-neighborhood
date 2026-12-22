@@ -62,7 +62,7 @@ export function InventoryScreen<
                       </>
                     )}
                   </p>
-                  {p.is_active && p.price <= 0 && (
+                  {price && p.is_active && p.price <= 0 && (
                     <p className="text-xs text-destructive">{t("merchant.zero_notice")}</p>
                   )}
                 </div>

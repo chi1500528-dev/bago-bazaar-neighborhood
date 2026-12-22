@@ -1,3 +1,4 @@
+import { staffWrite, type StaffScope } from "@/lib/staff-workspace";
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -45,13 +46,15 @@ export function StockActions({
   shopId,
   onChanged,
   compact = false,
+  staff,
   onEdit,
 }: {
   product: P;
   shopId: string;
   onChanged?: () => void;
   compact?: boolean;
-  onEdit?: () => void;
+  staff?: StaffScope | undefined;
+  onEdit?: (() => void) | undefined;
 }) {
   const { t, lang, session } = useApp();
   const accountId = session?.user.id;
@@ -59,34 +62,54 @@ export function StockActions({
     accountId && `bm.stock-receive.v1:${JSON.stringify([accountId, shopId, product.id])}`;
   const [mode, setMode] = useState<"receive" | "adjust" | "cost" | null>(null);
   const cost = useQuery({
+    enabled: !staff,
     queryKey: ["product-cost", product.id],
     queryFn: () => stock.cost(product.id),
   });
   const c = cost.data?.data;
+  if (staff && !staff.shop.tools.includes("stock"))
+    return onEdit ? (
+      <Button variant="outline" onClick={onEdit}>
+        <Pencil />
+        {t("common.edit")}
+      </Button>
+    ) : null;
   return (
     <div className={compact ? "w-full space-y-2" : "space-y-4 border-y py-4"}>
-      <div className={compact ? "hidden" : "flex flex-wrap items-baseline justify-between gap-2"}>
-        <p className="text-sm">
-          {t("merchant.stock")}: <b className="tabular-nums">{product.stock}</b>
-        </p>
-        <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-          {t("stk.cost_now")}: {c == null ? t("stk.cost_unknown") : formatMMK(c, lang)}
-        </p>
-      </div>
+      {!staff && (
+        <div className={compact ? "hidden" : "flex flex-wrap items-baseline justify-between gap-2"}>
+          <p className="text-sm">
+            {t("merchant.stock")}: <b className="tabular-nums">{product.stock}</b>
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+            {t("stk.cost_now")}: {c == null ? t("stk.cost_unknown") : formatMMK(c, lang)}
+          </p>
+        </div>
+      )}
       {compact ? (
         <div className="flex items-center justify-end gap-1">
-          <Button className="hidden xl:flex min-h-11 px-2" variant="outline" onClick={onEdit}>
-            <Pencil />
-            {t("common.edit")}
-          </Button>
-          <Button
-            className="hidden xl:flex min-h-11 px-2"
-            variant="outline"
-            onClick={() => setMode("receive")}
-          >
-            <PackagePlus />
-            {t("stk.receive")}
-          </Button>
+          {onEdit && (
+            <>
+              {" "}
+              <Button className="hidden xl:flex min-h-11 px-2" variant="outline" onClick={onEdit}>
+                <Pencil />
+                {t("common.edit")}
+              </Button>
+            </>
+          )}
+          {!staff && (
+            <>
+              {" "}
+              <Button
+                className="hidden xl:flex min-h-11 px-2"
+                variant="outline"
+                onClick={() => setMode("receive")}
+              >
+                <PackagePlus />
+                {t("stk.receive")}
+              </Button>
+            </>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -99,22 +122,40 @@ export function StockActions({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem className="min-h-11 xl:hidden" onSelect={() => onEdit?.()}>
-                <Pencil />
-                {t("common.edit")}
-              </DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11 xl:hidden" onSelect={() => setMode("receive")}>
-                <PackagePlus />
-                {t("stk.receive")}
-              </DropdownMenuItem>
+              {onEdit && (
+                <>
+                  {" "}
+                  <DropdownMenuItem className="min-h-11 xl:hidden" onSelect={() => onEdit?.()}>
+                    <Pencil />
+                    {t("common.edit")}
+                  </DropdownMenuItem>
+                </>
+              )}
+              {!staff && (
+                <>
+                  {" "}
+                  <DropdownMenuItem
+                    className="min-h-11 xl:hidden"
+                    onSelect={() => setMode("receive")}
+                  >
+                    <PackagePlus />
+                    {t("stk.receive")}
+                  </DropdownMenuItem>
+                </>
+              )}
               <DropdownMenuItem className="min-h-11" onSelect={() => setMode("adjust")}>
                 <ClipboardCheck />
                 {t("stk.adjust")}
               </DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11" onSelect={() => setMode("cost")}>
-                <Pencil />
-                {t("stk.set_cost")}
-              </DropdownMenuItem>
+              {!staff && (
+                <>
+                  {" "}
+                  <DropdownMenuItem className="min-h-11" onSelect={() => setMode("cost")}>
+                    <Pencil />
+                    {t("stk.set_cost")}
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -177,6 +218,7 @@ export function StockActions({
           )}
           {mode === "adjust" && (
             <AdjustForm
+              staff={staff}
               product={product}
               onDone={() => {
                 setMode(null);
@@ -421,12 +463,20 @@ function ReceiveForm({
   );
 }
 
-function AdjustForm({ product, onDone }: { product: P; onDone: () => void }) {
+function AdjustForm({
+  staff,
+  product,
+  onDone,
+}: {
+  staff?: StaffScope | undefined;
+  product: P;
+  onDone: () => void;
+}) {
   const { t } = useApp();
   const done = useDone();
   const [f, setF] = useState<{ count: string; reason: AdjustReason | ""; note: string }>({
     count: "",
-    reason: "",
+    reason: staff ? "count_correction" : "",
     note: "",
   });
   const key = useRef(newStockKey());
@@ -441,13 +491,23 @@ function AdjustForm({ product, onDone }: { product: P; onDone: () => void }) {
       return;
     }
     setBusy(true);
-    const { error } = await stock.adjust(
-      product.id,
-      Number(f.count),
-      f.reason as AdjustReason,
-      f.note.trim(),
-      key.current,
-    );
+    const { error } = staff
+      ? await staffWrite(staff, "count", {
+          id: product.id,
+          quantity: Number(f.count),
+          expected: product.stock,
+          note: f.note.trim(),
+          key: key.current,
+        })
+          .then(() => ({ error: null }))
+          .catch(() => ({ error: new Error() }))
+      : await stock.adjust(
+          product.id,
+          Number(f.count),
+          f.reason as AdjustReason,
+          f.note.trim(),
+          key.current,
+        );
     setBusy(false);
     if (error) {
       toast.error(errText(t, error.message));
@@ -477,7 +537,7 @@ function AdjustForm({ product, onDone }: { product: P; onDone: () => void }) {
       <div className="space-y-1.5">
         <Label>{t("stk.reason")}</Label>
         <div className="flex flex-wrap gap-2">
-          {ADJUST_REASONS.map((r) => (
+          {ADJUST_REASONS.filter((r) => !staff || r === "count_correction").map((r) => (
             <Button
               variant="outline"
               key={r}

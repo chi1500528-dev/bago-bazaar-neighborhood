@@ -1,3 +1,4 @@
+import { staffUnreadKey, workspace, type StaffScope } from "@/lib/staff-workspace";
 import { ShopBubble } from "./shop-parts";
 import { ShoppingIcon } from "./shopping-icon";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -66,6 +67,7 @@ const POLL = 4000; // Same-origin Supabase relay does not carry Realtime sockets
 
 type ProductRef = { id: string; name: string };
 type ThreadProps = {
+  staff?: StaffScope | undefined;
   conversationId: string;
   side: ChatSide;
   shopId: string;
@@ -129,6 +131,7 @@ export function ChatThread(props: ThreadProps) {
 }
 
 function Thread({
+  staff,
   scope,
   token,
   conversationId,
@@ -158,7 +161,10 @@ function Thread({
   const history = useChatPages(
     key,
     messageCursor,
-    (request, signal) => getMessagePage(token, conversationId, request, signal),
+    (request, signal) =>
+      staff
+        ? workspace<Message[]>(staff, "messages", { id: conversationId, ...request })
+        : getMessagePage(token, conversationId, request, signal),
     POLL,
   );
   const rows = mergeChatRows(messageCursor, history.records, confirmed);
@@ -207,11 +213,17 @@ function Thread({
     )
       return;
     reading.current = true;
-    void advanceChatRead(scope, token, conversationId, lastTimestamp)
+    void (
+      staff
+        ? workspace(staff, "flag", { id: conversationId, read_at: lastTimestamp })
+        : advanceChatRead(scope, token, conversationId, lastTimestamp)
+    )
       .then(() => {
         readThrough.current = lastTimestamp;
         onRead?.(lastTimestamp);
-        void recordNotificationRead(qc, scope.account, conversationId, scope.side, lastTimestamp);
+        if (staff) void qc.invalidateQueries({ queryKey: staffUnreadKey(staff) });
+        else
+          void recordNotificationRead(qc, scope.account, conversationId, scope.side, lastTimestamp);
       })
       .catch(() => {
         /* Keep unread state until the server acknowledges the update. */
@@ -220,6 +232,7 @@ function Thread({
         reading.current = false;
       });
   }, [
+    staff,
     atBottom,
     visible,
     lastTimestamp,
@@ -257,7 +270,15 @@ function Thread({
     keepIntent(storageKey, intent);
     setDelivery("sending");
     try {
-      const result = await deliverMessage(scope, token, conversationId, intent);
+      const result = staff
+        ? await workspace<Message>(staff, "send", {
+            id: conversationId,
+            body: intent.body,
+            key: intent.id,
+          })
+            .then((message) => ({ status: "sent" as const, message }))
+            .catch(() => ({ status: "unconfirmed" as const }))
+        : await deliverMessage(scope, token, conversationId, intent);
       setDelivery(result.status);
       if (result.status === "unconfirmed") return;
       keepIntent(storageKey, null);
@@ -269,7 +290,10 @@ function Thread({
         setAttach(null);
         void qc.invalidateQueries({ queryKey: key, exact: true });
         void qc.invalidateQueries({ queryKey: inboxKey(scope), exact: true });
-        void qc.invalidateQueries({ queryKey: ["notify-feed", scope.account], exact: true });
+        void qc.invalidateQueries({
+          queryKey: staff ? staffUnreadKey(staff) : ["notify-feed", scope.account],
+          exact: true,
+        });
       }
     } finally {
       sending.current = false;
@@ -409,7 +433,7 @@ function Thread({
             )}
           </p>
         )}
-        {scope.side === "shop" && (
+        {!staff && scope.side === "shop" && (
           <QuickReplies
             shopId={scope.shopId}
             token={token}
@@ -586,14 +610,40 @@ function ShopChat({
   );
 }
 
-export function ChatInbox({ side, shopId }: { side: ChatSide; shopId?: string }) {
+export function ChatInbox({
+  staff,
+  side,
+  shopId,
+}: {
+  staff?: StaffScope;
+  side: ChatSide;
+  shopId?: string;
+}) {
   const { session } = useApp();
   if (!session || (side === "shop" && !shopId)) return null;
   const scope = { account: session.user.id, side, shopId: shopId ?? "" };
-  return <Inbox key={JSON.stringify(inboxKey(scope))} scope={scope} token={session.access_token} />;
+  return (
+    <Inbox
+      staff={staff}
+      key={JSON.stringify(inboxKey(scope))}
+      scope={scope}
+      token={session.access_token}
+    />
+  );
 }
 
-function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
+function Inbox({
+  staff,
+  scope,
+  token,
+}: {
+  staff: StaffScope | undefined;
+  scope: ChatScope;
+  token: string;
+}) {
+  const stateKey = staff
+    ? [...chatStatesKey(scope.account), staff.shop.membership]
+    : chatStatesKey(scope.account);
   const { t, lang } = useApp();
   const qc = useQueryClient();
   const [selected, setSelected] = useState<Conversation | null>(null);
@@ -608,13 +658,19 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
   const list = useChatPages(
     inboxKey(scope),
     conversationCursor,
-    (request, signal) => getConversationPage(token, scope, request, signal),
+    (request, signal) =>
+      staff
+        ? workspace<Conversation[]>(staff, "inbox", request)
+        : getConversationPage(token, scope, request, signal),
     POLL * 2,
   );
   // Pin and archive need the chat-management tables; without them the inbox still works.
   const states = useQuery({
-    queryKey: chatStatesKey(scope.account),
-    queryFn: () => getChatStates(token, scope.account),
+    queryKey: stateKey,
+    queryFn: () =>
+      staff
+        ? workspace<Awaited<ReturnType<typeof getChatStates>>>(staff, "states")
+        : getChatStates(token, scope.account),
     staleTime: 60_000,
     retry: false,
   });
@@ -627,7 +683,10 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
   const kept = useQuery({
     queryKey: [...inboxKey(scope), "flagged", flagged.join(",")],
     enabled: flagged.length > 0,
-    queryFn: () => getConversationsByIds(token, scope, flagged),
+    queryFn: () =>
+      staff
+        ? workspace<Conversation[]>(staff, "inbox", { ids: flagged })
+        : getConversationsByIds(token, scope, flagged),
     refetchInterval: POLL * 4,
     retry: false,
   });
@@ -748,27 +807,36 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
   const setFlag = (row: Conversation, patch: Parameters<typeof setChatState>[4]) =>
     attempt(async () => {
       const saved = states.data?.find((state) => state.conversation_id === row.id);
-      await setChatState(token, scope.account, saved, row.id, patch);
-      await qc.invalidateQueries({ queryKey: chatStatesKey(scope.account), exact: true });
+      if (staff) await workspace(staff, "flag", { id: row.id, ...patch });
+      else await setChatState(token, scope.account, saved, row.id, patch);
+      if (staff && "archived_at" in patch)
+        void qc.invalidateQueries({ queryKey: staffUnreadKey(staff) });
+      await qc.invalidateQueries({ queryKey: stateKey, exact: true });
       if (patch.archived_at && selectedId === row.id) setSelected(null);
     });
   const refreshUnread = () =>
     Promise.all([
       qc.invalidateQueries({ queryKey: inboxKey(scope) }),
-      qc.invalidateQueries({ queryKey: ["notify-feed", scope.account], exact: true }),
+      qc.invalidateQueries({
+        queryKey: staff ? staffUnreadKey(staff) : ["notify-feed", scope.account],
+        exact: true,
+      }),
     ]);
   const markUnread = (row: Conversation) =>
     attempt(async () => {
-      await markChatUnread(scope, token, row.id);
+      if (staff) await workspace(staff, "flag", { id: row.id, read_at: "epoch" });
+      else await markChatUnread(scope, token, row.id);
       if (selectedId === row.id) setSelected(null);
       setRead((marks) => ({ ...marks, [row.id]: UNREAD_MARKER }));
       await refreshUnread();
     });
   const markRead = (row: Conversation) =>
     attempt(async () => {
-      await advanceChatRead(scope, token, row.id, row.last_message_at);
+      if (staff) await workspace(staff, "flag", { id: row.id, read_at: row.last_message_at });
+      else await advanceChatRead(scope, token, row.id, row.last_message_at);
       setRead((marks) => ({ ...marks, [row.id]: row.last_message_at }));
-      void recordNotificationRead(qc, scope.account, row.id, scope.side, row.last_message_at);
+      if (staff) void qc.invalidateQueries({ queryKey: staffUnreadKey(staff) });
+      else void recordNotificationRead(qc, scope.account, row.id, scope.side, row.last_message_at);
     });
 
   const menu = (row: Conversation, className?: string) => {
@@ -1010,7 +1078,8 @@ function Inbox({ scope, token }: { scope: ChatScope; token: string }) {
           <ChatThread
             conversationId={current.id}
             side={scope.side}
-            shopId={current.shop_id}
+            staff={staff}
+            shopId={staff ? scope.shopId : current.shop_id}
             onRead={(at) => setRead((currentRead) => ({ ...currentRead, [current.id]: at }))}
           />
         </>

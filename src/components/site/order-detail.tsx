@@ -1,4 +1,5 @@
-import {orderTime} from "@/lib/order-events";
+import { workspace, staffWrite, type StaffScope } from "@/lib/staff-workspace";
+import { orderTime } from "@/lib/order-events";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -29,6 +30,7 @@ import {
 export function OrderDetail({
   id,
   as,
+  staff,
   merchantShopId,
   onMutationStateChange,
   embedded = false,
@@ -37,6 +39,7 @@ export function OrderDetail({
 }: {
   id: string;
   as: "customer" | "merchant" | "admin";
+  staff?: StaffScope | undefined;
   merchantShopId?: string;
   onMutationStateChange?: (busy: boolean) => void;
   /** Shown beside its list: no Back arrow, and the two info cards stack. */
@@ -68,6 +71,7 @@ export function OrderDetail({
     // A customer's remembered copy can be minutes old; always re-read it on open.
     ...(isCustomer ? { refetchOnMount: "always" as const } : {}),
     queryFn: async () => {
+      if (staff) return workspace<NonNullable<typeof data>>(staff, "detail", { id });
       let order = supabase
         .from("orders")
         .select(
@@ -116,7 +120,9 @@ export function OrderDetail({
     );
   const status = o.status as OrderStatus;
   const next = !isCustomer
-    ? merchantNextStatuses(status, o.delivery_method)
+    ? merchantNextStatuses(status, o.delivery_method).filter(
+        (x) => !staff || (staff.shop.tools.includes("manage") && x !== "cancelled"),
+      )
     : customerCanCancel(status)
       ? (["cancelled"] as OrderStatus[])
       : [];
@@ -129,6 +135,10 @@ export function OrderDetail({
     setBusy(true);
     onMutationStateChange?.(true);
     try {
+      if (staff) {
+        await staffWrite(staff, "advance", { number: o.order_no, expected: o.status, status: s });
+        return;
+      }
       const request = supabase.rpc("update_order_status", {
         p_order_id: o.id,
         p_status: s,
@@ -212,10 +222,14 @@ export function OrderDetail({
         )}
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold">{t("orders.number", { n: o.order_no })}</h1>
-          <p className="text-sm text-muted-foreground">
-            {o.shops?.name} ·{" "}
-            {t("orders.placed_time")} · {orderTime(o.created_at,lang)}
-          </p>
+          {(!staff || staff.shop.orders) && (
+            <>
+              {" "}
+              <p className="text-sm text-muted-foreground">
+                {o.shops?.name} · {t("orders.placed_time")} · {orderTime(o.created_at, lang)}
+              </p>
+            </>
+          )}
         </div>
         <StatusBadge status={status} />
       </div>
@@ -235,98 +249,112 @@ export function OrderDetail({
           {nextButtons.length > 0 && <div className="flex flex-wrap gap-2">{nextButtons}</div>}
         </>
       )}
-      <div className={embedded ? "grid gap-4 2xl:grid-cols-2" : "grid gap-4 md:grid-cols-2"}>
-        <div
-          className={
-            as === "customer"
-              ? "surface space-y-2 p-4 text-sm leading-relaxed shadow-marketplace"
-              : "space-y-2 border-t py-4 text-sm leading-relaxed"
-          }
-        >
-          <p className="font-semibold">
-            {t(o.delivery_method === "delivery" ? "checkout.delivery" : "checkout.pickup")}
-          </p>
-          {isCustomer ? (
-            <>
-              <p>{o.recipient_name}</p>
-              <p>
-                {t("orders.recipient_phone")} · {o.phone}
+      {(!staff || staff.shop.orders) && (
+        <>
+          <div className={embedded ? "grid gap-4 2xl:grid-cols-2" : "grid gap-4 md:grid-cols-2"}>
+            <div
+              className={
+                as === "customer"
+                  ? "surface space-y-2 p-4 text-sm leading-relaxed shadow-marketplace"
+                  : "space-y-2 border-t py-4 text-sm leading-relaxed"
+              }
+            >
+              <p className="font-semibold">
+                {t(o.delivery_method === "delivery" ? "checkout.delivery" : "checkout.pickup")}
               </p>
-              {o.shops?.phone?.trim() && (
-                <a
-                  href={`tel:${o.shops.phone.trim()}`}
-                  className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
-                >
-                  {t("orders.shop_phone")} · {o.shops.phone.trim()}
-                </a>
+              {!staff && (
+                <>
+                  {isCustomer ? (
+                    <>
+                      <p>{o.recipient_name}</p>
+                      <p>
+                        {t("orders.recipient_phone")} · {o.phone}
+                      </p>
+                      {o.shops?.phone?.trim() && (
+                        <a
+                          href={`tel:${o.shops.phone.trim()}`}
+                          className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+                        >
+                          {t("orders.shop_phone")} · {o.shops.phone.trim()}
+                        </a>
+                      )}
+                    </>
+                  ) : (
+                    <p>
+                      {o.recipient_name} ·{" "}
+                      <a href={`tel:${o.phone}`} className="hover:underline">
+                        {o.phone}
+                      </a>
+                    </p>
+                  )}
+                  {o.delivery_method === "delivery" ? (
+                    <p>{[o.address, tw(o.township_id)].filter(Boolean).join(", ")}</p>
+                  ) : (
+                    <p className="text-muted-foreground">
+                      {[o.shops?.address, o.shops?.pickup_info].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                  {o.note && <p className="text-muted-foreground">“{o.note}”</p>}
+                </>
               )}
-            </>
-          ) : (
-            <p>
-              {o.recipient_name} ·{" "}
-              <a href={`tel:${o.phone}`} className="hover:underline">
-                {o.phone}
-              </a>
-            </p>
-          )}
-          {o.delivery_method === "delivery" ? (
-            <p>{[o.address, tw(o.township_id)].filter(Boolean).join(", ")}</p>
-          ) : (
-            <p className="text-muted-foreground">
-              {[o.shops?.address, o.shops?.pickup_info].filter(Boolean).join(" · ")}
-            </p>
-          )}
-          {o.note && <p className="text-muted-foreground">“{o.note}”</p>}
-          <p className="pt-2 text-xs text-muted-foreground">{t("checkout.payment_cod")}</p>
-        </div>
-        <div
-          className={
-            as === "customer" ? "surface p-4 text-sm shadow-marketplace" : "border-t py-4 text-sm"
-          }
-        >
-          <p className="mb-2 font-semibold">{t("orders.history")}</p>
-          <ol className="space-y-3 border-l-2 border-primary-soft pl-3">
-            {history.map((h) => (
-              <li key={h.id} className="flex justify-between gap-3">
-                <span>{t(`status.${h.status}` as "status.pending")}</span>
-                <span className="text-xs text-muted-foreground">
-                  {t("orders.status_time")} · {orderTime(h.created_at,lang)}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
-      <div className={as === "customer" ? "surface p-4 shadow-marketplace" : "border-y py-4"}>
-        <p className="mb-3 font-semibold">{t("orders.items")}</p>
-        <ul className="divide-y">
-          {o.order_items.map((it) => (
-            <li key={it.id} className="flex items-center gap-3 py-2 text-sm">
-              <MediaImg path={it.image_url} alt={it.name} className="size-12 shrink-0 rounded" />
-              <span className="flex-1">
-                {it.quantity} × {it.name}
-              </span>
-              <span className="tabular-nums">{formatMMK(it.line_total, lang)}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 space-y-1 border-t pt-3 text-sm">
-          <div className="flex justify-between">
-            <span>{t("cart.subtotal")}</span>
-            <span className="tabular-nums">{formatMMK(o.subtotal, lang)}</span>
-          </div>
-          {o.delivery_fee > 0 && (
-            <div className="flex justify-between">
-              <span>{t("cart.delivery_fee")}</span>
-              <span className="tabular-nums">{formatMMK(o.delivery_fee, lang)}</span>
+              <p className="pt-2 text-xs text-muted-foreground">{t("checkout.payment_cod")}</p>
             </div>
-          )}
-          <div className="flex justify-between font-bold">
-            <span>{t("cart.total").replace(/\s*\(.*\)/, "")}</span>
-            <span className="text-primary tabular-nums">{formatMMK(o.total, lang)}</span>
+            <div
+              className={
+                as === "customer"
+                  ? "surface p-4 text-sm shadow-marketplace"
+                  : "border-t py-4 text-sm"
+              }
+            >
+              <p className="mb-2 font-semibold">{t("orders.history")}</p>
+              <ol className="space-y-3 border-l-2 border-primary-soft pl-3">
+                {history.map((h) => (
+                  <li key={h.id} className="flex justify-between gap-3">
+                    <span>{t(`status.${h.status}` as "status.pending")}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t("orders.status_time")} · {orderTime(h.created_at, lang)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
-        </div>
-      </div>
+          <div className={as === "customer" ? "surface p-4 shadow-marketplace" : "border-y py-4"}>
+            <p className="mb-3 font-semibold">{t("orders.items")}</p>
+            <ul className="divide-y">
+              {o.order_items.map((it) => (
+                <li key={it.id} className="flex items-center gap-3 py-2 text-sm">
+                  <MediaImg
+                    path={it.image_url}
+                    alt={it.name}
+                    className="size-12 shrink-0 rounded"
+                  />
+                  <span className="flex-1">
+                    {it.quantity} × {it.name}
+                  </span>
+                  <span className="tabular-nums">{formatMMK(it.line_total, lang)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 space-y-1 border-t pt-3 text-sm">
+              <div className="flex justify-between">
+                <span>{t("cart.subtotal")}</span>
+                <span className="tabular-nums">{formatMMK(o.subtotal, lang)}</span>
+              </div>
+              {o.delivery_fee > 0 && (
+                <div className="flex justify-between">
+                  <span>{t("cart.delivery_fee")}</span>
+                  <span className="tabular-nums">{formatMMK(o.delivery_fee, lang)}</span>
+                </div>
+              )}
+              <div className="flex justify-between font-bold">
+                <span>{t("cart.total").replace(/\s*\(.*\)/, "")}</span>
+                <span className="text-primary tabular-nums">{formatMMK(o.total, lang)}</span>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

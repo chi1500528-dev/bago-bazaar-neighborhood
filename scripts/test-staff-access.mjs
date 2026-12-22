@@ -182,7 +182,7 @@ grant usage on schema auth to anon,authenticated;` +
       const a = r.url.startsWith("/auth/v1/"),
         path = r.url.replace(/^\/(auth|rest)\/v1/, "");
       if (!path.startsWith("/")) throw Error();
-      const headers = new Headers();
+      const headers = new Headers({ connection: "close" });
       for (const k of ["authorization", "content-type", "accept", "prefer"])
         if (r.headers[k]) headers.set(k, r.headers[k]);
       if (headers.get("authorization") === "Bearer " + key) headers.delete("authorization");
@@ -202,6 +202,7 @@ grant usage on schema auth to anon,authenticated;` +
       s.end();
     }
   });
+  proxy.keepAliveTimeout = 120000;
   await new Promise((r) => proxy.listen(57783, "127.0.0.1", r));
   const key = "sb_publishable_" + rand(),
     client = () =>
@@ -733,6 +734,144 @@ insert into order_items(order_id,name,unit_price,quantity,line_total)select id,'
     assert.ok(readStaff());
     await rpc(ob, "permission", { shop: shopB, id: namedMember.id, tool: "reports", value: false });
     assert.equal(readStaff(), "");
+    stage = "staff workspace";
+    {
+      sql(content("supabase/pending/staff-workspace.sql"));
+      for (const role of ["anon", "authenticated", "service_role"]) {
+        assert.equal(
+          sql(
+            "select has_function_privilege('" +
+              role +
+              "','public.staff_workspace_v1(uuid,text,text,jsonb)','EXECUTE')",
+          ),
+          role === "authenticated" ? "t" : "f",
+        );
+        assert.equal(
+          sql("select has_table_privilege('" + role + "','staff_access.inbox_state','SELECT')"),
+          "f",
+        );
+      }
+      await control(oa, shopA, second.id, "enabled", true);
+      const work = (op, a = {}, slug = A) =>
+        JSON.parse(
+          sql(
+            "set request.jwt.claim.sub='" +
+              worker +
+              "';set role authenticated;select public.staff_workspace_v1('" +
+              second.id +
+              "','" +
+              slug +
+              "','" +
+              op +
+              "','" +
+              JSON.stringify(a) +
+              "')",
+          ) || "null",
+        );
+      await grant("pos", true);
+      assert.equal(work("catalog", {}, B), null);
+      assert.equal(work("catalog", { ids: [foreign] }).count, 0);
+      for (const op of ["inventory", "orders", "inbox"]) assert.equal(work(op), null);
+      const item = work("catalog").rows.find((x) => x.id === product);
+      assert.ok(item && !("cost" in item));
+      const base = item.sale_price ?? item.price;
+      const ticket = {
+        items: [{ product_id: product, quantity: 1, price: base }],
+        payment: "cash",
+        cash: 10000,
+        expectedTotal: base,
+        key: crypto.randomUUID(),
+      };
+      const extra = {
+        ...ticket,
+        extras: { base, modifier: "Extra", amount: 100, discount: 10, rate: 5 },
+        expectedTotal: Math.round((base + 100) * 0.9 * 1.05),
+      };
+      assert.throws(() => work("checkout", extra));
+      assert.equal(work("checkout", ticket).total, base);
+      await grant("adjust", true);
+      extra.key = crypto.randomUUID();
+      assert.throws(() => work("checkout", { ...extra, expectedTotal: base }));
+      assert.throws(() =>
+        work("checkout", {
+          ...ticket,
+          key: crypto.randomUUID(),
+          items: [{ ...ticket.items[0], product_id: foreign }],
+        }),
+      );
+      const receipt = work("checkout", extra);
+      assert.equal(receipt.total, extra.expectedTotal);
+      assert.equal(receipt.change_due, 10000 - extra.expectedTotal);
+      assert.equal(
+        sql(
+          "select p.created_by='" +
+            worker +
+            "' and t.discount=" +
+            Math.round((base + 100) * 0.1) +
+            " and t.tax=" +
+            Math.round((base + 100) * 0.9 * 0.05) +
+            " from public.pos_sales p join bm_reports.tickets t on t.sale=p.id where p.id='" +
+            receipt.sale_id +
+            "'",
+        ),
+        "t",
+      );
+      assert.throws(() => work("checkout", { ...extra, cash: 11000 }));
+      assert.equal(work("checkout", extra).sale_id, receipt.sale_id);
+      assert.equal(+idOf("products", "stock", shopA), item.stock - 2);
+      assert.ok(
+        work("day", { day: sql("select (now() at time zone 'Asia/Yangon')::date") }).sales.some(
+          (s) => s.id === receipt.sale_id,
+        ),
+      );
+      await grant("adjust", false);
+      assert.throws(() => work("checkout", { ...extra, key: crypto.randomUUID() }));
+      for (const tool of ["orders", "manage", "products", "stock", "reports", "chat"])
+        await grant(tool, true);
+      assert.ok(work("inventory").rows.length);
+      const order = work("orders", { statuses: ["confirmed"] }).rows[0];
+      const detail = work("detail", { id: order.id });
+      assert.ok(detail.order_items && !("phone" in detail));
+      assert.equal(work("detail", { id: idOf("orders", "id", shopB).slice(0, 36) }), null);
+      assert.ok(work("inbox").some((x) => x.id === conversation));
+      const sent = work("send", { id: conversation, body: "Staff test", key: crypto.randomUUID() });
+      assert.ok(work("messages", { id: conversation }).some((x) => x.id === sent.id));
+      sql(
+        "update public.conversations set last_message='Badge fixture',last_message_at=now() where id='" +
+          conversation +
+          "'",
+      );
+      assert.equal(work("unread"), 1);
+      assert.equal(work("unread", {}, B), null);
+      assert.ok(work("flag", { id: conversation, read_at: "infinity" }));
+      assert.equal(work("unread"), 0);
+      assert.ok(
+        work("flag", { id: conversation, read_at: "epoch", archived_at: new Date().toISOString() }),
+      );
+      assert.equal(work("unread"), 0);
+      assert.ok(
+        work("flag", { id: conversation, archived_at: null, pinned_at: new Date().toISOString() }),
+      );
+      assert.equal(work("unread"), 1);
+      assert.equal(work("states").length, 1);
+      assert.equal(work("messages", { id: idOf("conversations", "id", shopB) }), null);
+      for (const [tool, op] of [
+        ["pos", "catalog"],
+        ["chat", "inbox"],
+        ["manage", "orders"],
+        ["orders", "orders"],
+        ["stock", "inventory"],
+        ["products", "inventory"],
+      ]) {
+        await grant(tool, false);
+        if (!["manage", "stock"].includes(tool)) assert.equal(work(op), null);
+      }
+      assert.equal(work("unread"), null);
+      await control(oa, shopA, second.id, "enabled", false);
+      assert.equal(work("orders"), null);
+      sql(content("supabase/pending/staff-workspace.rollback.sql"));
+    }
+    console.log("PASS shared workspace scope, adjustments, replay, flags, revocation, rollback");
     sql(content("supabase/pending/staff-reports.rollback.sql"));
     assert.equal(
       sql("select to_regprocedure('public.staff_report_range_v1(uuid,text,date,date)') is null"),

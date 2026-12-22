@@ -1,3 +1,4 @@
+import { staffDay, staffCatalog, staffCheckout, type StaffScope } from "@/lib/staff-workspace";
 import { ShopTender } from "./shop-parts";
 import { amounts, validExtras } from "@/lib/domain/ticket";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -94,7 +95,7 @@ export const CASH_STEPS = [500, 1000, 5000, 10000, 20000] as const;
  * Counter POS page: title, on-demand sales history and full screen around the selling session.
  * History lives outside the session, so opening it can never clear or remount the current sale.
  */
-export function PosSell({ shopId }: { shopId: string }) {
+export function PosSell({ shopId, staff }: { shopId: string; staff?: StaffScope }) {
   const { session, t } = useApp();
   const accountId = session?.user.id;
   const [full, setFull] = useState(false);
@@ -149,15 +150,15 @@ export function PosSell({ shopId }: { shopId: string }) {
       </div>
       <PosSellSession
         key={JSON.stringify([accountId, shopId])}
-        {...{ accountId, shopId, full }}
+        {...{ accountId, shopId, full, staff }}
         openHistory={() => setHistory(true)}
       />
       <Dialog open={history} onOpenChange={setHistory}>
         <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto bg-card p-4 text-foreground">
           <DialogHeader>
-            <DialogTitle>{t("pos.history")}</DialogTitle>
+            <DialogTitle>{t(staff ? "staff.mySales" : "pos.history")}</DialogTitle>
           </DialogHeader>
-          {history && <PosDay shopId={shopId} />}
+          {history && <PosDay shopId={shopId} staff={staff} />}
         </DialogContent>
       </Dialog>
     </div>
@@ -167,6 +168,7 @@ export function PosSell({ shopId }: { shopId: string }) {
 const POS_SEARCH_LIMIT = 24;
 
 function PosSellSession({
+  staff,
   accountId,
   shopId,
   full,
@@ -176,22 +178,28 @@ function PosSellSession({
   openHistory: () => void;
   accountId: string | undefined;
   shopId: string;
+  staff: StaffScope | undefined;
 }) {
   const { t, lang } = useApp();
   const qc = useQueryClient();
   const products = useQuery({
     queryKey: ["pos-products", shopId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select("id,name,sku,barcode,price,sale_price,stock,images")
-        .eq("shop_id", shopId)
-        .order("name");
+      const { data, error } = staff
+        ? await staffCatalog(staff)
+        : await supabase
+            .from("products")
+            .select("id,name,sku,barcode,price,sale_price,stock,images")
+            .eq("shop_id", shopId)
+            .order("name");
       if (error) throw error;
       return data;
     },
   });
-  const day = useQuery({ queryKey: ["pos-day", shopId], queryFn: () => pos.day(shopId) });
+  const day = useQuery({
+    queryKey: ["pos-day", shopId],
+    queryFn: () => (staff ? staffDay(staff, yangonDay()) : pos.day(shopId)),
+  });
   const [q, setQ] = useState("");
   const [lines, setLines] = useState<PosSaleLine[]>([]);
   const [method, setMethod] = useState<PayMethod>("cash");
@@ -334,15 +342,17 @@ function PosSellSession({
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const like = `%${term.replace(/[%_,()*\\]/g, " ")}%`;
-      const { data, error } = await supabase
-        .from("products")
-        .select("id,name,sku,barcode,price,sale_price,stock,images")
-        .eq("shop_id", shopId)
-        .or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`)
-        .order("name")
-        .order("id")
-        .limit(POS_SEARCH_LIMIT)
-        .abortSignal(signal);
+      const { data, error } = staff
+        ? await staffCatalog(staff, { q: term, limit: POS_SEARCH_LIMIT })
+        : await supabase
+            .from("products")
+            .select("id,name,sku,barcode,price,sale_price,stock,images")
+            .eq("shop_id", shopId)
+            .or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`)
+            .order("name")
+            .order("id")
+            .limit(POS_SEARCH_LIMIT)
+            .abortSignal(signal);
       if (error) throw error;
       return data;
     },
@@ -420,13 +430,15 @@ function PosSellSession({
     const run = scanQueue.current
       .then(async (): Promise<ScanOutcome> => {
         // Authoritative exact barcode lookup across the whole shop catalog (barcodes stay strings).
-        const { data, error } = await supabase
-          .from("products")
-          .select("id,name,price,sale_price,stock,images")
-          .eq("shop_id", shopId)
-          .eq("barcode", code)
-          .order("id")
-          .limit(2);
+        const { data, error } = staff
+          ? await staffCatalog(staff, { barcode: code, limit: 2 })
+          : await supabase
+              .from("products")
+              .select("id,name,price,sale_price,stock,images")
+              .eq("shop_id", shopId)
+              .eq("barcode", code)
+              .order("id")
+              .limit(2);
         const live = {
           lock: posGuard.state,
           mounted: mounted.current,
@@ -441,13 +453,15 @@ function PosSellSession({
         if (data.length > 1) return fail(t("pos.ambiguous"));
         if (data.length === 1) return added(data[0]!);
         // Exact SKU (case-insensitive) across the whole shop catalog, independent of search results.
-        const bySku = await supabase
-          .from("products")
-          .select("id,name,price,sale_price,stock,images")
-          .eq("shop_id", scanShop)
-          .ilike("sku", code.replace(/[\\%_]/g, "\\$&"))
-          .order("id")
-          .limit(2);
+        const bySku = staff
+          ? await staffCatalog(staff, { sku: code, limit: 2 })
+          : await supabase
+              .from("products")
+              .select("id,name,price,sale_price,stock,images")
+              .eq("shop_id", scanShop)
+              .ilike("sku", code.replace(/[\\%_]/g, "\\$&"))
+              .order("id")
+              .limit(2);
         const again = {
           ...live,
           lock: lockRef.current ?? posGuard.state,
@@ -543,13 +557,15 @@ function PosSellSession({
       const draft = linesRef.current;
       if (!isRetry) {
         // Recheck even after price confirmation in case the catalog changed again.
-        const { data: fresh, error } = await supabase
-          .from("products")
-          .select("id,price,sale_price,stock")
-          .in(
-            "id",
-            draft.map((l) => l.productId),
-          );
+        const { data: fresh, error } = staff
+          ? await staffCatalog(staff, { ids: draft.map((l) => l.productId) })
+          : await supabase
+              .from("products")
+              .select("id,price,sale_price,stock")
+              .in(
+                "id",
+                draft.map((l) => l.productId),
+              );
         if (!mounted.current) return;
         if (error) {
           toast.error(t("pos.lookup_failed"));
@@ -633,7 +649,9 @@ function PosSellSession({
         pending.current = record;
       }
 
-      const { data, error, status } = await pos.checkout(record.payload, auth.session.access_token);
+      const { data, error, status } = staff
+        ? await staffCheckout(staff, record, auth.session.access_token)
+        : await pos.checkout(record.payload, auth.session.access_token);
       if (error) {
         const code = confirmedPosRejection(error, status, isRetry);
         if (!code) {
@@ -725,12 +743,18 @@ function PosSellSession({
           </p>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <Button asChild variant="outline" className="h-11">
-            <Link to="/receipt/$id" params={{ id: done.id }}>
-              <Printer className="size-4" />
-              {t("pos.receipt")}
-            </Link>
-          </Button>
+          {staff ? (
+            <Button variant="outline" onClick={openHistory}>
+              {t("pos.history")}
+            </Button>
+          ) : (
+            <Button asChild variant="outline" className="h-11">
+              <Link to="/receipt/$id" params={{ id: done.id }}>
+                <Printer className="size-4" />
+                {t("pos.receipt")}
+              </Link>
+            </Button>
+          )}{" "}
           <Button
             className="h-11"
             onClick={() => {
@@ -772,7 +796,7 @@ function PosSellSession({
         )}
       </div>
       <div className="shrink-0 space-y-3">
-        {lines.length > 0 && (
+        {(!staff || staff.shop.tools.includes("adjust")) && lines.length > 0 && (
           <details>
             <summary className="cursor-pointer text-sm text-primary">
               {lang === "my" ? "ထပ်ဆောင်း၊ လျှော့ဈေးနှင့် အခွန်" : "Modifier, discount and tax"}
@@ -1231,14 +1255,14 @@ export function SaleScreen<
   );
 }
 
-function PosDay({ shopId }: { shopId: string }) {
+function PosDay({ shopId, staff }: { shopId: string; staff?: StaffScope | undefined }) {
   const { t, lang } = useApp();
   const qc = useQueryClient();
   const today = yangonDay();
   const [d, setD] = useState(today);
   const q = useQuery({
     queryKey: d === today ? ["pos-day", shopId] : ["pos-day", shopId, d],
-    queryFn: () => pos.day(shopId, d),
+    queryFn: () => (staff ? staffDay(staff, d) : pos.day(shopId, d)),
   });
   const [voiding, setVoiding] = useState<string | null>(null);
   const day = q.data?.data;
@@ -1293,13 +1317,10 @@ function PosDay({ shopId }: { shopId: string }) {
         <p className="text-sm text-muted-foreground">{t("pos.no_sales")}</p>
       ) : (
         <ul className="surface divide-y shadow-marketplace">
-          {(day?.sales ?? []).map((s) => (
-            <li key={s.id} className="flex items-center gap-2 p-3">
-              <Link
-                to="/receipt/$id"
-                params={{ id: s.id }}
-                className="min-w-0 flex-1 hover:text-primary"
-              >
+          {(day?.sales ?? []).map((s) => {
+            const info = (
+              <>
+                {" "}
                 <p
                   className={`font-medium ${s.status === "voided" ? "line-through opacity-60" : ""}`}
                 >
@@ -1314,20 +1335,35 @@ function PosDay({ shopId }: { shopId: string }) {
                   })}
                   {s.status === "voided" ? ` · ${t("pos.voided")}` : ""}
                 </p>
-              </Link>
-              {s.status === "completed" && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="min-h-11 text-destructive"
-                  onClick={() => setVoiding(s.id)}
-                >
-                  <Ban className="size-4" />
-                  {t("pos.void")}
-                </Button>
-              )}
-            </li>
-          ))}
+              </>
+            );
+            return (
+              <li key={s.id} className="flex items-center gap-2 p-3">
+                {staff ? (
+                  <div className="min-w-0 flex-1">{info}</div>
+                ) : (
+                  <Link
+                    to="/receipt/$id"
+                    params={{ id: s.id }}
+                    className="min-w-0 flex-1 hover:text-primary"
+                  >
+                    {info}
+                  </Link>
+                )}
+                {!staff && s.status === "completed" && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="min-h-11 text-destructive"
+                    onClick={() => setVoiding(s.id)}
+                  >
+                    <Ban className="size-4" />
+                    {t("pos.void")}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       <VoidDialog

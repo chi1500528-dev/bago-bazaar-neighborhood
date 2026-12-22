@@ -3,6 +3,8 @@ export type Lang = "my" | "en";
 
 const my = {
   "staff.permissions": "ခွင့်ပြုချက်များ",
+  "staff.mySales": "ကျွန်ုပ်၏ အရောင်းမှတ်တမ်း",
+  "staff.adjust": "အရောင်းငွေ ပမာဏ ညှိရန်",
   "staff.manage": "အော်ဒါအခြေအနေ ပြောင်းရန်",
   "staff.none": "ဤဆိုင်အတွက် လုပ်ဆောင်ခွင့် မရသေးပါ။",
   "staff.noResults": "ရလဒ်မရှိပါ။",
@@ -1003,6 +1005,8 @@ export type TKey = keyof typeof my;
 
 const en: Record<TKey, string> = {
   "staff.permissions": "Permissions",
+  "staff.mySales": "My sales history",
+  "staff.adjust": "Apply sale adjustments",
   "staff.manage": "Manage order status",
   "staff.none": "No tools enabled for this shop.",
   "staff.noResults": "No results",
