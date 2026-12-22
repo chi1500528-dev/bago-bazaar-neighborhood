@@ -104,7 +104,7 @@ export function HomeBanner({
   preview = false,
   desktop = false,
 }: {
-  banner?: Partial<Banner>;
+  banner?: Partial<Banner> | undefined;
   preview?: boolean;
   desktop?: boolean;
 }) {
