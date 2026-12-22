@@ -1,6 +1,6 @@
 # Bago Market customer redesign — batch 2 (from checkpoint 4b201ff)
 
-Scope: Shops directory, public Shop Detail, Marketplace Search and Filter, customer Orders and Order Detail, customer Messages, Login/Register/Reset Password, full Myanmar dates, the rest of the example-placeholder audit, and all outstanding verification. Product Detail, Cart, Checkout, Account, Notifications, Addresses, Home, Categories and Saved stay as approved unless a check finds a specific fault. Guest Order Tracking/Order Success and Help/About/Contact/Terms/Privacy are left for a later batch.
+Product Detail, Cart, Checkout, Account, Notifications, Addresses, Home, Categories and Saved stay as approved unless a check finds a specific fault. Guest Order Tracking/Order Success and Help/About/Contact/Terms/Privacy are left for a later batch.
 
 The Stitch screenshots and prototype are layout references only; the real logo, data, routes and rules are used, and the prototype's defects are not copied.
 
@@ -29,10 +29,10 @@ Follower count
 - Shown nowhere until it can be true. I will prepare a small review-only draft in `supabase/pending/` (a read-only count for public shops, no personal data) and leave the slot out of the layout until you approve applying it.
 
 Shop Detail
-- Phone/tablet: compact focused bar with Back (to the list it came from, in-app fallback to Shops) and the real Cart count; shopping header and bottom tabs hidden there. Desktop keeps the approved header and footer.
+- Phone/tablet: focused bar with Back (to the originating list, fallback Shops) and the real Cart count, without shopping header or bottom tabs. Desktop keeps header and footer.
 - Compact cover, shared identity, real township, product count and delivery/pickup eligibility; Follow and Chat side by side with today's sign-in rules.
 - "Shop information" as one expandable section, closed by default, holding the real description, address, phone, hours, delivery and pickup notes and the existing map. Nothing invented; empty items are omitted.
-- One compact row with in-shop search, Filter and Sort, then the shop's own category chips starting with All (real count). All scoped to this shop. Product grid, Save, stock, cart and Quick View unchanged.
+- One row with in-shop search, Filter and Sort, then the shop's own category chips from All (real count), scoped to this shop. Grid, Save, stock, cart and Quick View unchanged.
 
 Search and Filter
 - Keep the single field with Filter; no results title or filler text.
@@ -47,14 +47,14 @@ Search and Filter
 - Cards: order number and status badge on one row, shop, delivery/pickup, real date and time, merchandise total, View Details; a small true step indicator on active orders only.
 - Desktop: the side-by-side detail pane is replaced by a responsive card grid (two at 1440 px, three when wider, never one stretched card) and Order Detail opens as its own page.
 - Order Detail: phone/tablet focused Back + order number bar without shopping header or bottom tabs; status and real timeline, shop identity with the existing Chat, item rows (image, name, unit price, quantity, line total), payment summary without a delivery-fee line; delivery shows the customer's own address, contact and note, pickup shows the shop's real pickup information. Desktop: Back/number/status above two columns. Cancel stays the only customer action; Confirm Received is not added because it does not exist today.
-- Tab, chip, search and page stay in the address so Back from a detail restores them with scroll.
+- Tab, chip, search and page stay in the address, so Back restores them with scroll.
 - Guest Find an order and private tracking are untouched.
 
 ## Checkpoint 3 — Messages and Authentication
 
 Messages (customer)
 - Phone/tablet list: no page heading, compact search ("စာသား ရှာဖွေရန်"), full-width rows with dividers, avatar, name, one-line last message, time and real unread badge; Unread/Archived and the existing menu kept.
-- Conversation: Bago Market header stays, search row and bottom tabs hidden; account bar fixed under it; only messages scroll; compact bubbles, real times, full date dividers with Today/Yesterday, product previews; composer fixed above the keyboard with drafts, retry, product context and remove-preview preserved.
+- Conversation: header stays, search row and bottom tabs hidden; account bar fixed under it; only messages scroll; compact bubbles, real times, full date dividers, product previews; composer fixed above the keyboard with drafts, retry and product context preserved.
 - Desktop: two panes at about 30/70 with independent scrolling, fixed bar and composer, bubbles capped in width.
 - My Shop and Staff Messages keep their own headers, tabs and tools; no customer navigation there.
 
@@ -73,7 +73,7 @@ Authentication
 - New screens in Myanmar and English, light and dark, at 320, 360, 390, 768, 1024, 1280, 1440 and 1920 px, plus the Android-app layout emulated on a wide tablet and in landscape, with overflow checks.
 - Write flows use stubbed responses only; no real orders, messages, payments or data changes.
 - Re-confirm the kept Cart, Checkout, payment, guest and Notifications rules.
-- Final report: what was built, what was seen in a browser, test totals, limits, and phone/tablet/desktop previews.
+- Focused new tests on the 361-test baseline, full run, then a report with phone/tablet/desktop previews.
 
 ## Limits I already know
 
@@ -87,7 +87,5 @@ Authentication
 - Shop Detail and Order Detail: new `shop` and `order` kinds in `focusKindFor`/`FocusHeader`.
 - Search: `FilterChips` from `CatalogFilters`; `CatalogFilterSheet` shows a sheet or centred dialog by `useDeskLayout`; price-range rule in `src/lib/domain` with a test.
 - Orders: chip-to-status map in `src/lib/domain/rules.ts`; `customerOrders` gains chip, search and counts; `orders.index.tsx` drops the split pane; merchant/staff use of `OrderDetail` unchanged.
-- Messages: layout-only changes in `src/components/site/chat.tsx`.
 - Dates: `src/lib/domain/dates.ts` with explicit Myanmar month names and tests.
-- Tests: focused additions on the 361-test baseline, then the full run.
 - Follower draft: `supabase/pending/shop-follower-count.sql`, review only. No migrations, publishing or deployment.
