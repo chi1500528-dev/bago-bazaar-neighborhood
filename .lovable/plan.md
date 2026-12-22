@@ -7,11 +7,9 @@ Continues from checkpoint `18b5c3d`. Visual work plus the few interactions named
 - Categories directory: a main category with an Admin-uploaded image shows that image instead of the Home artwork. All 29 main categories have one, so the directory never shows the Home artwork today.
 - Opening-hours test ("Closes 21:00"): not a regression in opening hours. The hours are read correctly ("9:00 AM–9:00 PM" becomes 09:00 and 21:00). On Dec 22 the hours dropdown was replaced by the theme-aware dropdown, which shows its choice as text; the test (last edited Dec 20) still reads it like the old dropdown and gets an empty value. The Home redesign did not touch it.
 - Cart badges (phone bar, desktop header, desktop tools) count total units today, not product lines. The cart has no "Clear all" action yet.
-- Product Detail: the breadcrumb sits inside the right-hand column; phone bar shows a category label; desktop has two full-width button rows.
 - Account: Notifications is an expanding row listing an unread-chat link and the last five orders.
 - Notifications data: order status changes are stored with real timestamps and are readable only by people allowed to see the order. Promotions: 1 exists, 0 are currently published. There is no stored "read" marker for notifications anywhere.
 - Addresses: stored as label, recipient, phone, township and one address text. 3 saved addresses, all single-line. The add/edit form opens inline above the list.
-- Form examples: only about 28 fields in 18 files have any placeholder today.
 - Reference images received: Product Detail (phone, desktop), Cart (phone, desktop), Checkout delivery (phone, desktop), Account (phone), Address Book, Add Address (phone, desktop). Checkout pickup, desktop Account and Notifications were not among them; I will build those from your written description in the same visual system.
 
 ## Checkpoint 1 — finish the previous batch
@@ -32,7 +30,6 @@ Cart
 - Desktop: Cart header with logo, "Cart (N)", Continue Shopping, Clear all. Shop cards left; one Cart Summary right showing shop count, total units and merchandise value only. No combined checkout button. Green footer kept.
 - Counts: title and every Cart badge show distinct product lines; summary shows total units; each Checkout button shows that shop's units.
 - Clear all: confirmation first; empties only the cart currently in use on this device (guest cart or this account's cart); Cancel changes nothing.
-- No delivery fee anywhere in Cart.
 
 Checkout (signed-in and Guest)
 - Phone/tablet: header with Back to Cart and title, no bottom tabs. Item summary card, Delivery/Pickup segmented buttons (only what the shop offers), contact/address card, payment card, optional note, merchandise-only summary. Fixed bottom bar with total and Place Order, with keyboard and safe-area clearance.
@@ -54,7 +51,6 @@ Notifications (new signed-in page, opened from a right-chevron row)
 - Promotions: only currently published promotions with their real start date. Today that list is empty and will say so.
 - Read state: there is no stored read marker, so in this step read/unread is remembered per account on the device being used and worded accordingly. It will not follow the customer to another device.
 - For read state that syncs across devices I will write a small review-only database draft (one table of the account's read markers, visible only to that account) with a validation checklist, and not apply it without your approval.
-- Guests are sent to sign in. Merchant/staff sounds, order alerts and chat badges are untouched.
 
 Shipping Addresses
 - List: Back to Account, title, Add Address; one card per address with label icon, recipient, phone, address; default has a green border and badge; Edit, Set as default, Delete with confirmation.
@@ -65,7 +61,6 @@ Shipping Addresses
 
 - Add bilingual examples in the dictionary and apply them across Marketplace, My Shop, Staff, Admin and shared forms: names, phone ("09-xxxxxxxxx"), email, ward, street, delivery instructions, product name/SKU/barcode/price/quantity, shop name/address/category, staff name, promotion and support fields; task-specific search hints; guidance text for passwords and codes.
 - Examples are hints only: never a starting value, never submitted, labels stay visible, no validation or submission change.
-- Report: which forms already had examples and which were updated.
 
 ## Checks and report
 
@@ -76,7 +71,6 @@ Shipping Addresses
 
 - Desktop layouts use the existing `desk` variant so the Android app stays app-style at any width.
 - Cart: new `clearCart` beside `removeLine` in app state, acting on the active cart key only; badges switch from summed quantity to `cart.length` in the shell and desktop tools.
-- Checkout: payment choice is local UI state; `place_order` and the guest order call keep their current arguments. Phone action bars reuse the shared shell bar tokens.
 - Notifications: new route reading `order_status_history` joined to the account's own orders (existing access rule) and `promotions` (existing public-read rule); read markers in account-keyed local storage; draft SQL only in `supabase/pending/`.
 - Addresses: compose/split helpers in a platform-neutral domain file with tests; form selected via a validated search param on `/addresses`.
 
