@@ -1075,6 +1075,19 @@ const my = {
   "addr.save": "လိပ်စာသိမ်းဆည်းရန်",
   "addr.not_found": "ဤလိပ်စာကို မတွေ့ပါ။",
   "ph.addr_label": "ဥပမာ - ဆိုင်၊ အဘွားအိမ်",
+  "feed.count": "ဆိုင် {n} ဆိုင်",
+  "feed.search_shops": "ဆိုင်နာမည် ရှာရန်…",
+  "feed.products_n": "ပစ္စည်း {n} မျိုး",
+  "feed.preview": "ဆိုင်ရှိ ပစ္စည်းများ",
+  "feed.more_n": "+{n} မျိုး",
+  "feed.visit_short": "ဆိုင်သို့",
+  "feed.no_match": "ကိုက်ညီသော ဆိုင် မတွေ့ပါ။",
+  "feed.filters": "ဆိုင် စစ်ထုတ်မှုများ",
+  "shop.back_shops": "ဆိုင်များ",
+  "filter.range_error": "အနည်းဆုံးဈေးသည် အများဆုံးဈေးထက် မကြီးရပါ။",
+  "filter.min_eg": "ဥပမာ - 1000",
+  "filter.max_eg": "ဥပမာ - 50000",
+  "filter.applied": "အသုံးပြုထားသော စစ်ထုတ်မှုများ",
 };
 
 export type TKey = keyof typeof my;
@@ -2145,6 +2158,19 @@ const en: Record<TKey, string> = {
   "addr.save": "Save address",
   "addr.not_found": "This address could not be found.",
   "ph.addr_label": "e.g. Shop, Grandma's house",
+  "feed.count": "{n} shops",
+  "feed.search_shops": "Search shops by name…",
+  "feed.products_n": "{n} products",
+  "feed.preview": "Shop products",
+  "feed.more_n": "+{n} more",
+  "feed.visit_short": "Visit shop",
+  "feed.no_match": "No matching shops.",
+  "feed.filters": "Shop filters",
+  "shop.back_shops": "Shops",
+  "filter.range_error": "Minimum price can't be higher than maximum.",
+  "filter.min_eg": "e.g. 1000",
+  "filter.max_eg": "e.g. 50000",
+  "filter.applied": "Applied filters",
 };
 
 export const dictionaries: Record<Lang, Record<TKey, string>> = { my, en };
