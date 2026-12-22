@@ -25,12 +25,12 @@ Shops directory
 - One card per row on phones, two or three on wider screens. Categories keeps its current shop cards.
 
 Follower count
-- Shown nowhere until it can be true. I will prepare a small review-only draft in `supabase/pending/` (a read-only count for public shops, no personal data) and leave the slot out of the layout until you approve applying it.
+- Omitted everywhere until real counts are available. A small count draft is prepared in `supabase/pending/` for review only and is not applied.
 
 Shop Detail
-- Phone/tablet: focused bar with Back (to the originating list, fallback Shops) and the real Cart count, without shopping header or bottom tabs. Desktop keeps header and footer.
+- Phone/tablet: compact Back (to the originating list, fallback Shops) and Cart bar with the real count; the five bottom tabs stay visible with Shops active. Desktop keeps header and footer.
 - Compact cover, shared identity, real township, product count and delivery/pickup eligibility; Follow and Chat side by side with today's sign-in rules.
-- "Shop information" as one expandable section, closed by default, holding the real description, address, phone, hours, delivery and pickup notes and the existing map. Nothing invented; empty items are omitted.
+- "Shop information" as one expandable section, closed by default, holding the real description, address, phone, hours, delivery and pickup notes and the existing map. Nothing invented.
 - One row with in-shop search, Filter and Sort, then the shop's own category chips from All (real count), scoped to this shop. Grid, Save, stock, cart and Quick View unchanged.
 
 Search and Filter
@@ -42,12 +42,12 @@ Search and Filter
 
 ## Checkpoint 2 — Orders, History and Order Detail
 
-- Orders page: approved header and bottom tabs, scoped search (order number or shop name, this customer's orders only), Active/History segmented tabs, chips beneath — Active: All, Pending, In Progress (accepted, preparing where a shop used it, ready, out for delivery); History: All, Completed, Cancelled — each with a real count. No new statuses or transitions.
+- Orders page: approved header and bottom tabs, scoped search (order number or shop name, this customer's orders only), Active/History segmented tabs, chips beneath — Active: All, Pending, In Progress (accepted, ready, out for delivery); History: All, Completed, Cancelled — each with a real count. Preparing is not shown as a customer status or step; older orders holding that value are handled only by the existing compatibility rules. No new statuses or transitions.
 - Cards: order number and status badge on one row, shop, delivery/pickup, real date and time, merchandise total, View Details; a small true step indicator on active orders only.
 - Desktop: the side-by-side detail pane is replaced by a responsive card grid (two at 1440 px, three when wider, never one stretched card) and Order Detail opens as its own page.
 - Order Detail: phone/tablet focused Back + order number bar without shopping header or bottom tabs; status and real timeline, shop identity with the existing Chat, item rows (image, name, unit price, quantity, line total), payment summary without a delivery-fee line; delivery shows the customer's own address, contact and note, pickup shows the shop's real pickup information. Desktop: Back/number/status above two columns. Cancel stays the only customer action; Confirm Received is not added because it does not exist today.
 - Tab, chip, search and page stay in the address, so Back restores them with scroll.
-- Guest tracking untouched.
+- Guest tracking untouched. No migrations or publishing.
 
 ## Checkpoint 3 — Messages and Authentication
 
@@ -76,14 +76,13 @@ Authentication
 
 ## Limits I already know
 
-- The real Android app cannot be run here; it will be reported as not tested.
+- The real Android app cannot be run here: reported as not tested.
 - Signed-in screens, active orders and featured shops are checked with stubbed data, not a real account.
-- Follower counts wait for your approval of the small database draft.
+- Follower counts are omitted; the count draft waits for your review.
 
 ## Technical details
 
 - Shops: `feedSearch` (`src/lib/domain/mobile-home.ts`) gains `cat` and `q`; the shop feed read in `src/lib/home-feed.ts` gains category, township, delivery/pickup and a product count; new `ShopIdentity` and `ShopListCard`; `ShopFeedCard` stays for Categories.
-- Shop Detail and Order Detail: new `shop` and `order` kinds in `focusKindFor`/`FocusHeader`.
+- Shop Detail and Order Detail: new `shop` and `order` kinds in `focusKindFor`/`FocusHeader`; `shop` keeps the bottom tabs.
 - Search: `FilterChips` from `CatalogFilters`; `CatalogFilterSheet` shows a sheet or centred dialog by `useDeskLayout`; price-range rule in `src/lib/domain` with a test.
 - Orders: chip-to-status map in `src/lib/domain/rules.ts`; `customerOrders` gains chip, search and counts; `orders.index.tsx` drops the split pane; merchant/staff use of `OrderDetail` unchanged.
-- No migrations, publishing or deployment.
