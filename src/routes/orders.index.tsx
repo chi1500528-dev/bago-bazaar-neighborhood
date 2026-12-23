@@ -3,11 +3,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Receipt } from "lucide-react";
-import { customerOrders, ORDER_PAGE_SIZE } from "@/lib/customer-shopping";
+import { customerOrders, customerOrderCounts, ORDER_PAGE_SIZE } from "@/lib/customer-shopping";
 import { AccountLayout } from "@/components/site/account-layout";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/lib/app-state";
-import type { CustomerOrderTab, HistoryStatus } from "@/lib/domain/rules";
+import type { CustomerOrderTab, CustomerOrderChip } from "@/lib/domain/rules";
 import { EmptyState } from "@/components/site/bits";
 import { RequireAuth } from "@/components/site/shell";
 import { OrderDetail } from "@/components/site/order-detail";
@@ -22,7 +22,7 @@ import {
 } from "@/components/site/order-list";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
-type OrdersSearch = { tab?: "history"; status?: HistoryStatus; page?: number };
+type OrdersSearch = { tab?: "history"; status?: CustomerOrderChip | undefined; page?: number | undefined; q?: string | undefined };
 
 export const Route = createFileRoute("/orders/")({
   head: () => ({
@@ -42,9 +42,10 @@ export const Route = createFileRoute("/orders/")({
     const page = Number(s["page"]);
     return {
       ...(history ? { tab: "history" as const } : {}),
-      ...(history && (s["status"] === "completed" || s["status"] === "cancelled")
+      ...((history ? s["status"] === "completed" || s["status"] === "cancelled" : s["status"] === "pending" || s["status"] === "progress")
         ? { status: s["status"] }
         : {}),
+      ...(typeof s["q"] === "string" && s["q"].trim() ? { q: s["q"].trim().slice(0, 100) } : {}),
       ...(Number.isInteger(page) && page > 1 ? { page } : {}),
     };
   },
@@ -67,7 +68,10 @@ function Orders() {
   const { t, session } = useApp();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const wide = useMediaQuery(ORDER_SPLIT_QUERY);
+  const wide = false;
+  const [text, setText] = useState(search.q ?? "");
+  useEffect(() => setText(search.q ?? ""), [search.q]);
+  const counts = useQuery({ queryKey: ["my-order-counts", session?.user.id, search.tab], enabled: !!session, queryFn: () => customerOrderCounts(session!.user.id, search.tab ?? "active") });
   const tab: CustomerOrderTab = search.tab ?? "active";
   const only = search.status ?? null;
   const page = (search.page ?? 1) - 1;
@@ -80,10 +84,10 @@ function Orders() {
   // Tabs, the History filter and the page live in the address so Back restores them.
   const show = (next: OrdersSearch) => void navigate({ to: ".", search: next, replace: true });
   const q = useQuery({
-    queryKey: ["my-orders", session?.user.id, tab, only, page, ORDER_PAGE_SIZE],
+    queryKey: ["my-orders", session?.user.id, tab, only, search.q, page, ORDER_PAGE_SIZE],
     enabled: !!session,
     queryFn: ({ signal }) =>
-      session ? customerOrders(session.user.id, tab, only, page, signal) : { rows: [], count: 0 },
+      session ? customerOrders(session.user.id, tab, null, page, signal, { chip: only ?? undefined, q: search.q }) : { rows: [], count: 0 },
   });
   const rows = q.data?.rows ?? [];
   const totalPages = q.data ? Math.ceil(q.data.count / ORDER_PAGE_SIZE) : 0;
@@ -91,6 +95,7 @@ function Orders() {
     show({
       ...(search.tab ? { tab: search.tab } : {}),
       ...(search.status ? { status: search.status } : {}),
+      ...(search.q ? { q: search.q } : {}),
       ...(n > 0 ? { page: n + 1 } : {}),
     });
   const overshoot = !!q.data && page > 0 && page >= Math.max(totalPages, 1);
@@ -103,7 +108,7 @@ function Orders() {
     if (wide && !picked && first) setPick({ list: listKey, id: first });
   }, [wide, picked, first, listKey]);
   const list = (
-    <ul className="grid min-w-0 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+    <ul className="grid min-w-0 gap-2.5 sm:grid-cols-2 min-[1600px]:grid-cols-3">
       {rows.map((o) => (
         <li key={o.id} className="min-w-0">
           <Link
@@ -124,7 +129,7 @@ function Orders() {
               status={o.status}
               delivery={o.delivery_method === "delivery"}
               createdAt={o.created_at}
-              total={o.total}
+              total={o.subtotal}
             />
           </Link>
         </li>
@@ -134,6 +139,7 @@ function Orders() {
   return (
     <AccountLayout>
       <div className="-mt-2 space-y-3">
+        <form onSubmit={e => { e.preventDefault(); show({ ...search, q: text.trim() || undefined, page: undefined }); }}><input type="search" aria-label={t("orders.search")} placeholder={t("orders.search")} value={text} onChange={e => setText(e.target.value)} className="h-11 w-full rounded-full border border-hairline bg-card px-4 text-base outline-none focus:ring-2 focus:ring-ring" /></form>
         <h1 className="flex items-center gap-2 text-xl font-bold md:text-2xl">
           <Receipt className="size-5 text-primary md:size-6" />
           {t("orders.title")}
@@ -142,18 +148,13 @@ function Orders() {
           variant="segmented"
           label={t("orders.tabs")}
           value={tab}
-          onChange={(id) => show(id === "history" ? { tab: "history" } : {})}
+          onChange={(id) => show({ ...(id === "history" ? { tab: "history" } : {}), ...(search.q ? { q: search.q } : {}) })}
           tabs={[
             { id: "active", label: t("orders.tab_active") },
             { id: "history", label: t("orders.tab_history") },
           ]}
         />
-        {tab === "history" && (
-          <HistoryStatusFilter
-            value={only}
-            onChange={(status) => show({ tab: "history", ...(status ? { status } : {}) })}
-          />
-        )}
+        <div role="group" aria-label={t("orders.tabs")} className="flex flex-wrap gap-2">{([undefined, ...(tab === "active" ? ["pending", "progress"] : ["completed", "cancelled"])] as (CustomerOrderChip | undefined)[]).map(chip => <button type="button" key={chip ?? "all"} aria-pressed={only === (chip ?? null)} onClick={() => show({ ...search, status: chip, page: undefined })} className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${only === (chip ?? null) ? "border-primary bg-primary text-primary-foreground" : "border-hairline bg-card text-heading"}`}>{t(chip === "progress" ? "orders.progress" : chip ? `status.${chip}` : "orders.all")}{counts.isSuccess ? ` (${counts.data[chip ?? "all"] ?? 0})` : ""}</button>)}</div>
         {q.isLoading || overshoot ? (
           <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
         ) : q.isError ? (
@@ -177,27 +178,7 @@ function Orders() {
             <EmptyState text={t("orders.no_history")} />
           )
         ) : (
-          <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-4">
-            <div className="min-w-0">
-              {rows.length ? (
-                list
-              ) : (
-                <EmptyState text={t(tab === "active" ? "orders.no_active" : "orders.no_history")} />
-              )}
-              <OrderPager page={page} totalPages={totalPages} busy={q.isFetching} onPage={toPage} />
-            </div>
-            {wide && (
-              <div className={orderPaneClass}>
-                {picked ? (
-                  <OrderDetail key={picked} id={picked} as="customer" embedded />
-                ) : (
-                  <p className="py-10 text-center text-sm text-muted-foreground">
-                    {t("orders.pick")}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+          <div className="min-w-0">{list}<OrderPager page={page} totalPages={totalPages} busy={q.isFetching} onPage={toPage} />          </div>
         )}
       </div>
     </AccountLayout>

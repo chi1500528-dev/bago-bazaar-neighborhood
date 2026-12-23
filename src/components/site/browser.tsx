@@ -8,6 +8,7 @@ import { useApp } from "@/lib/app-state";
 import { categoriesQuery, type Product } from "@/lib/queries";
 import {
   catalogQuery,
+  catalogCountQuery,
   emptyCatalogFilters,
   uniqueCatalogProducts,
   type CatalogFilters,
@@ -79,6 +80,7 @@ export function ProductBrowser({
     ...((shopId ? submittedSearch : q) ? { q: shopId ? submittedSearch : q } : {}),
   };
   const query = useInfiniteQuery(catalogQuery(scope, filters, sort));
+  const total = useQuery(catalogCountQuery({ ...(shopId ? { shopId } : {}), ...(categoryIds ? { categoryIds } : {}), ...(q ? { q } : {}) }));
   const items = uniqueCatalogProducts(query.data?.pages ?? []);
   // A shop page picks its category with the button row, so it is not listed as a filter.
   const shopView = Boolean(shopId);
@@ -111,11 +113,11 @@ export function ProductBrowser({
     <div
       className={cn(
         "catalog-browser min-w-0",
-        !shopView && "grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]",
+        !shopView && !searchHeaderFilters && "grid gap-5 desk:grid-cols-[240px_minmax(0,1fr)]",
       )}
     >
-      {!shopView && (
-        <aside className="hidden min-w-0 border-r pr-5 lg:block">
+      {!shopView && !searchHeaderFilters && (
+        <aside className="hidden min-w-0 border-r pr-5 desk:block">
           <h3 className="mb-5 flex items-center gap-2 text-base font-semibold text-primary">
             <SlidersHorizontal className="size-5" />
             {t("filter.title")}
@@ -211,7 +213,7 @@ export function ProductBrowser({
                           : "border-hairline bg-surface text-heading hover:border-primary",
                       )}
                     >
-                      {c.name}
+                      {c.name}{!c.id && total.isSuccess ? ` (${total.data})` : ""}
                     </button>
                   );
                 })}
@@ -238,7 +240,7 @@ export function ProductBrowser({
             </label>
           </div>
         ) : null}
-        {active.length > 0 && (
+        {!searchHeaderFilters && active.length > 0 && (
           <div className="mb-4 flex flex-wrap gap-2">
             {active.map(([key, value]) => (
               <Button

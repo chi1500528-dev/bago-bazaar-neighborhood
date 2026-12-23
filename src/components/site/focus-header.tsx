@@ -20,12 +20,14 @@ import { Logo } from "./bits";
 import { ShoppingIcon } from "./shopping-icon";
 
 /** Screens with one job get a compact title bar instead of the shopping header. */
-export type FocusKind = "cart" | "checkout" | "address" | "product";
+export type FocusKind = "cart" | "checkout" | "address" | "product" | "shop" | "order";
 
 export function focusKindFor(path: string, search: Record<string, unknown>): FocusKind | undefined {
   if (path === "/cart") return "cart";
   if (path === "/checkout") return "checkout";
   if (path === "/addresses" && typeof search["edit"] === "string") return "address";
+  if (path.startsWith("/shops/")) return "shop";
+  if (/^\/orders\/[^/]+$/.test(path)) return "order";
   if (path.startsWith("/p/")) return "product";
   return undefined;
 }
@@ -126,12 +128,12 @@ export function FocusHeader({ kind }: { kind: FocusKind }) {
       className={cn(
         "site-header sticky top-0 z-40 border-b border-border/70 bg-surface print:hidden",
         // A product keeps the Marketplace header on laptop and desktop.
-        kind === "product" && "desk:hidden",
+        (kind === "product" || kind === "shop" || kind === "order") && "desk:hidden",
       )}
       style={{ paddingTop: "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))" }}
     >
       <div className="container-page flex h-16 min-w-0 items-center gap-2 desk:gap-4">
-        {kind !== "product" && kind !== "address" && (
+        {kind !== "product" && kind !== "shop" && kind !== "order" && kind !== "address" && (
           <div className="hidden shrink-0 desk:block">
             <Logo />
           </div>
@@ -164,6 +166,8 @@ export function FocusHeader({ kind }: { kind: FocusKind }) {
             </h1>
           </>
         )}
+        {kind === "shop" && <><ShopBack /><span className="ml-auto" /><CartCount /></>}
+        {kind === "order" && <><ShopBack order /><span className="ml-auto" /></>}
         {kind === "product" && (
           <>
             <ProductBack path={path} />
@@ -174,4 +178,9 @@ export function FocusHeader({ kind }: { kind: FocusKind }) {
       </div>
     </header>
   );
+}
+
+function ShopBack({ order = false }: { order?: boolean }) {
+  const { t } = useApp(); const router = useRouter(); const canGoBack = useCanGoBack();
+  return <button type="button" aria-label={t("common.back")} className={textLink} onClick={() => { if (canGoBack) router.history.back(); else if (order) void router.navigate({ to: "/orders", search: {} }); else void router.navigate({ to: "/", search: { tab: "shops" } }); }}><ArrowLeft className="size-5" aria-hidden />{t(order ? "orders.title" : "shop.back_shops")}</button>;
 }

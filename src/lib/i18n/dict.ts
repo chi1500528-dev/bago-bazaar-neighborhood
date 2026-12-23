@@ -1088,6 +1088,12 @@ const my = {
   "filter.min_eg": "ဥပမာ - 1000",
   "filter.max_eg": "ဥပမာ - 50000",
   "filter.applied": "အသုံးပြုထားသော စစ်ထုတ်မှုများ",
+  "orders.search": "အော်ဒါနံပါတ် သို့မဟုတ် ဆိုင်နာမည် ရှာရန်…",
+  "orders.steps": "အော်ဒါ ဆောင်ရွက်မှု",
+  "orders.step_placed": "မှာယူပြီး",
+  "orders.step_accepted": "အတည်ပြုပြီး",
+  "orders.step_fulfil": "ပို့ဆောင် / လာယူရန် အသင့်",
+  "orders.step_done": "ပြီးဆုံးပြီ",
 };
 
 export type TKey = keyof typeof my;
@@ -2171,6 +2177,12 @@ const en: Record<TKey, string> = {
   "filter.min_eg": "e.g. 1000",
   "filter.max_eg": "e.g. 50000",
   "filter.applied": "Applied filters",
+  "orders.search": "Search order number or shop name…",
+  "orders.steps": "Order progress",
+  "orders.step_placed": "Placed",
+  "orders.step_accepted": "Accepted",
+  "orders.step_fulfil": "Delivery / Ready for pickup",
+  "orders.step_done": "Completed",
 };
 
 export const dictionaries: Record<Lang, Record<TKey, string>> = { my, en };

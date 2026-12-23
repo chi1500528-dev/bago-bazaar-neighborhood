@@ -1,3 +1,4 @@
+import { ShopSearch } from "./shop-directory";
 import { FocusHeader, focusKindFor } from "./focus-header";
 import { cartCounts } from "@/lib/domain/rules";
 import { Choice } from "@/components/ui/choice";
@@ -434,10 +435,10 @@ export function Header({
     select: (s) => focusKindFor(s.location.pathname, s.location.search as Record<string, unknown>),
   });
   if (workspace !== "market") return <WorkspaceHeader workspace={workspace} />;
-  if (focus === "product")
+  if ((focus === "product" || focus === "shop" || focus === "order"))
     return (
       <>
-        <FocusHeader kind="product" />
+        <FocusHeader kind={focus} />
         <MarketHeader mobileHome={false} deskOnly />
       </>
     );
@@ -554,6 +555,8 @@ function MarketHeader({ mobileHome, deskOnly = false }: { mobileHome: boolean; d
         </div>
         {searchPage ? (
           <div id="results-header-search" className="hidden min-w-0 flex-1 desk:block" />
+        ) : directory ? (
+          <ShopSearch className="hidden min-w-0 flex-1 desk:flex" />
         ) : scope ? (
           <ScopedSearch
             key={scope + (chosen ?? "")}
@@ -603,7 +606,7 @@ function MarketHeader({ mobileHome, deskOnly = false }: { mobileHome: boolean; d
       </div>
       {path === "/" ? (
         <div className="container-page pb-2.5 desk:hidden">
-          <MobileHomeSearch />
+          {directory ? <ShopSearch /> : <MobileHomeSearch />}
         </div>
       ) : (
         scope && (
@@ -657,7 +660,7 @@ export function BottomNav() {
           <Link
             to="/"
             search={{ tab: "shops" }}
-            aria-current={current(path === "/" && shops)}
+            aria-current={current((path === "/" && shops) || path.startsWith("/shops/"))}
             className={tabClass}
           >
             {tab("shop", t("feed.shops"))}
@@ -800,7 +803,7 @@ export function PageShell({ children }: { children: ReactNode }) {
     select: (s) => focusKindFor(s.location.pathname, s.location.search as Record<string, unknown>),
   });
   // One-job screens (product, checkout, address form) have their own bottom action, no tabs.
-  const noTabs = market && !!focus && focus !== "cart";
+  const noTabs = market && !!focus && focus !== "cart" && focus !== "shop";
   // These pages carry a search row under the logo row on phones and tablets.
   const searchRow = mobileHome || path === "/categories" || path === "/wishlist";
   // The Android app keeps the app-style layout at any width; the head script marks it before

@@ -218,3 +218,16 @@ export function defaultMerchantOrderTab(
 export function lowStockList<T extends { stock: number; is_active: boolean }>(rows: T[]) {
   return rows.filter(isLowStock).sort((a, b) => a.stock - b.stock);
 }
+
+/** Customer chips are display groups only; legacy preparing remains in progress, never a new action. */
+export type CustomerOrderChip = "pending" | "progress" | "completed" | "cancelled";
+export function customerChipStatuses(tab: CustomerOrderTab, chip?: CustomerOrderChip | null): OrderStatus[] {
+  if (tab === "history") return chip === "completed" || chip === "cancelled" ? [chip] : [...CUSTOMER_ORDER_TABS.history];
+  if (chip === "pending") return ["pending"];
+  if (chip === "progress") return [...CUSTOMER_ORDER_TABS.active].filter(s => s !== "pending");
+  return [...CUSTOMER_ORDER_TABS.active];
+}
+export function customerStatus(status: string) { return status === "preparing" ? "confirmed" : status; }
+export function customerProgress(status: string) {
+  return status === "completed" ? 3 : status === "ready" || status === "out_for_delivery" ? 2 : status === "confirmed" || status === "preparing" ? 1 : 0;
+}

@@ -1,3 +1,5 @@
+import { useDeskLayout } from "@/hooks/use-media-query";
+import { validPriceRange } from "@/lib/domain/catalog-price";
 import { Choice } from "@/components/ui/choice";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
@@ -122,7 +124,7 @@ export function CatalogFilterFields({
               aria-label={t(key === "min" ? "filter.min" : "filter.max")}
               inputMode="numeric"
               className={control}
-              placeholder={t(key === "min" ? "filter.min" : "filter.max")}
+              placeholder={t(key === "min" ? "filter.min_eg" : "filter.max_eg")}
               value={filters[key]}
               onChange={(e) => onChange({ ...filters, [key]: e.target.value.replace(/\D/g, "") })}
             />
@@ -171,6 +173,8 @@ export function CatalogFilterSheet({
   onApply: (filters: CatalogFilters) => void;
 }) {
   const { t } = useApp();
+  const wide = useDeskLayout();
+  const [rangeError, setRangeError] = useState(false);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -197,7 +201,7 @@ export function CatalogFilterSheet({
     <Sheet
       open={open}
       onOpenChange={(nextOpen) => {
-        if (nextOpen) setDraft(filters);
+        if (nextOpen) { setDraft(filters); setRangeError(false); }
         setCategoryOpen(false);
         setOpen(nextOpen);
       }}
@@ -212,7 +216,7 @@ export function CatalogFilterSheet({
           }
         }}
         aria-describedby={undefined}
-        className="catalog-filter-sheet flex max-h-[85dvh] flex-col gap-0 rounded-t-2xl p-0"
+        className={`catalog-filter-sheet flex max-h-[85dvh] flex-col gap-0 p-0 ${wide ? "catalog-filter-dialog" : "rounded-t-2xl"}`}
       >
         <div className="border-b px-5 py-4 pr-12">
           <SheetTitle className="flex items-center gap-2">
@@ -221,6 +225,7 @@ export function CatalogFilterSheet({
           </SheetTitle>
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain p-5">
+          {rangeError && <p role="alert" className="mb-3 text-sm text-destructive">{t("filter.range_error")}</p>}
           <CatalogFilterFields
             categoryMenu={{ open: categoryOpen, setOpen: setCategoryOpen }}
             filters={draft}
@@ -236,6 +241,7 @@ export function CatalogFilterSheet({
             onClick={() => {
               setCategoryOpen(false);
               setDraft(emptyCatalogFilters);
+              setRangeError(false);
             }}
           >
             {t("filter.clear")}
@@ -243,6 +249,7 @@ export function CatalogFilterSheet({
           <Button
             type="button"
             onClick={() => {
+              if (!validPriceRange(draft.min, draft.max)) { setRangeError(true); return; }
               onApply(draft);
               setOpen(false);
             }}

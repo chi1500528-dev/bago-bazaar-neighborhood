@@ -2,10 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RequireAuth } from "@/components/site/shell";
 import { AccountLayout } from "@/components/site/account-layout";
 import { OrderDetail } from "@/components/site/order-detail";
-import type { HistoryStatus } from "@/lib/domain/rules";
+import type { CustomerOrderChip } from "@/lib/domain/rules";
 
 /** `back=list` carries the list's tab, History filter and page so Back can always restore them. */
-type DetailSearch = { back?: "list"; tab?: "history"; status?: HistoryStatus; page?: number };
+type DetailSearch = { back?: "list"; tab?: "history"; status?: CustomerOrderChip | undefined; page?: number | undefined; q?: string | undefined };
 
 export const Route = createFileRoute("/orders/$id")({
   head: () => ({
@@ -25,9 +25,10 @@ export const Route = createFileRoute("/orders/$id")({
     return {
       back: "list",
       ...(history ? { tab: "history" as const } : {}),
-      ...(history && (s["status"] === "completed" || s["status"] === "cancelled")
+      ...((history ? s["status"] === "completed" || s["status"] === "cancelled" : s["status"] === "pending" || s["status"] === "progress")
         ? { status: s["status"] }
         : {}),
+      ...(typeof s["q"] === "string" && s["q"].trim() ? { q: s["q"].trim().slice(0, 100) } : {}),
       ...(Number.isInteger(page) && page > 1 ? { page } : {}),
     };
   },

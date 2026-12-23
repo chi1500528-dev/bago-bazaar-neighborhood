@@ -1,3 +1,5 @@
+import { FilterChips } from "@/components/site/filter-chips";
+import { ShopSearchRow } from "@/components/site/shop-search-row";
 import { CatalogLoading } from "@/components/site/catalog-loading";
 import {
   Select,
@@ -25,6 +27,7 @@ import {
   emptyCatalogFilters,
   type CatalogSort,
   type CatalogFilters,
+  catalogCountQuery,
 } from "@/lib/catalog";
 import { CatalogFilterSheet } from "@/components/site/catalog-filters";
 import { Button } from "@/components/ui/button";
@@ -120,7 +123,9 @@ function SearchPage() {
 
   // The results page owns the draft across breakpoints and filter edits.
   const wide = useDeskLayout();
-  const header = wide ? document.getElementById("results-header-search") : null;
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  useEffect(() => setHeader(wide ? document.getElementById("results-header-search") : null), [wide]);
+  const productCount = useQuery(catalogCountQuery({ ...(q ? { q } : {}), ...(filters?.category ? { categoryIds: [filters.category, ...(cats.data ?? []).filter(c => c.parent_id === filters.category).map(c => c.id)] } : {}) }, activeFilters));
 
   const filtered = !!catalogFilterSearchParam(activeFilters);
   const field = (
@@ -200,7 +205,7 @@ function SearchPage() {
     </div>
   );
   const products = (
-    <Section key="products" action={sortMenu} variant="marketplace" title={t("search.products")}>
+    <Section key="products" action={sortMenu} variant="marketplace" title={t("search.products") + (productCount.isSuccess ? ` (${productCount.data})` : "")}>
       <ProductBrowser
         q={q}
         appliedFilters={activeFilters}
@@ -211,12 +216,12 @@ function SearchPage() {
     </Section>
   );
   const matchingShops = (shops.isPending || shops.isError || (shops.data?.length ?? 0) > 0) && (
-    <Section key="shops" variant="marketplace" title={t("search.shops")}>
+    <Section key="shops" variant="marketplace" title={t("search.shops") + (shops.isSuccess ? ` (${shops.data.length})` : "")}>
       {shops.isPending && <CatalogLoading kind="shops" />}
       {shops.isError && <ErrorBox onRetry={() => shops.refetch()} />}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-2 desk:grid-cols-2">
         {(shops.data ?? []).map((s) => (
-          <ShopCard key={s.id} s={s} />
+          <ShopSearchRow key={s.id} shop={s} />
         ))}
       </div>
     </Section>
@@ -238,7 +243,8 @@ function SearchPage() {
   return (
     <div className="py-3 md:pt-0 md:pb-6">
       {header ? createPortal(field, header) : <div className="sticky-controls">{field}</div>}
-      {filtered ? [products, matchingShops, categories] : [categories, matchingShops, products]}
+      {filtered && <div className="my-2"><FilterChips filters={activeFilters} categories={(cats.data ?? []).map(c => ({ id: c.id, name: pick(c.name_my, c.name_en) }))} onChange={applyFilters} /></div>}
+      {categories}{matchingShops}<div className="search-products-grid">{products}</div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { orderTime } from "@/lib/order-events";
 import { ArrowLeft, ArrowRight, ChevronRight, Store, Truck } from "lucide-react";
 import { useApp } from "@/lib/app-state";
-import { formatMMK, HISTORY_STATUSES, type HistoryStatus } from "@/lib/domain/rules";
+import { formatMMK, HISTORY_STATUSES, type HistoryStatus, customerStatus, customerProgress } from "@/lib/domain/rules";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "./bits";
 
@@ -117,7 +117,7 @@ export function OrderCardBody({
           </p>
           {name && <p className="truncate text-sm leading-relaxed">{name}</p>}
         </div>
-        <StatusBadge status={status} />
+        <StatusBadge status={customerStatus(status)} />
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 font-medium text-primary">
@@ -126,6 +126,7 @@ export function OrderCardBody({
         </span>
         <span className="tabular-nums">{orderTime(createdAt, lang)}</span>
       </div>
+      {!expanded && status !== "completed" && status !== "cancelled" && <ol aria-label={t("orders.steps")} className="grid grid-cols-3 gap-1 text-[10px] leading-relaxed">{(["placed", "accepted", "fulfil"] as const).map((step, i) => <li key={step} aria-current={customerProgress(status) === i ? "step" : undefined} className={`border-t-2 pt-1 ${customerProgress(status) >= i ? "border-primary text-primary" : "border-hairline text-muted-foreground"}`}>{t(`orders.step_${step}`)}</li>)}</ol>}
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-2">
         <span className="text-base font-semibold tabular-nums text-price">
           {formatMMK(total, lang)}

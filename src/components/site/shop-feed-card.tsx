@@ -128,7 +128,7 @@ function Follow({
     }
   };
   const style = labeled
-    ? "inline-grid min-h-11 shrink-0 place-items-center rounded-xl border border-primary px-2 text-sm font-semibold text-primary aria-pressed:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring"
+    ? "inline-grid min-h-11 min-w-0 place-items-center rounded-full border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary focus-visible:outline-2 focus-visible:outline-ring"
     : action;
   const label = t(active ? "feed.following" : "feed.follow");
   const glyph = active ? (

@@ -1,3 +1,4 @@
+import { ShopIdentity } from "@/components/site/shop-identity";
 import { ShopPageFollow } from "@/components/site/shop-feed-card";
 import { ShopLocation } from "@/components/site/shop-location";
 import { shopCategoriesQuery, shopPublishedCategoryIdsQuery, shopQuery, warm } from "@/lib/queries";
@@ -5,6 +6,7 @@ import {
   catalogFilterSearchParam,
   catalogFiltersFromSearch,
   catalogQuery,
+  catalogCountQuery,
   catalogSortFromSearch,
   emptyCatalogFilters,
   type CatalogFilters,
@@ -84,6 +86,7 @@ function ShopPage() {
   const shop = useQuery(shopQuery(slug));
   const cats = useQuery(shopCategoriesQuery(shop.data?.id));
   const published = useQuery(shopPublishedCategoryIdsQuery(shop.data?.id));
+  const total = useQuery({ ...catalogCountQuery({ shopId: shop.data?.id ?? "" }), enabled: !!shop.data?.id });
   const navigate = Route.useNavigate();
   useEffect(() => {
     if (shop.data && shop.data.slug !== slug)
@@ -187,94 +190,30 @@ function ShopPage() {
   const shownCategories = (cats.data ?? []).filter((c) => published.data?.includes(c.id));
   return (
     <div className="py-3 md:py-5 [&_.shop-product-grid_.marketplace-product-image_img]:opacity-100">
-      <div className="mb-2 flex flex-wrap items-center gap-1 md:gap-3">
-        <HistoryBackArrow to="/" showLabel={false} />
-        <div className="flex-1" />
-        <ChatWithShop
-          shopId={s.id}
-          shopName={s.name}
-          compactOnPhone
-          autoOpen={chat === 1}
-          onAutoOpened={chatOpened}
-          className="border-primary bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground max-md:px-2"
-        />
-        <ShopPageFollow id={s.id} slug={s.slug} />
-      </div>
-      <div className="surface min-w-0 overflow-hidden shadow-marketplace">
-        <div
-          className={
-            "relative isolate flex items-end bg-brand-action " +
-            (s.cover_url ? "min-h-28 md:min-h-48 lg:min-h-56" : "")
-          }
-        >
-          {s.cover_url && (
-            <MediaImg
-              path={s.cover_url}
-              alt=""
-              className="absolute inset-0 -z-20 size-full object-cover opacity-100"
-              eager
-            />
-          )}
-          <div
-            aria-hidden
-            className="absolute inset-0 -z-10 bg-linear-to-t from-black/75 via-black/25 to-transparent"
-          />
-          <div className="flex min-w-0 items-center gap-3 bg-linear-to-r from-black/35 via-black/20 to-transparent p-3 text-white md:gap-4 md:p-5">
-            <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-white text-[#006b2d] md:size-20">
-              <MediaImg
-                path={s.logo_url}
-                alt=""
-                className="size-full object-contain opacity-100"
-                fallback={<Store aria-hidden className="size-6" />}
-              />
+      <div className="hidden desk:mb-2 desk:block"><HistoryBackArrow to="/" showLabel /></div>
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-card shadow-marketplace">
+        {s.cover_url && <MediaImg path={s.cover_url} alt="" className="h-24 w-full object-cover opacity-100 sm:h-32 desk:h-44" eager />}
+        <div className="p-3 desk:p-4">
+          <div className="flex min-w-0 flex-col gap-2 desk:flex-row desk:items-center desk:justify-between">
+            <div className="min-w-0"><ShopIdentity name={s.name} logo={s.logo_url} categoryId={s.category_id} township={tw(s.township_id)} count={total.data} heading />
+              <p className="mt-1 text-xs leading-relaxed text-primary">{[s.offers_delivery ? t("shop.delivery") : "", s.offers_pickup ? t("shop.pickup") : ""].filter(Boolean).join(" · ")}</p>
             </div>
-            <h1 className="wrap-anywhere font-display text-lg font-bold leading-relaxed text-white drop-shadow-md md:text-3xl">
-              {s.name}
-            </h1>
+            <div className="grid grid-cols-2 gap-2 desk:flex desk:shrink-0">
+              <ShopPageFollow id={s.id} slug={s.slug} />
+              <ChatWithShop shopId={s.id} shopName={s.name} compactOnPhone autoOpen={chat === 1} onAutoOpened={chatOpened} className="min-w-0 rounded-full bg-primary-soft text-primary" />
+            </div>
           </div>
-        </div>
-        <div className="grid min-w-0 gap-x-6 px-3 py-2 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:p-5">
-          <div className="min-w-0 space-y-2">
-            {s.opening_hours?.trim() && (
-              <p className="flex items-start gap-2 text-sm leading-relaxed">
-                <Clock aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
-                <span className="wrap-anywhere">
-                  {t("shop.hours")} · {s.opening_hours}
-                </span>
-              </p>
-            )}
-            <div className="hidden md:block">{details}</div>
-          </div>
-          <div className="grid min-w-0 grid-cols-2 gap-2 py-2 md:grid-cols-1 md:content-start md:border-l md:py-0 md:pl-5">
-            {(["delivery", "pickup"] as const).map((method) => {
-              const delivery = method === "delivery";
-              if (!(delivery ? s.offers_delivery : s.offers_pickup)) return null;
-              const Icon = delivery ? Bike : Store;
-              const note = (delivery ? s.public_delivery_note : s.public_pickup_note)?.trim();
-              return (
-                <div
-                  key={method}
-                  className="min-w-0 rounded-xl bg-sage px-3 py-2 text-sm leading-relaxed"
-                >
-                  <div className="flex items-center gap-2 font-semibold text-primary">
-                    <Icon aria-hidden className="size-4 shrink-0" />
-                    {t(delivery ? "shop.delivery" : "shop.pickup")}
-                  </div>
-                  {note && <p className="mt-1 whitespace-pre-line wrap-anywhere">{note}</p>}
-                </div>
-              );
-            })}
-          </div>
-          {details && (
-            <details key={s.id} className="group border-t md:hidden">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold">
-                {t("shop.information")}
-                <ChevronDown aria-hidden className="size-4 group-open:rotate-180" />
-              </summary>
-              {details}
-            </details>
-          )}
-          <ShopLocation key={s.id} shop={s} />
+          <details key={s.id} className="group mt-2 border-t border-hairline">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-heading">{t("shop.information")}<ChevronDown aria-hidden className="size-4 group-open:rotate-180" /></summary>
+            <div className="grid gap-3 pb-2 desk:grid-cols-2">
+              <div className="space-y-2">{details}{s.opening_hours?.trim() && <p className="flex gap-2 text-sm"><Clock aria-hidden className="size-4 shrink-0 text-primary" />{t("shop.hours")} · {s.opening_hours}</p>}</div>
+              <div className="space-y-2">{(["delivery", "pickup"] as const).map(method => {
+                const delivery = method === "delivery"; if (!(delivery ? s.offers_delivery : s.offers_pickup)) return null;
+                const note = (delivery ? s.public_delivery_note : s.public_pickup_note)?.trim();
+                return <div key={method} className="rounded-xl bg-sage p-3 text-sm"><p className="font-semibold text-primary">{t(delivery ? "shop.delivery" : "shop.pickup")}</p>{note && <p className="mt-1 whitespace-pre-line">{note}</p>}</div>;
+              })}<ShopLocation key={s.id} shop={s} /></div>
+            </div>
+          </details>
         </div>
       </div>
       <Section variant="marketplace" title={t("shop.products")}>

@@ -39,3 +39,9 @@ export function catalogPriceSearchClause(q: string | undefined, min: string, max
   if (upper !== undefined) terms.push(`or(${sellingPriceClause("max", upper)})`);
   return terms.length ? `and(${terms.join(",")})` : undefined;
 }
+
+/** Empty bounds are allowed; committed ranges must not be inverted. */
+export function validPriceRange(min: string, max: string) {
+  const a = priceBound(min), b = priceBound(max);
+  return a === undefined || b === undefined || a <= b;
+}

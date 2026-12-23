@@ -19,6 +19,7 @@ import { categoriesQuery } from "@/lib/queries";
 import { catalogQuery, CATALOG_WIDE_PAGE_SIZE, uniqueCatalogProducts } from "@/lib/catalog";
 import { selectCategory } from "@/lib/domain/category-select";
 import { ShopFeedCard } from "./shop-feed-card";
+import { ShopDirectory } from "./shop-directory";
 
 function BannerSlot({ desktop }: { desktop: boolean }) {
   const q = useQuery(bannerQuery);
@@ -230,6 +231,7 @@ function HomeFeed({
       resetScroll: false,
     });
   };
+  if (isDirectoryTab(tab)) return <div className="py-3"><ShopDirectory /></div>;
   const content =
     tab === "discover" ? null : tab === "saved" ? (
       <WishlistContent onOpen={open} />
@@ -250,7 +252,7 @@ function HomeFeed({
         <ProductHome category={category} sub={sub} desktop={desktop} />
       ) : (
         <div key={session?.user.id ?? "guest"} className="grid min-w-0 grid-cols-1 gap-3">
-          {tab === "following" || tab === "saved" ? <RequireAuth>{content}</RequireAuth> : content}
+          {tab === "saved" ? <RequireAuth>{content}</RequireAuth> : content}
         </div>
       )}
       {desktop && tab === "discover" && <DesktopPromotions />}

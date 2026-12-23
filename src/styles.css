@@ -750,16 +750,14 @@ html:lang(en) .homepage-hero-copy h1 {
 .catalog-filter-footer {
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
-@media (width >= 768px) {
-  .catalog-filter-sheet {
-    inset-inline: auto max(1rem, calc((100vw - 77rem) / 2));
-    bottom: 1rem;
-    width: min(28rem, calc(100% - 2rem));
-    overflow: hidden;
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-2xl);
-    box-shadow: var(--shadow-lift-v);
-  }
+.catalog-filter-sheet { overflow: hidden; }
+.catalog-filter-sheet.catalog-filter-dialog {
+  inset: 50% auto auto 50%;
+  width: min(28rem, calc(100vw - 2rem));
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-2xl);
+  animation: none;
 }
 @utility storefront-scroll {
   scrollbar-width: none;
@@ -969,4 +967,8 @@ html:lang(en) .homepage-hero-copy h1 {
   .shop-qr-paper * {
     visibility: visible;
   }
+}
+
+@media (min-width: 1280px) {
+  html:not([data-native-app]) .search-products-grid .product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

@@ -163,3 +163,11 @@ No publishing, deployment, production transactions or database changes were perf
 - [x] Checkpoint 2: Product Detail, Cart (line counts, Clear all, summary) and Checkout / Guest Checkout (COD, KBZPay, WavePay shown; only COD orders). Checked as a guest at 390 and 1440 px in English; Myanmar, dark mode, other widths and signed-in Checkout still to check in a browser.
 - [ ] Checkpoint 3: Account layout, dedicated Notifications page (device-local read state), Address Book and separate Add/Edit Address view are built and covered by tests; not yet opened signed-in in a browser. `supabase/pending/notification-reads.sql` awaits owner review (not applied).
 - [ ] Checkpoint 4: example placeholders added so far on Checkout, Guest Checkout, Account edit and the address form. Still to audit: Login, Register, Reset Password, product and shop forms, POS/stock, Staff management, Admin content.
+
+## Customer redesign batch 2 — approved
+
+- [ ] Checkpoint 1: Shops directory / Shop Detail / Search and Filter; Shop Detail keeps five tabs with Shops active; follower counts omitted, SQL review only.
+- [ ] Checkpoint 2: customer Orders / Order Detail, no Preparing status or new transition; legacy compatibility preserved.
+- [ ] Checkpoint 3: Messages and Authentication, workspace parity preserved.
+- [ ] Checkpoint 4: full Myanmar dates and remaining bilingual examples.
+- [ ] Checkpoint 5: previous and new browser verification, responsive previews and final tests; physical Android not available.
