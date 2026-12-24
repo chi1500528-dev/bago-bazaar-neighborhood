@@ -395,7 +395,7 @@ function ReceiveForm({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-qty`}>{t("stk.qty")}</Label>
-          <Input
+          <Input placeholder={t("ph.quantity")} 
             id={`${id}-qty`}
             disabled={locked}
             inputMode="numeric"
@@ -409,7 +409,7 @@ function ReceiveForm({
             id={`${id}-unit-cost`}
             disabled={locked}
             inputMode="numeric"
-            placeholder={t("stk.optional")}
+            placeholder={t("ph.price")}
             value={f.unitCost}
             onChange={(e) => setDraft({ ...f, unitCost: digits(e.target.value) })}
           />
@@ -424,7 +424,7 @@ function ReceiveForm({
           id={`${id}-supplier`}
           disabled={locked}
           maxLength={80}
-          placeholder={t("stk.optional")}
+          placeholder={t("ph.supplier")}
           value={f.supplier}
           onChange={(e) => setDraft({ ...f, supplier: e.target.value })}
         />
@@ -435,7 +435,7 @@ function ReceiveForm({
           id={`${id}-reference`}
           disabled={locked}
           maxLength={60}
-          placeholder={t("stk.optional")}
+          placeholder={t("ph.reference")}
           value={f.reference}
           onChange={(e) => setDraft({ ...f, reference: e.target.value })}
         />
@@ -523,7 +523,7 @@ function AdjustForm({
       <p className="text-sm">{t("stk.now", { n: product.stock })}</p>
       <div className="space-y-1.5">
         <Label>{t("stk.counted")}</Label>
-        <Input
+        <Input placeholder={t("ph.quantity")} 
           inputMode="numeric"
           value={f.count}
           onChange={(e) => setF({ ...f, count: digits(e.target.value) })}
@@ -556,7 +556,7 @@ function AdjustForm({
           {t("stk.note")}
           {f.reason === "other" ? " *" : ""}
         </Label>
-        <Textarea
+        <Textarea placeholder={t("ph.stock_note")} 
           rows={2}
           maxLength={200}
           value={f.note}

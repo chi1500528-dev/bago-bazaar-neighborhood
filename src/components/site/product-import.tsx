@@ -1,3 +1,4 @@
+import { fullDateTime } from "@/lib/domain/dates";
 import { Choice } from "@/components/ui/choice";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -559,7 +560,7 @@ export function CsvImport({
                       <Input
                         key={k}
                         aria-label={k}
-                        placeholder={k}
+                        placeholder={t(k === "name" ? "ph.product" : k === "description" ? "ph.description" : k === "price" || k === "sale_price" ? "ph.price" : k === "stock" ? "ph.quantity" : k === "sku" ? "ph.sku" : k === "barcode" ? "ph.barcode" : "ph.category")}
                         value={r.values[k]}
                         onChange={(e) => edit(i, k, e.target.value)}
                         className={`h-9 ${k === "description" ? "col-span-2 sm:col-span-4" : ""}`}
@@ -630,7 +631,7 @@ export function CsvImport({
 }
 
 export function ImportHistory({ shopId }: { shopId: string }) {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const q = useQuery({
     queryKey: ["product-imports", shopId],
     queryFn: async () => {
@@ -651,7 +652,7 @@ export function ImportHistory({ shopId }: { shopId: string }) {
       <ul className="mt-2 space-y-1 text-muted-foreground">
         {q.data!.map((r) => (
           <li key={r.id}>
-            {new Date(r.created_at).toLocaleString()} · {r.file_name} ·{" "}
+            {fullDateTime(r.created_at, lang)} · {r.file_name} ·{" "}
             {t("imp.result_line", { a: r.added, u: r.updated, f: r.failed ?? 0 })}
           </li>
         ))}
@@ -727,7 +728,7 @@ export function TemplatePicker({ shopId, onDone }: { shopId: string; onDone: () 
   return (
     <div className="space-y-3">
       <Input
-        placeholder={t("nav.search_placeholder")}
+        placeholder={t("ph.product_search")}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
@@ -743,7 +744,7 @@ export function TemplatePicker({ shopId, onDone }: { shopId: string; onDone: () 
             </span>
             <Input
               inputMode="numeric"
-              placeholder={t("merchant.price")}
+              placeholder={t("ph.price")}
               value={vals[x.id]?.price ?? ""}
               onChange={(e) =>
                 setVals({
@@ -758,7 +759,7 @@ export function TemplatePicker({ shopId, onDone }: { shopId: string; onDone: () 
             />
             <Input
               inputMode="numeric"
-              placeholder={t("merchant.stock")}
+              placeholder={t("ph.quantity")}
               value={vals[x.id]?.stock ?? ""}
               onChange={(e) =>
                 setVals({

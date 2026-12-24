@@ -26,7 +26,7 @@ export const Route = createFileRoute("/orders/$id")({
       back: "list",
       ...(history ? { tab: "history" as const } : {}),
       ...((history ? s["status"] === "completed" || s["status"] === "cancelled" : s["status"] === "pending" || s["status"] === "progress")
-        ? { status: s["status"] }
+        ? { status: s["status"] as CustomerOrderChip }
         : {}),
       ...(typeof s["q"] === "string" && s["q"].trim() ? { q: s["q"].trim().slice(0, 100) } : {}),
       ...(Number.isInteger(page) && page > 1 ? { page } : {}),

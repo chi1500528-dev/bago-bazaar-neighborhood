@@ -1,3 +1,4 @@
+import { fullDate } from "@/lib/domain/dates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Tag } from "lucide-react";
@@ -193,10 +194,7 @@ function Notifications() {
             <section key={day.day} className="space-y-2">
               <h2 className="px-1 text-xs font-semibold text-muted-foreground">
                 {day.label === "date"
-                  ? new Date(day.day + "T12:00:00+06:30").toLocaleDateString(
-                      lang === "my" ? "my-MM" : "en-GB",
-                      { timeZone: "Asia/Yangon", dateStyle: "medium" },
-                    )
+                  ? fullDate(day.day + "T12:00:00+06:30", lang)
                   : t(day.label === "today" ? "notif.today" : "notif.yesterday")}
               </h2>
               <ul className="space-y-2">

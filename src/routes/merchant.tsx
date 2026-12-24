@@ -693,7 +693,7 @@ function ShopForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className={`${field} sm:col-span-2`}>
             <Label>{t("merchant.shop_name")}</Label>
-            <Input
+            <Input placeholder={t("ph.shop")} 
               className="h-11 rounded-xl"
               value={f.name}
               onChange={(e) => setF({ ...f, name: e.target.value })}
@@ -701,7 +701,7 @@ function ShopForm({
           </div>
           <div className={`${field} sm:col-span-2`}>
             <Label>{t("merchant.description")}</Label>
-            <Textarea
+            <Textarea placeholder={t("ph.shop_description")} 
               rows={3}
               className="rounded-xl leading-relaxed"
               value={f.description}
@@ -745,7 +745,7 @@ function ShopForm({
           </div>
           <div className={field}>
             <Label>{t("shop.phone")}</Label>
-            <Input
+            <Input placeholder={t("ph.phone")} 
               type="tel"
               className="h-11 rounded-xl"
               value={f.phone}
@@ -754,7 +754,7 @@ function ShopForm({
           </div>
           <div className={`${field} sm:col-span-2`}>
             <Label>{t("shop.address")}</Label>
-            <Input
+            <Input placeholder={t("ph.address")} 
               className="h-11 rounded-xl"
               value={f.address}
               onChange={(e) => setF({ ...f, address: e.target.value })}
@@ -811,7 +811,7 @@ function ShopForm({
           {f.offers_pickup && (
             <div className={`${field} sm:col-span-2`}>
               <Label>{t("merchant.pickup_info")}</Label>
-              <Input
+              <Input placeholder={t("ph.pickup")} 
                 className="h-11 rounded-xl"
                 value={f.pickup_info}
                 onChange={(e) => setF({ ...f, pickup_info: e.target.value })}
@@ -826,7 +826,7 @@ function ShopForm({
           <p className="text-sm text-muted-foreground">{t("shop.map_help")}</p>
           <div className={field}>
             <Label htmlFor="embed">{t("shop.map_embed")}</Label>
-            <Textarea
+            <Textarea placeholder={t("ph.map")} 
               id="embed"
               value={f.maps_embed_url}
               onChange={(e) => setF({ ...f, maps_embed_url: e.target.value })}
@@ -838,7 +838,7 @@ function ShopForm({
           </div>
           <div className={field}>
             <Label htmlFor="map-link">{t("shop.map_link")}</Label>
-            <Input
+            <Input placeholder={t("ph.map")} 
               type="url"
               id="map-link"
               value={f.maps_open_url}
@@ -1327,11 +1327,11 @@ function ProductForm({
     <div className="space-y-3">
       <div className="space-y-1.5">
         <Label>{t("merchant.product_name")}</Label>
-        <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        <Input placeholder={t("ph.product")}  value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       </div>
       <div className="space-y-1.5">
         <Label>{t("merchant.description")}</Label>
-        <Textarea
+        <Textarea placeholder={t("ph.description")} 
           rows={3}
           value={f.description}
           onChange={(e) => setF({ ...f, description: e.target.value })}
@@ -1350,7 +1350,7 @@ function ProductForm({
               {(["brand", "model", "size", "color", "material", "condition"] as const).map((k) => (
                 <Input
                   key={k}
-                  placeholder={t(`desc.${k}` as TKey)}
+                  placeholder={t(`ph.${k}` as TKey)}
                   value={details[k] ?? ""}
                   onChange={(e) => setDetails({ ...details, [k]: e.target.value })}
                   className="h-10"
@@ -1439,21 +1439,21 @@ function ProductForm({
       <div className={`grid gap-2 ${product ? "grid-cols-2" : "grid-cols-3"}`}>
         <div className="space-y-1.5">
           <Label className="text-xs">{t("merchant.price")}</Label>
-          <Input inputMode="numeric" value={f.price} onChange={num("price")} />
+          <Input placeholder={t("ph.price")}  inputMode="numeric" value={f.price} onChange={num("price")} />
         </div>
         {!staff && (
           <>
             {" "}
             <div className="space-y-1.5">
               <Label className="text-xs">{t("merchant.sale_price")}</Label>
-              <Input inputMode="numeric" value={f.sale_price} onChange={num("sale_price")} />
+              <Input placeholder={t("ph.price")}  inputMode="numeric" value={f.sale_price} onChange={num("sale_price")} />
             </div>
           </>
         )}
         {!product && (
           <div className="space-y-1.5">
             <Label className="text-xs">{t("merchant.stock")}</Label>
-            <Input inputMode="numeric" value={f.stock} onChange={num("stock")} />
+            <Input placeholder={t("ph.quantity")}  inputMode="numeric" value={f.stock} onChange={num("stock")} />
           </div>
         )}
       </div>
@@ -1484,11 +1484,11 @@ function ProductForm({
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1.5">
               <Label className="text-xs">{t("merchant.sku")}</Label>
-              <Input value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} />
+              <Input placeholder={t("ph.sku")}  value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">{t("merchant.barcode")}</Label>
-              <Input
+              <Input placeholder={t("ph.barcode")} 
                 inputMode="numeric"
                 value={f.barcode}
                 onChange={(e) => setF({ ...f, barcode: e.target.value })}

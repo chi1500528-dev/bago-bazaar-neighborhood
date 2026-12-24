@@ -1,3 +1,4 @@
+import { fullDate, fullDateTime, shortTime } from "@/lib/domain/dates";
 import { DateChoice } from "@/components/ui/date-choice";
 import { staffDay, staffCatalog, staffCheckout, type StaffScope } from "@/lib/staff-workspace";
 import { ShopTender } from "./shop-parts";
@@ -1067,7 +1068,7 @@ export function SalePayment({
             <Label htmlFor="pos-cash" className="text-sm">
               {t("pos.received")}
             </Label>
-            <Input
+            <Input placeholder={t("ph.price")} 
               id="pos-cash"
               inputMode="numeric"
               className="h-11 text-right tabular-nums"
@@ -1328,11 +1329,7 @@ function PosDay({ shopId, staff }: { shopId: string; staff?: StaffScope | undefi
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {t(`pay.${s.payment_method}` as TKey)} ·{" "}
-                  {new Date(s.created_at).toLocaleTimeString(undefined, {
-                    timeZone: "Asia/Yangon",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {shortTime(s.created_at, lang)}
                   {s.status === "voided" ? ` · ${t("pos.voided")}` : ""}
                 </p>
               </>
@@ -1382,7 +1379,7 @@ function PosDay({ shopId, staff }: { shopId: string; staff?: StaffScope | undefi
 }
 
 function VoidDialog({ id, onClose }: { id: string | null; onClose: (ok: boolean) => void }) {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const [reason, setReason] = useState("");
   const [back, setBack] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1410,7 +1407,7 @@ function VoidDialog({ id, onClose }: { id: string | null; onClose: (ok: boolean)
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>{t("pos.void_reason")}</Label>
-            <Textarea
+            <Textarea placeholder={t("ph.stock_note")} 
               rows={2}
               maxLength={200}
               value={reason}
@@ -1441,7 +1438,7 @@ function VoidDialog({ id, onClose }: { id: string | null; onClose: (ok: boolean)
 }
 
 export function StockHistory({ productId }: { productId: string }) {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const q = useQuery({
     queryKey: ["stock-moves", productId],
     queryFn: () => pos.movements(productId),
@@ -1454,7 +1451,7 @@ export function StockHistory({ productId }: { productId: string }) {
       <summary className="cursor-pointer font-medium">{t("stock.history")}</summary>
       {first && (
         <p className="mt-2 text-xs text-muted-foreground">
-          {t("stock.since", { d: new Date(first.created_at).toLocaleDateString() })}
+          {t("stock.since", { d: fullDate(first.created_at, lang) })}
         </p>
       )}
       <ul className="mt-2 divide-y">
@@ -1463,7 +1460,7 @@ export function StockHistory({ productId }: { productId: string }) {
             <span>
               {t(`stock.r.${r.reason}` as TKey)}
               <span className="block text-xs text-muted-foreground">
-                {new Date(r.created_at).toLocaleString()}
+                {fullDateTime(r.created_at, lang)}
               </span>
             </span>
             <span className="text-right tabular-nums">

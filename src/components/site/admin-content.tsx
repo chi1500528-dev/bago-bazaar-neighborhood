@@ -213,11 +213,13 @@ export function Categories(scope: AdminScope) {
               <fieldset className="min-w-0 space-y-3" disabled={busy || uploading}>
                 <AdminField
                   text={t("admin.name_my")}
+                  placeholder={t("ph.category")}
                   value={edit.name_my ?? ""}
                   onChange={(event) => setEdit({ ...edit, name_my: event.target.value })}
                 />
                 <AdminField
                   text={t("admin.name_en")}
+                  placeholder={t("ph.category")}
                   value={edit.name_en ?? ""}
                   onChange={(event) => setEdit({ ...edit, name_en: event.target.value })}
                 />
@@ -245,6 +247,7 @@ export function Categories(scope: AdminScope) {
                 </label>
                 <AdminField
                   text={t("admin.sort")}
+                  placeholder={t("ph.quantity")}
                   type="number"
                   min={0}
                   max={2147483647}
@@ -522,21 +525,25 @@ export function Promotions(scope: AdminScope) {
                 />
                 <AdminField
                   text={t("admin.title_my")}
+                  placeholder={t("ph.promo")}
                   value={edit.title_my ?? ""}
                   onChange={(event) => setEdit({ ...edit, title_my: event.target.value })}
                 />
                 <AdminField
                   text={t("admin.title_en")}
+                  placeholder={t("ph.promo")}
                   value={edit.title_en ?? ""}
                   onChange={(event) => setEdit({ ...edit, title_en: event.target.value })}
                 />
                 <AdminField
                   text={t(edit.is_home_banner ? "feed.ctaMy" : "admin.subtitle_my")}
+                  placeholder={t("ph.promo_sub")}
                   value={edit.subtitle_my ?? ""}
                   onChange={(event) => setEdit({ ...edit, subtitle_my: event.target.value })}
                 />
                 <AdminField
                   text={t(edit.is_home_banner ? "feed.ctaEn" : "admin.subtitle_en")}
+                  placeholder={t("ph.promo_sub")}
                   value={edit.subtitle_en ?? ""}
                   onChange={(event) => setEdit({ ...edit, subtitle_en: event.target.value })}
                 />
@@ -561,6 +568,7 @@ export function Promotions(scope: AdminScope) {
                 /></label>
                 <AdminField
                   text={t("admin.sort")}
+                  placeholder={t("ph.quantity")}
                   type="number"
                   min={0}
                   max={2147483647}

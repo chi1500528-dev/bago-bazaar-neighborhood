@@ -1,3 +1,4 @@
+import { Logo } from "@/components/site/bits";
 import { useStaffLanding } from "@/lib/staff-access";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
@@ -179,18 +180,10 @@ function AuthPage() {
       </div>
     );
   return (
-    <div className="mx-auto max-w-md px-1 py-10">
-      <div className="mb-6 text-center">
-        <img
-          src={brandingAssets.header.small.src}
-          srcSet={`${brandingAssets.header.small.src} 410w, ${brandingAssets.header.large.src} 820w`}
-          sizes="243px"
-          alt={t("brand.name")}
-          width={410}
-          height={81}
-          className="mx-auto mb-3 h-auto w-60 max-w-full"
-        />
-        <h1 className="font-display text-2xl font-bold">{title}</h1>
+    <div className="auth-card mx-auto w-full max-w-[460px] py-5 desk:py-8">
+      <div className="mb-4 text-center">
+        <div className="mb-3 flex justify-center [&_img]:max-w-[240px]"><Logo /></div>
+        <h1 className="text-lg font-bold text-heading desk:text-xl">{title}</h1>
       </div>
       {mode !== "forgot" && (
         <div
@@ -203,14 +196,14 @@ function AuthPage() {
               role="tab"
               aria-selected={mode === m}
               onClick={() => setMode(m)}
-              className={`rounded-full py-2 transition ${mode === m ? "bg-primary-soft text-primary shadow-soft" : "text-muted-foreground"}`}
+              className={`min-h-11 rounded-full px-2 py-1 transition ${mode === m ? "bg-primary-soft text-primary shadow-soft" : "text-muted-foreground"}`}
             >
               {m === "in" ? t("auth.signin") : t("auth.signup")}
             </button>
           ))}
         </div>
       )}
-      <div className="surface p-5 sm:p-6">
+      <div className="rounded-2xl border border-hairline bg-card p-4 desk:p-5">
         {mode !== "forgot" && (
           <>
             <button
@@ -218,7 +211,7 @@ function AuthPage() {
               onClick={continueWithGoogle}
               disabled={google !== "idle"}
               aria-busy={google !== "idle"}
-              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-[#747775] bg-white px-3 text-sm leading-5 font-medium text-[#1F1F1F] transition-colors hover:bg-[#F7F8F8] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-70 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]"
+              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[#747775] bg-white px-3 text-sm leading-5 font-medium text-[#1F1F1F] transition-colors hover:bg-[#F7F8F8] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-70 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]"
             >
               <svg
                 aria-hidden="true"
@@ -292,6 +285,7 @@ function PasswordInput({
     <div className="relative">
       <Input
         id={id}
+        placeholder={t(autoComplete === "current-password" ? "ph.password" : "ph.new_password")}
         type={show ? "text" : "password"}
         autoComplete={autoComplete}
         value={value}
@@ -351,6 +345,7 @@ function SignIn({ onForgot }: { onForgot: () => void }) {
         <Input
           id="e"
           type="email"
+          placeholder={t("ph.email")}
           autoComplete="email"
           className="h-11"
           value={email}
@@ -376,7 +371,7 @@ function SignIn({ onForgot }: { onForgot: () => void }) {
           {t("auth.forgot")}
         </button>
       </div>
-      <Button type="submit" className="h-11 w-full" disabled={busy}>
+      <Button type="submit" className="h-11 w-full rounded-full" disabled={busy}>
         {busy ? t("common.loading") : t("auth.signin")}
       </Button>
     </form>
@@ -487,6 +482,7 @@ function SignUp() {
         <Input
           id="ue"
           type="email"
+          placeholder={t("ph.email")}
           className="h-11"
           autoComplete="email"
           value={f.email}
@@ -553,7 +549,7 @@ function SignUp() {
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={8}
-            placeholder="••••••"
+            placeholder={t("ph.code")}
             disabled={!sentTo}
             value={f.code}
             onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, "").slice(0, 8) })}
@@ -588,7 +584,7 @@ function SignUp() {
       </div>
       <Button
         type="submit"
-        className="h-11 w-full"
+        className="h-11 w-full rounded-full"
         disabled={busy !== null || sentTo !== f.email.trim() || f.code.length < 6 || !terms}
       >
         {busy === "verify" ? t("common.loading") : t("auth.signup")}
@@ -706,6 +702,7 @@ function Forgot({ onBack }: { onBack: () => void }) {
         <Input
           id="fe"
           type="email"
+          placeholder={t("ph.email")}
           autoComplete="email"
           className="h-11"
           value={f.email}
@@ -725,7 +722,7 @@ function Forgot({ onBack }: { onBack: () => void }) {
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={8}
-            placeholder="••••••"
+            placeholder={t("ph.code")}
             disabled={!sentTo || !!verifiedUserId}
             value={f.code}
             onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, "").slice(0, 8) })}
@@ -783,7 +780,7 @@ function Forgot({ onBack }: { onBack: () => void }) {
       </div>
       <Button
         type="submit"
-        className="h-11 w-full"
+        className="h-11 w-full rounded-full"
         disabled={
           busy !== null || (!verifiedUserId && (sentTo !== f.email.trim() || f.code.length < 6))
         }

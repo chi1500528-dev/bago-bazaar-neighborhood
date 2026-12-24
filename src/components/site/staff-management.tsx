@@ -174,7 +174,7 @@ export function StaffManagement({ shop }: { shop: string }) {
           <form onSubmit={submit} className="grid gap-4 text-sm">
             <label>
               {t("staff.name")}
-              <Input required pattern=".*\S.*" name="name" maxLength={80} autoComplete="off" />
+              <Input placeholder={t("ph.name")} required pattern=".*\S.*" name="name" maxLength={80} autoComplete="off" />
             </label>
             <label>
               {t("staff.email")}
@@ -185,7 +185,7 @@ export function StaffManagement({ shop }: { shop: string }) {
                 maxLength={74}
                 pattern="[a-zA-Z0-9][a-zA-Z0-9._+\-]{0,63}@[gG][mM][aA][iI][lL]\.[cC][oO][mM]"
                 autoComplete="off"
-                placeholder="name@gmail.com"
+                placeholder={t("ph.email")}
               />
             </label>
             <fieldset className="divide-y">

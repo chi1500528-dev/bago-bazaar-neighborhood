@@ -924,7 +924,7 @@ html:lang(en) .homepage-hero-copy h1 {
 
 /* Marketplace Messages on phones: the chat fills the space under the header. The inbox ends above
    the bottom tabs; an open conversation hides the tabs and ends at the keyboard or screen edge. */
-@media (width < 768px) {
+@media (width < 1024px) {
   .market-chat {
     position: fixed;
     inset-inline: 0;
@@ -946,6 +946,13 @@ html:lang(en) .homepage-hero-copy h1 {
   }
 }
 
+html[data-native-app] .market-chat {
+  position: fixed; inset-inline: 0; z-index: 30;
+  top: var(--chat-top, var(--shell-header-height));
+  bottom: var(--chat-bottom, calc(var(--bottom-nav-height) + 0.375rem));
+  height: auto; min-height: 0; border: 0; border-radius: 0;
+}
+html[data-native-app][data-chat-open="true"] .marketplace-bottom-nav { display: none; }
 @media print {
   body:has(> .shop-qr-dialog .shop-qr-paper) > :not(.shop-qr-dialog),
   .shop-qr-dialog:has(.shop-qr-paper) > :not(.shop-qr-paper) {

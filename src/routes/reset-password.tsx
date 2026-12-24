@@ -1,3 +1,5 @@
+import { Logo } from "@/components/site/bits";
+import { Eye, EyeOff } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -27,6 +29,7 @@ export const Route = createFileRoute("/reset-password")({
 function ResetPassword() {
   const { t, session, authReady } = useApp();
   const navigate = useNavigate();
+  const [show, setShow] = useState(false);
   const [pw, setPw] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,9 +60,10 @@ function ResetPassword() {
     navigate({ to: "/", replace: true });
   };
   return (
-    <div className="mx-auto max-w-md py-10">
-      <h1 className="mb-6 text-center font-display text-2xl font-bold">{t("auth.reset_title")}</h1>
-      <div className="surface p-5 sm:p-6">
+    <div className="auth-card mx-auto w-full max-w-[460px] py-5 desk:py-8">
+      <div className="mb-3 flex justify-center [&_img]:max-w-[240px]"><Logo /></div>
+      <h1 className="mb-4 text-center text-lg font-bold text-heading">{t("auth.reset_title")}</h1>
+      <div className="rounded-2xl border border-hairline bg-card p-4 desk:p-5">
         {!session ? (
           <div className="space-y-3 text-center text-sm text-muted-foreground">
             <p>{authReady && waited ? t("auth.reset_invalid") : t("common.loading")}</p>
@@ -75,7 +79,8 @@ function ResetPassword() {
               <Label htmlFor="np">{t("auth.password")}</Label>
               <Input
                 id="np"
-                type="password"
+                placeholder={t("ph.new_password")}
+                type={show ? "text" : "password"}
                 autoComplete="new-password"
                 className="h-11"
                 value={pw}
@@ -88,7 +93,8 @@ function ResetPassword() {
               <Label htmlFor="nc">{t("auth.confirm")}</Label>
               <Input
                 id="nc"
-                type="password"
+                placeholder={t("ph.confirm")}
+                type={show ? "text" : "password"}
                 autoComplete="new-password"
                 className="h-11"
                 value={confirm}
@@ -96,7 +102,8 @@ function ResetPassword() {
                 required
               />
             </div>
-            <Button type="submit" className="h-11 w-full" disabled={busy}>
+            <button type="button" onClick={() => setShow(!show)} className="flex min-h-11 items-center gap-2 text-sm text-primary">{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}{t(show ? "auth.hide" : "auth.show")}</button>
+            <Button type="submit" className="h-11 w-full rounded-full" disabled={busy}>
               {busy ? t("common.loading") : t("auth.reset_save")}
             </Button>
           </form>

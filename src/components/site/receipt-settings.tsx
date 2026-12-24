@@ -201,6 +201,7 @@ function ReceiptSettingsSession({
             <Label htmlFor={`${fieldsId}-header`}>{t("rcpt.header")}</Label>
             <Textarea
               id={`${fieldsId}-header`}
+              placeholder={t("ph.receipt_header")}
               rows={2}
               maxLength={HEADER_MAX}
               value={s.header_note}
@@ -212,6 +213,7 @@ function ReceiptSettingsSession({
             <Label htmlFor={`${fieldsId}-footer`}>{t("rcpt.footer")}</Label>
             <Textarea
               id={`${fieldsId}-footer`}
+              placeholder={t("ph.receipt_footer")}
               rows={2}
               maxLength={FOOTER_MAX}
               value={s.footer_note}

@@ -1,10 +1,5 @@
-export function orderTime(iso: string, lang: string) {
-  return new Date(iso).toLocaleString(lang === "my" ? "my-MM" : "en-GB", {
-    timeZone: "Asia/Yangon",
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
+import { fullDateTime } from "./domain/dates";
+export function orderTime(iso: string, lang: string) { return fullDateTime(iso, lang); }
 type Row = { id: string; shop_id: string; created_at: string };
 export function orderBaseline() {
   const watermarks = new Map<string, { time: number; ids: Set<string> }>();

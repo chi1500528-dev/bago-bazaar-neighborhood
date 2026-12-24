@@ -1,3 +1,4 @@
+import { fullDateTime } from "@/lib/domain/dates";
 import { MediaImg } from "@/components/site/bits";
 import { formatMMK } from "@/lib/domain/rules";
 import type { ReceiptSettings } from "@/lib/domain/reports";
@@ -68,9 +69,7 @@ export function ReceiptPaper({
         {t("pos.sale_no")} #{sale.sale_number}
       </p>
       <p>
-        {new Date(sale.created_at).toLocaleString(s.lang === "en" ? "en-GB" : "my-MM", {
-          timeZone: "Asia/Yangon",
-        })}
+        {fullDateTime(sale.created_at, s.lang)}
       </p>
       {sale.status === "voided" && (
         <p className="mt-1 text-center font-bold">*** {t("pos.voided")} ***</p>

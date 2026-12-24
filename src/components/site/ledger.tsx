@@ -1,3 +1,4 @@
+import { fullDateTime } from "@/lib/domain/dates";
 import { Choice } from "@/components/ui/choice";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -300,9 +301,7 @@ export function LedgerRows({
           {!data.shifts.length && <p>{my ? "အလုပ်ချိန်မှတ်တမ်း မရှိပါ" : "No shifts recorded"}</p>}
           {data.shifts.map((s) => (
             <div key={s.id} className="border-t py-2 text-sm tabular-nums">
-              {new Date(s.opened).toLocaleString(my ? "my-MM" : "en-GB", {
-                timeZone: "Asia/Yangon",
-              })}{" "}
+              {fullDateTime(s.opened, my ? "my" : "en")}{" "}
               · {my ? "အဖွင့်" : "Opening"} {money(s.opening)}
               {s.expected !== null && s.counted !== null && (
                 <p>

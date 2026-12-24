@@ -1,3 +1,6 @@
+import { bagoDay, fullDate, shortTime, relativeDay } from "@/lib/domain/dates";
+import { useDeskLayout } from "@/hooks/use-media-query";
+import { ShopAvatar } from "./shop-identity";
 import { staffUnreadKey, workspace, type StaffScope } from "@/lib/staff-workspace";
 import { ShopBubble } from "./shop-parts";
 import { ShoppingIcon } from "./shopping-icon";
@@ -75,7 +78,7 @@ type ThreadProps = {
   onRead?: (timestamp: string) => void;
 };
 
-const dayKey = (value: string) => new Date(value).toDateString();
+const dayKey = (value: string) => bagoDay(value);
 
 function Avatar({ name, className }: { name: string; className?: string }) {
   const first = [...name.trim()][0] ?? "?";
@@ -300,20 +303,8 @@ function Thread({
     }
   };
 
-  const locale = lang === "my" ? "my-MM" : "en-GB";
-  const fmt = (value: string) =>
-    new Date(value).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-  const dayLabel = (value: string) => {
-    const day = dayKey(value);
-    const now = Date.now();
-    if (day === new Date(now).toDateString()) return t("chat.today");
-    if (day === new Date(now - 86_400_000).toDateString()) return t("chat.yesterday");
-    return new Date(value).toLocaleDateString(locale, {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  };
+  const fmt = (value: string) => shortTime(value, lang);
+  const dayLabel = (value: string) => { const relative = relativeDay(value); return relative ? t(relative === "today" ? "chat.today" : "chat.yesterday") : fullDate(value, lang); };
   const limit = Math.max(0, Math.min(1900, 2000 - attachmentPrefix.length));
 
   return (
@@ -720,12 +711,12 @@ function Inbox({
     const box = frame.current;
     if (!filled || !box) return;
     if (typeof window.matchMedia !== "function") return;
-    const phone = window.matchMedia("(max-width: 767.98px)");
+    const phone = window.matchMedia("(max-width: 1023.98px)");
     const header = document.querySelector<HTMLElement>("header.site-header");
     const tabs = document.querySelector<HTMLElement>(".marketplace-bottom-nav");
     const view = window.visualViewport;
     const fit = () => {
-      if (!phone.matches) {
+      if (!phone.matches && !document.documentElement.hasAttribute("data-native-app")) {
         box.style.removeProperty("--chat-top");
         box.style.removeProperty("--chat-bottom");
         return;
@@ -789,13 +780,7 @@ function Inbox({
     unread,
   });
   const unreadCount = all.filter((row) => !(row.id in flags.archived) && unread(row)).length;
-  const locale = lang === "my" ? "my-MM" : "en-GB";
-  const when = (value: string) => {
-    const date = new Date(value);
-    return dayKey(value) === new Date().toDateString()
-      ? date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
-      : date.toLocaleDateString(locale, { day: "numeric", month: "short" });
-  };
+  const when = (value: string) => relativeDay(value) === "today" ? shortTime(value, lang) : fullDate(value, lang);
 
   const attempt = async (work: () => Promise<void>) => {
     try {
@@ -974,7 +959,7 @@ function Inbox({
                     aria-current={selectedId === row.id || undefined}
                     className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
-                    <Avatar name={title(row)} className="size-11" />
+                    {market ? <ShopAvatar path={null} /> : <Avatar name={title(row)} className="size-11" />}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 text-sm">
                         {row.id in flags.pinned && view !== "archived" && (
@@ -1008,7 +993,7 @@ function Inbox({
                         </span>
                         {isNew && (
                           <span
-                            className="size-2.5 shrink-0 rounded-full bg-gold"
+                            className="size-2.5 shrink-0 rounded-full bg-primary"
                             role="img"
                             aria-label={t("chat.new")}
                           />
@@ -1053,13 +1038,13 @@ function Inbox({
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden"
+              className="desk:hidden"
               onClick={() => setSelected(null)}
               aria-label={t("chat.back")}
             >
               <ChevronLeft />
             </Button>
-            <Avatar name={title(current)} />
+            {market ? <ShopAvatar path={null} /> : <Avatar name={title(current)} />}
             <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate font-semibold">
               {scope.side === "customer" && current.shops?.slug ? (
                 <Link
@@ -1113,19 +1098,21 @@ export function InboxScreen({
       ref={frame}
       data-open={selectedId ? "true" : undefined}
       className={cn(
-        "surface grid h-[74dvh] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden shadow-marketplace md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]",
+        "surface grid h-[74dvh] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden shadow-marketplace",
+        market ? "desk:grid-cols-[minmax(0,3fr)_minmax(0,7fr)]" : "md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]",
         market && "market-chat",
       )}
     >
       <div
         className={cn(
-          "min-h-0 min-w-0 flex-col border-hairline md:flex md:border-r",
+          "min-h-0 min-w-0 flex-col border-hairline",
+          market ? "desk:flex desk:border-r" : "md:flex md:border-r",
           selectedId ? "hidden" : "flex",
         )}
       >
         {list}{" "}
       </div>
-      <div className={cn("min-h-0 min-w-0 flex-col", selectedId ? "flex" : "hidden md:flex")}>
+      <div className={cn("min-h-0 min-w-0 flex-col", selectedId ? "flex" : market ? "hidden desk:flex" : "hidden md:flex")}>
         {children}{" "}
       </div>
     </div>

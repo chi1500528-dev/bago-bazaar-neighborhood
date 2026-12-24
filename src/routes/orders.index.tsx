@@ -43,7 +43,7 @@ export const Route = createFileRoute("/orders/")({
     return {
       ...(history ? { tab: "history" as const } : {}),
       ...((history ? s["status"] === "completed" || s["status"] === "cancelled" : s["status"] === "pending" || s["status"] === "progress")
-        ? { status: s["status"] }
+        ? { status: s["status"] as CustomerOrderChip }
         : {}),
       ...(typeof s["q"] === "string" && s["q"].trim() ? { q: s["q"].trim().slice(0, 100) } : {}),
       ...(Number.isInteger(page) && page > 1 ? { page } : {}),
@@ -75,12 +75,6 @@ function Orders() {
   const tab: CustomerOrderTab = search.tab ?? "active";
   const only = search.status ?? null;
   const page = (search.page ?? 1) - 1;
-  // The open order belongs to the list it was picked from, so changing the tab, filter or
-  // page can never leave another list's order beside the new one.
-  const listKey = `${tab}|${only ?? ""}|${page}`;
-  const [pick, setPick] = useState<{ list: string; id: string } | null>(null);
-  const picked = pick?.list === listKey ? pick.id : null;
-  const setPicked = (id: string) => setPick({ list: listKey, id });
   // Tabs, the History filter and the page live in the address so Back restores them.
   const show = (next: OrdersSearch) => void navigate({ to: ".", search: next, replace: true });
   const q = useQuery({
@@ -103,10 +97,6 @@ function Orders() {
     if (overshoot) toPage(Math.max(totalPages - 1, 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overshoot, totalPages]);
-  const first = rows[0]?.id;
-  useEffect(() => {
-    if (wide && !picked && first) setPick({ list: listKey, id: first });
-  }, [wide, picked, first, listKey]);
   const list = (
     <ul className="grid min-w-0 gap-2.5 sm:grid-cols-2 min-[1600px]:grid-cols-3">
       {rows.map((o) => (
@@ -115,13 +105,7 @@ function Orders() {
             to="/orders/$id"
             params={{ id: o.id }}
             search={{ back: "list", ...search }}
-            aria-current={wide && picked === o.id ? "true" : undefined}
-            onClick={(e) => {
-              if (!wide || e.metaKey || e.ctrlKey || e.shiftKey) return;
-              e.preventDefault();
-              setPicked(o.id);
-            }}
-            className={orderCardClass(wide && picked === o.id)}
+            className={orderCardClass(false)}
           >
             <OrderCardBody
               orderNo={o.order_no}
@@ -164,7 +148,7 @@ function Orders() {
               {t("shopping.retry")}
             </Button>
           </div>
-        ) : !rows.length && !(wide && picked) ? (
+        ) : !rows.length ? (
           tab === "active" ? (
             <EmptyState
               text={t("orders.no_active")}

@@ -1,3 +1,6 @@
+import { ShopAvatar } from "./shop-identity";
+import { ChatWithShop } from "./chat";
+import { Link } from "@tanstack/react-router";
 import { workspace, staffWrite, type StaffScope } from "@/lib/staff-workspace";
 import { orderTime } from "@/lib/order-events";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
 import {
   customerCanCancel,
+  customerStatus,
   errorKey,
   formatMMK,
   merchantNextStatuses,
@@ -83,7 +87,7 @@ export function OrderDetail({
       let order = supabase
         .from("orders")
         .select(
-          "*, shops(name, slug, phone, address, pickup_info), order_items(*), order_status_history(*)",
+          "*, shops(name, slug, logo_url, phone, address, pickup_info), order_items(*), order_status_history(*)",
         )
         .eq("id", id);
       if (isCustomer && userId) order = order.eq("customer_id", userId);
@@ -170,6 +174,7 @@ export function OrderDetail({
         await Promise.all([
           qc.invalidateQueries({ queryKey, exact: true }),
           qc.invalidateQueries({ queryKey: ["my-orders", userId] }),
+          qc.invalidateQueries({ queryKey: ["my-order-counts", userId] }),
         ]);
       } else if (merchantShopId || isAdmin) {
         // A cancellation can change the order, Today counts, and available stock.
@@ -223,6 +228,22 @@ export function OrderDetail({
             {t((isShop && x !== "cancelled" ? `oa.${x}` : `status.${x}`) as "status.pending")}
           </Button>
         ));
+  if (isCustomer) return <div className="space-y-3 py-3">
+    <div className="flex flex-wrap items-center gap-2"><span className="hidden desk:block"><BackArrow to="/orders" history={backToList} {...(backFallback ? { fallback: backFallback } : {})} /></span><h1 className="min-w-0 flex-1 text-lg font-bold text-heading">{t("orders.number", { n: o.order_no })}</h1><StatusBadge status={customerStatus(status)} /></div>
+    <p className="text-xs text-muted-foreground">{t("orders.placed_time")} · {orderTime(o.created_at, lang)}</p>
+    <div className="grid items-start gap-3 desk:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="min-w-0 space-y-3">
+        <section className="rounded-2xl border border-hairline bg-card p-3"><div className="flex items-center gap-2"><ShopAvatar path={o.shops?.logo_url ?? null} /><div className="min-w-0 flex-1"><Link to="/shops/$slug" params={{ slug: o.shops?.slug ?? "" }} className="block truncate text-sm font-bold text-heading">{o.shops?.name}</Link></div><ChatWithShop shopId={o.shop_id} shopName={o.shops?.name ?? ""} compactOnPhone className="rounded-full text-primary" /></div></section>
+        <section className="rounded-2xl border border-hairline bg-card p-3"><h2 className="mb-2 text-sm font-bold text-heading">{t("orders.items")}</h2><ul className="divide-y divide-hairline">{o.order_items.map(it => <li key={it.id} className="flex gap-2.5 py-2"><MediaImg path={it.image_url} alt={it.name} className="size-16 shrink-0 rounded-xl object-cover" /><div className="min-w-0 flex-1"><p className="text-sm font-semibold text-heading">{it.name}</p><p className="mt-1 text-xs text-muted-foreground">{formatMMK(it.unit_price, lang)} × {it.quantity}</p><p className="mt-1 text-sm font-bold text-price">{formatMMK(it.line_total, lang)}</p></div></li>)}</ul></section>
+        <section className="rounded-2xl border border-hairline bg-card p-3"><h2 className="mb-3 text-sm font-bold text-heading">{t("orders.history")}</h2><ol className="space-y-3 border-l-2 border-primary-soft pl-3">{history.map(h => <li key={h.id} className="flex flex-wrap justify-between gap-1 text-sm"><span>{t(`status.${customerStatus(h.status)}` as "status.pending")}</span><time className="text-xs text-muted-foreground">{orderTime(h.created_at, lang)}</time></li>)}</ol></section>
+      </div>
+      <div className="min-w-0 space-y-3">
+        <section className="rounded-2xl border border-hairline bg-card p-3 text-sm leading-relaxed"><h2 className="mb-2 font-bold text-heading">{t(o.delivery_method === "delivery" ? "checkout.delivery" : "checkout.pickup")}</h2><p>{o.recipient_name}</p><p>{t("orders.recipient_phone")} · {o.phone}</p>{o.delivery_method === "delivery" ? <p>{[o.address, tw(o.township_id)].filter(Boolean).join(", ")}</p> : <p>{[o.shops?.address, o.shops?.pickup_info].filter(Boolean).join(" · ")}</p>}{o.note && <p className="mt-2 whitespace-pre-line text-muted-foreground">{o.note}</p>}{o.shops?.phone && <a className="mt-2 inline-flex min-h-11 items-center text-primary underline" href={`tel:${o.shops.phone}`}>{t("orders.shop_phone")} · {o.shops.phone}</a>}</section>
+        <section className="rounded-2xl border border-hairline bg-card p-3 text-sm"><p className="mb-3 text-muted-foreground">{t("checkout.payment_cod")}</p><div className="flex justify-between border-t border-hairline pt-3 font-bold"><span>{t("cart.total").replace(/\s*\(.*\)/, "")}</span><span className="text-price">{formatMMK(o.subtotal, lang)}</span></div></section>
+        {cancelDialog}
+      </div>
+    </div>
+  </div>;
   return (
     <div className="space-y-5">
       {managed && q.isError && <ErrorBox onRetry={() => q.refetch()} />}
@@ -285,7 +306,7 @@ export function OrderDetail({
           <div className={embedded ? "grid gap-4 2xl:grid-cols-2" : "grid gap-4 md:grid-cols-2"}>
             <div
               className={
-                as === "customer"
+                isCustomer
                   ? "surface space-y-2 p-4 text-sm leading-relaxed shadow-marketplace"
                   : "space-y-2 border-t py-4 text-sm leading-relaxed"
               }
@@ -332,7 +353,7 @@ export function OrderDetail({
             </div>
             <div
               className={
-                as === "customer"
+                isCustomer
                   ? "surface p-4 text-sm shadow-marketplace"
                   : "border-t py-4 text-sm"
               }
@@ -350,7 +371,7 @@ export function OrderDetail({
               </ol>
             </div>
           </div>
-          <div className={as === "customer" ? "surface p-4 shadow-marketplace" : "border-y py-4"}>
+          <div className={isCustomer ? "surface p-4 shadow-marketplace" : "border-y py-4"}>
             <p className="mb-3 font-semibold">{t("orders.items")}</p>
             <ul className="divide-y">
               {o.order_items.map((it) => (
