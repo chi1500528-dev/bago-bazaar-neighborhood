@@ -42,8 +42,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => {
       let range: [number, number] = [0, 11];
+      let countOnly = false;
       const builder = {
-        select: () => builder,
+        select: (_fields: string, options?: { head?: boolean }) => { countOnly = !!options?.head; return builder; },
         eq: (field: string, value: unknown) => {
           catalog.filters(field, value);
           return builder;
@@ -77,12 +78,13 @@ vi.mock("@/integrations/supabase/client", () => ({
           range = [start, end];
           return builder;
         },
-        abortSignal: () => catalog.range(...range),
+        abortSignal: () => countOnly ? Promise.resolve({ data: null, count: 0, error: null }) : catalog.range(...range),
       };
       return builder;
     },
   },
 }));
+vi.mock("@/components/site/shop-search-row", () => ({ ShopSearchRow: ({ shop }: { shop: { name: string } }) => <span>{shop.name}</span> }));
 vi.mock("@/components/site/cards", () => ({
   useAddToCart: () => ({ add: vi.fn(), dialog: null }),
   ShopCard: ({ s }: { s: { name: string } }) => <span>{s.name}</span>,
@@ -408,7 +410,7 @@ it("opens catalog results from Home with or without a query and clears only appl
   qc.clear();
 });
 
-it("puts filtered products before shops and restores the normal order on Clear", async () => {
+it("keeps matching shops above products and clears applied filters without losing the query", async () => {
   catalog.shops.mockReturnValue([{ id: "shop", name: "Pantry Shop" }]);
   catalog.range.mockResolvedValue({ data: [{ id: "p", name: "Pantry item" }], error: null });
   const root = createRootRoute();
@@ -429,15 +431,17 @@ it("puts filtered products before shops and restores the normal order on Clear",
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  const order = () => screen.getAllByRole("region").map((el) => el.getAttribute("aria-label"));
+  const order = () => screen.getAllByRole("region").map((el) => el.getAttribute("aria-label")?.replace(/ \(\d+\)$/, ""));
   await screen.findByText("Pantry Shop");
   expect(order()).toEqual(["Shops", "Products"]);
   fireEvent.click(screen.getByRole("button", { name: "Filter products" }));
   const sheet = within(await screen.findByRole("dialog"));
   fireEvent.click(sheet.getByRole("checkbox"));
   fireEvent.click(sheet.getByRole("button", { name: "Apply filters" }));
-  await waitFor(() => expect(order()).toEqual(["Products", "Shops"]));
-  fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Remove filter: In stock only" })).toBeVisible());
+  expect(order()).toEqual(["Shops", "Products"]);
+  fireEvent.click(screen.getByRole("button", { name: "Remove filter: In stock only" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Remove filter: In stock only" })).toBeNull());
   await waitFor(() => expect(order()).toEqual(["Shops", "Products"]));
   expect(screen.getByRole("searchbox")).toHaveValue("Pantry");
   client.clear();

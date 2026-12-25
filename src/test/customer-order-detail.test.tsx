@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { OrderDetail } from "@/components/site/order-detail";
 import { translate } from "@/lib/i18n/dict";
 
+vi.mock("@/components/site/chat", () => ({ ChatWithShop: () => <span>Chat</span> }));
 const api = vi.hoisted(() => ({ load: vi.fn(), rpc: vi.fn(), error: vi.fn(), filter: vi.fn() }));
 // The back arrow beside the title is a router link; a plain anchor stands in for it here.
 vi.mock("@tanstack/react-router", async (original) => ({
@@ -218,7 +219,7 @@ it.each([
   ["pickup", 0],
   ["delivery", 0],
   ["delivery", 9000],
-] as const)("preserves %s with saved fee %i", async (method, fee) => {
+] as const)("shows merchandise only for %s even with saved fee %i", async (method, fee) => {
   api.load.mockResolvedValue({
     data: {
       ...order,
@@ -229,8 +230,7 @@ it.each([
     },
   });
   show();
-  expect((await screen.findAllByText(fee ? "509,000 MMK" : "500,000 MMK")).length).toBe(
-    fee ? 1 : 2,
-  );
-  expect(Boolean(screen.queryByText("Delivery fee"))).toBe(Boolean(fee));
+  expect(await screen.findByText("500,000 MMK")).toBeVisible();
+  expect(screen.queryByText("509,000 MMK")).toBeNull();
+  expect(screen.queryByText("Delivery fee")).toBeNull();
 });

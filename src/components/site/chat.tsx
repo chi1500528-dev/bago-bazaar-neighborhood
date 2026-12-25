@@ -959,7 +959,7 @@ function Inbox({
                     aria-current={selectedId === row.id || undefined}
                     className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
-                    {market ? <ShopAvatar path={null} /> : <Avatar name={title(row)} className="size-11" />}
+                    {market ? <ShopAvatar path={row.shops?.logo_url ?? null} /> : <Avatar name={title(row)} className="size-11" />}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 text-sm">
                         {row.id in flags.pinned && view !== "archived" && (
@@ -1044,7 +1044,7 @@ function Inbox({
             >
               <ChevronLeft />
             </Button>
-            {market ? <ShopAvatar path={null} /> : <Avatar name={title(current)} />}
+            {market ? <ShopAvatar path={current.shops?.logo_url ?? null} /> : <Avatar name={title(current)} />}
             <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate font-semibold">
               {scope.side === "customer" && current.shops?.slug ? (
                 <Link

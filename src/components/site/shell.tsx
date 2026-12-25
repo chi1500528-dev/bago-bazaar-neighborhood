@@ -652,7 +652,7 @@ export function BottomNav() {
     >
       <ul className="mx-auto grid max-w-3xl grid-cols-5">
         <li className="min-w-0">
-          <Link to="/" aria-current={current(path === "/" && !shops)} className={tabClass}>
+          <Link to="/" search={{ tab: "discover" }} activeOptions={{ exact: true, includeSearch: true }} aria-current={current(path === "/" && !shops)} className={tabClass}>
             {tab("home", t("nav.home"))}
           </Link>
         </li>
@@ -660,6 +660,7 @@ export function BottomNav() {
           <Link
             to="/"
             search={{ tab: "shops" }}
+            activeOptions={{ exact: true, includeSearch: true }}
             aria-current={current((path === "/" && shops) || path.startsWith("/shops/"))}
             className={tabClass}
           >

@@ -12,7 +12,7 @@ export type Conversation = {
   last_message_at: string;
   customer_last_read: string;
   shop_last_read: string;
-  shops: { name: string; slug: string } | null;
+  shops: { name: string; slug: string; logo_url?: string | null } | null;
 };
 export type Message = {
   id: string;
@@ -24,7 +24,7 @@ export type Message = {
 
 export const CHAT_PAGE_SIZE = 25;
 export const CONVERSATION_FIELDS =
-  "id,shop_id,customer_id,customer_name,last_message,last_message_at,customer_last_read,shop_last_read,shops(name,slug)";
+  "id,shop_id,customer_id,customer_name,last_message,last_message_at,customer_last_read,shop_last_read,shops(name,slug,logo_url)";
 const MESSAGE_FIELDS = "id,sender_id,body,created_at,product_id";
 export const inboxKey = ({ account, side, shopId }: ChatScope) =>
   ["chat-inbox", account, side, shopId] as const;

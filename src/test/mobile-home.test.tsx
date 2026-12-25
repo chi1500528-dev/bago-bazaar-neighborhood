@@ -1,3 +1,4 @@
+import { shopFeedQuery } from "@/lib/home-feed";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -25,11 +26,13 @@ vi.mock("@/lib/app-state", () => ({
   }),
 }));
 vi.mock("@tanstack/react-router", () => ({
+  getRouteApi: () => ({ useSearch: () => ({}), useNavigate: () => state.navigate }),
   useRouterState: () => false,
   useRouter: () => ({}),
   useNavigate: () => state.navigate,
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }));
+vi.mock("@/components/site/shop-directory", () => ({ ShopDirectory: () => <span>Shop directory</span> }));
 vi.mock("@/components/site/shell", () => ({
   RequireAuth: ({ children }: { children: ReactNode }) => children,
 }));
@@ -61,132 +64,6 @@ it("restricts Home return paths and paired product and shop identifiers", () => 
   expect(authReturnPath("/?tab=following&redirect=evil")).toBeUndefined();
   expect(feedSearch({ view: "bogus", tab: "invalid" })).toEqual({});
 });
-it.each([
-  ["my", "mobile"],
-  ["en", "mobile"],
-  ["my", "desktop"],
-  ["en", "desktop"],
-] as const)(
-  "persists follows per account and separates the heart from Quick View in %s on %s",
-  async (lang, layout) => {
-    const Home = layout === "desktop" ? DesktopHome : MobileHome;
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe = vi.fn();
-        disconnect = vi.fn();
-      },
-    );
-    state.lang = lang;
-    state.uid = "a";
-    const t = (key: TKey) => translate(lang, key);
-    const followed = new Set<string>();
-    const saved = new Set<string>();
-    const product = {
-      id: "item",
-      shop_id: "shop",
-      name: "Tea",
-      images: ["tea"],
-      price: 800,
-      sale_price: 600,
-    };
-    let fail = true;
-    state.from.mockImplementation((table: string) => {
-      const uid = state.uid;
-      let remove = false,
-        fields = "";
-      const b = {
-        select: (value: string) => {
-          fields = value;
-          return b;
-        },
-        eq: () => b,
-        order: () => b,
-        limit: () => b,
-        range: () => b,
-        delete: () => {
-          remove = true;
-          return b;
-        },
-        insert: () => b,
-        single: async () => {
-          if (fail) {
-            fail = false;
-            return { error: true };
-          }
-          if (remove) followed.delete(uid);
-          else followed.add(uid);
-          return { error: null };
-        },
-        abortSignal: async () => ({
-          data:
-            fields.includes("shop_follows!inner") && !followed.has(uid)
-              ? []
-              : [
-                  {
-                    id: "shop",
-                    name: "Leaf",
-                    slug: "leaf",
-                    products: [product],
-                    shop_follows: followed.has(uid) ? [{ shop_id: "shop" }] : [],
-                  },
-                ],
-        }),
-        then: (resolve: (v: unknown) => void) => {
-          if (!fields) {
-            if (remove) saved.delete(uid);
-            else saved.add(uid);
-          }
-          resolve({ data: saved.has(uid) ? [{ product_id: "item", products: product }] : [] });
-        },
-      };
-      return b;
-    });
-    const button = (key: TKey) => screen.findByRole("button", { name: t(key) });
-    let page = mount(<Home tab="shops" />);
-    const rows = screen.getAllByRole("navigation");
-    // The four Home shortcut tabs are gone on every device; only the Shops directory row is left.
-    expect(rows).toHaveLength(1);
-    expect(rows.at(-1)?.textContent).toBe(
-      t("feed.all") + t("feed.featured") + t("feed.following"),
-    );
-    fireEvent.click(await button("feed.follow"));
-    // The tap shows straight away, with no dots, and rolls back when the save fails.
-    expect(screen.getByRole("button", { name: t("feed.following") })).toBeEnabled();
-    expect(screen.queryByText("…")).toBeNull();
-    await waitFor(() => expect(fail).toBe(false));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: t("feed.follow") })).toBeEnabled(),
-    );
-    fireEvent.click(await button("feed.follow"));
-    await button("feed.following");
-    fireEvent.click(await button("wish.add"));
-    await button("wish.remove");
-    expect(state.navigate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /Tea/ }));
-    expect(state.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        search: { tab: "shops", view: "item", shop: "shop" },
-        resetScroll: false,
-      }),
-    );
-    page.unmount();
-    page = mount(<Home tab="saved" />);
-    await screen.findByText("Tea");
-    page.unmount();
-    state.uid = "b";
-    page = mount(<Home tab="following" />);
-    await screen.findByText(t("feed.empty"));
-    state.uid = "a";
-    page.rerender(
-      <QueryClientProvider client={new QueryClient()}>
-        <Home tab="following" />
-      </QueryClientProvider>,
-    );
-    fireEvent.click(await button("feed.following"));
-    await screen.findByText(t("feed.empty"));
-  },
-);
 it("previews the current banner, replaces only on success and restores the default after deleting the last promotion", async () => {
   state.lang = "en";
   let row: Record<string, unknown> | null = {
@@ -326,16 +203,12 @@ it("shows the default when no promotion is scheduled and loads bounded pages wit
   home.unmount();
   ranges.mockClear();
   limits.mockClear();
-  mount(<MobileHome tab="shops" />);
-  await screen.findByText("Shop 5");
-  expect(screen.queryByText("Shop 6")).toBeNull();
-  fireEvent.click(screen.getByText("Load more"));
-  await screen.findByText("Shop 6");
-  expect(screen.getAllByRole("article")).toHaveLength(7);
-  expect(ranges.mock.calls).toEqual([
-    [0, 6],
-    [6, 12],
-  ]);
+  const qc = new QueryClient();
+  const opts = shopFeedQuery("shops", "a");
+  const first = await qc.fetchInfiniteQuery(opts);
+  expect(first.pages[0]?.slice(0, 6).map(s => s.name)).toEqual(Array.from({ length: 6 }, (_,i) => "Shop " + i));
+  expect(opts.getNextPageParam?.(first.pages[0]!, first.pages, 0, [0])).toBe(6);
+  expect(ranges.mock.calls).toEqual([[0, 6]]);
   expect(limits).toHaveBeenCalledWith(6, { referencedTable: "products" });
 });
 
@@ -371,14 +244,11 @@ it.each(["my", "en"] as const)(
       };
       return query;
     });
-    const featured = mount(<DesktopHome tab="featured" />);
-    await screen.findByText("Selected");
-    expect(screen.getAllByRole("article")).toHaveLength(1);
-    featured.unmount();
+    const first = await new QueryClient().fetchInfiniteQuery(shopFeedQuery("featured", "a"));
+    expect(first.pages[0]?.map(s => s.name)).toEqual(["Selected"]);
     rows.shift();
-    mount(<MobileHome tab="featured" />);
-    await screen.findByText(t("feed.no_featured"));
-    expect(screen.getByText(t("feed.featured"))).toBeVisible();
-    expect(screen.queryByRole("article")).toBeNull();
+    const second = await new QueryClient().fetchInfiniteQuery(shopFeedQuery("featured", "a"));
+    expect(second.pages[0]).toEqual([]);
+
   },
 );

@@ -80,7 +80,7 @@ export function ProductBrowser({
     ...((shopId ? submittedSearch : q) ? { q: shopId ? submittedSearch : q } : {}),
   };
   const query = useInfiniteQuery(catalogQuery(scope, filters, sort));
-  const total = useQuery(catalogCountQuery({ ...(shopId ? { shopId } : {}), ...(categoryIds ? { categoryIds } : {}), ...(q ? { q } : {}) }));
+  const total = useQuery({ ...catalogCountQuery({ ...(shopId ? { shopId } : {}), ...(categoryIds ? { categoryIds } : {}), ...(q ? { q } : {}) }), enabled: shopViewForCount(shopId) });
   const items = uniqueCatalogProducts(query.data?.pages ?? []);
   // A shop page picks its category with the button row, so it is not listed as a filter.
   const shopView = Boolean(shopId);
@@ -204,6 +204,7 @@ export function ProductBrowser({
                     <button
                       key={c.id}
                       type="button"
+                      aria-label={c.name}
                       aria-pressed={on}
                       onClick={() => setFilters({ ...filters, category: c.id })}
                       className={cn(
@@ -213,7 +214,7 @@ export function ProductBrowser({
                           : "border-hairline bg-surface text-heading hover:border-primary",
                       )}
                     >
-                      {c.name}{!c.id && total.isSuccess ? ` (${total.data})` : ""}
+                      {c.name}{!c.id && total.isSuccess ? <span aria-hidden> ({total.data})</span> : null}
                     </button>
                   );
                 })}
@@ -314,3 +315,5 @@ export function ProductBrowser({
     </div>
   );
 }
+
+function shopViewForCount(shopId: string | undefined) { return !!shopId; }
