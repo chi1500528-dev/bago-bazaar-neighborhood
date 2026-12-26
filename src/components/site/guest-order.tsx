@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { ErrorBox } from "./bits";
 
 type Status = ReturnType<typeof guestStatusView>;
-const panel = "surface mx-auto my-5 max-w-lg space-y-4 p-4 md:p-6";
+const panel = "surface mx-auto my-3 max-w-lg space-y-3 p-4 wrap-anywhere md:p-5";
 async function send<T>(payload: unknown): Promise<T | { error: string }> {
   try {
     const r = await fetch("/api/guest-order", {
@@ -103,6 +103,7 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
           {en ? "Tracking code" : "ခြေရာခံကုဒ်"}
           <Input
             className="mt-2 h-11"
+            placeholder={en?"Paste your private tracking code":"သီးသန့်ခြေရာခံကုဒ် ထည့်ပါ"}
             autoCapitalize="none"
             spellCheck={false}
             disabled={busy}
@@ -140,14 +141,14 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
             {t(view.method === "delivery" ? "shop.delivery" : "shop.pickup")}
           </p>
           {view.items.map((i, k) => (
-            <p key={k} className="flex justify-between gap-2">
+            <p key={k} className="flex flex-wrap justify-between gap-2 border-b border-hairline pb-2">
               <span>
                 {i.name} × {i.quantity}
               </span>
               <span>{formatMMK(i.lineTotal, lang)}</span>
             </p>
           ))}
-          <strong className="block text-price">{formatMMK(view.total, lang)}</strong>
+          <strong className="block text-end text-lg tabular-nums text-price">{formatMMK(view.total, lang)}</strong>
           {view.method === "delivery" && <p>{t("cart.delivery_fee_note")}</p>}
           {view.shopSlug && (
             <Link
@@ -219,9 +220,9 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
               ? "Save this private Tracking code. Share only the order number with the shop."
               : "ဤခြေရာခံကုဒ်ကို သီးသန့်သိမ်းထားပါ။ ဆိုင်ကို အော်ဒါနံပါတ်သာ ပေးပါ။"}
           </p>
-          <code className="block break-all rounded-xl bg-primary-soft p-3">{code}</code>
+          <code dir="ltr" className="block select-all break-all rounded-xl bg-primary-soft p-3 text-sm leading-relaxed text-heading">{code}</code>
           <Button
-            variant="outline"
+            className="min-h-11 w-full" variant="outline"
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(code);

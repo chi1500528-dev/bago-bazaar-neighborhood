@@ -1,18 +1,85 @@
-import {useState} from "react";
-import {SlidersHorizontal} from "lucide-react";
-import {useDeskLayout} from "@/hooks/use-media-query";
-import {useApp} from "@/lib/app-state";
-import {Button} from "@/components/ui/button";
-import {Sheet,SheetContent,SheetTitle,SheetTrigger} from "@/components/ui/sheet";
+import { useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { useDeskLayout } from "@/hooks/use-media-query";
+import { useApp } from "@/lib/app-state";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-export function ListFilter({value,options,apply,disabled=false}:{value:string;options:[string,string][];apply:(value:string)=>void;disabled?:boolean}) {
- const {t}=useApp(), wide=useDeskLayout();
- const [open,setOpen]=useState(false),[draft,setDraft]=useState(value);
- return <Sheet open={open} onOpenChange={v=>{if(v)setDraft(value);setOpen(v)}}>
- <SheetTrigger asChild><Button type="button" variant="ghost" size="icon" disabled={disabled} aria-label={t("filter.title")} className="relative size-11 shrink-0 rounded-full text-primary [&_svg]:size-5"><SlidersHorizontal strokeWidth={1.8} aria-hidden/>{value&&<span className="absolute right-1.5 top-1.5 size-2.5 rounded-full border border-card bg-gold"/>}</Button></SheetTrigger>
- <SheetContent side="bottom" aria-describedby={undefined} className={"catalog-filter-sheet flex max-h-[80dvh] flex-col gap-2 bg-card p-0 "+(wide?"catalog-filter-dialog":"rounded-t-2xl")}>
- <SheetTitle className="px-5 pt-4">{t("filter.title")}</SheetTitle>
- <div className="min-h-0 overflow-y-auto overscroll-contain px-4">{[["",t("filter.all")],...options].map(([id,label])=><button key={id} type="button" aria-pressed={draft===id} onClick={()=>setDraft(id!)} className="block min-h-11 w-full rounded-xl px-3 text-left text-sm leading-relaxed aria-pressed:bg-primary-soft aria-pressed:font-bold aria-pressed:text-primary">{label}</button>)}</div>
- <div className="catalog-filter-footer grid grid-cols-2 gap-2 border-t p-4"><Button type="button" variant="outline" onClick={()=>setDraft("")}>{t("filter.clear")}</Button><Button type="button" onClick={()=>{apply(draft);setOpen(false)}}>{t("filter.apply")}</Button></div>
- </SheetContent></Sheet>
+export function ListFilter({
+  value,
+  options,
+  apply,
+  disabled = false,
+}: {
+  value: string;
+  options: [string, string][];
+  apply: (value: string) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useApp(),
+    wide = useDeskLayout();
+  const [open, setOpen] = useState(false),
+    [draft, setDraft] = useState(value);
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(v) => {
+        if (v) setDraft(value);
+        setOpen(v);
+      }}
+    >
+      <SheetTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          disabled={disabled}
+          aria-label={t("filter.title")}
+          className="relative size-11 shrink-0 rounded-full text-primary [&_svg]:size-5"
+        >
+          <SlidersHorizontal strokeWidth={1.8} aria-hidden />
+          {value && (
+            <span className="absolute right-1.5 top-1.5 size-2.5 rounded-full border border-card bg-gold" />
+          )}
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        side="bottom"
+        aria-describedby={undefined}
+        className={
+          "catalog-filter-sheet flex max-h-[80dvh] flex-col gap-2 bg-card p-0 " +
+          (wide ? "catalog-filter-dialog" : "rounded-t-2xl")
+        }
+      >
+        <SheetTitle className="px-5 pt-4">{t("filter.title")}</SheetTitle>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-4">
+          {[["", t("filter.all")], ...options].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={draft === id}
+              onClick={() => setDraft(id!)}
+              className="block min-h-11 w-full rounded-xl px-3 text-left text-sm leading-relaxed aria-pressed:bg-primary-soft aria-pressed:font-bold aria-pressed:text-primary"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="catalog-filter-footer grid grid-cols-2 gap-2 border-t p-4">
+          <Button type="button" variant="outline" onClick={() => setDraft("")}>
+            {t("filter.clear")}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => {
+              apply(draft);
+              setOpen(false);
+            }}
+          >
+            {t("filter.apply")}
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
 }

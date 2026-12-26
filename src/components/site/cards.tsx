@@ -56,12 +56,23 @@ export function ProductCard({
       aria-label={hideShop ? p.name : `${p.name} · ${p.shops.name}`}
       className="product-card relative isolate flex h-full min-w-0 flex-col rounded-2xl border border-hairline bg-card p-1.5 transition-colors hover:border-primary/30 sm:p-2"
     >
-      {!hideShop && <Link to="/shops/$slug" params={{slug:p.shops.slug}} title={p.shops.name} className="relative z-10 mb-1 flex min-w-0 items-center gap-1.5 rounded-lg bg-sage px-1 py-1 text-[13px] font-medium leading-relaxed text-heading">
-        <MediaImg path={p.shops.logo_url ?? undefined} alt="" className="size-6 shrink-0 rounded-full object-contain" fallback={<ShoppingIcon name="shop" />} />
-        <span className="truncate">{p.shops.name}</span>
-      </Link>}
-      <div className="relative block aspect-square shrink-0 overflow-hidden rounded-xl bg-surface"
-      >
+      {!hideShop && (
+        <Link
+          to="/shops/$slug"
+          params={{ slug: p.shops.slug }}
+          title={p.shops.name}
+          className="relative z-10 mb-1 flex min-w-0 items-center gap-1.5 rounded-lg bg-sage px-1 py-1 text-[13px] font-medium leading-relaxed text-heading"
+        >
+          <MediaImg
+            path={p.shops.logo_url ?? undefined}
+            alt=""
+            className="size-6 shrink-0 rounded-full object-contain"
+            fallback={<ShoppingIcon name="shop" />}
+          />
+          <span className="truncate">{p.shops.name}</span>
+        </Link>
+      )}
+      <div className="relative block aspect-square shrink-0 overflow-hidden rounded-xl bg-surface">
         <MediaImg path={p.images[0]} alt="" className="size-full bg-surface object-contain" />
         <HeartButton plain productId={p.id} className="absolute z-10 right-0.5 top-0.5" />
         {(out || off > 0) && (
