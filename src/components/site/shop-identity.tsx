@@ -50,7 +50,7 @@ export function ShopIdentity({
           >
             {name}
           </Title>
-          <p className="truncate text-[13px] leading-relaxed text-muted-foreground">
+          <p className="wrap-anywhere text-[13px] leading-relaxed text-muted-foreground">
             {[
               c ? pick(c.name_my, c.name_en) : "",
               township,

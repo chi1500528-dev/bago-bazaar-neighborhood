@@ -741,7 +741,7 @@ html:lang(en) .homepage-hero-copy h1 {
 .product-grid {
   display: grid;
   gap: 0.5rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
 }
 @media (width >= 40rem) {
   .product-grid {

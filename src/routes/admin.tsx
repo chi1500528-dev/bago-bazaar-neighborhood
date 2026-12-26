@@ -1,4 +1,4 @@
-import { Choice } from "@/components/ui/choice";
+import { ListFilter } from "@/components/site/list-filter";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -303,21 +303,11 @@ function ListFilters({
       <Button type="submit" variant="outline">
         {t("common.search")}
       </Button>
-      <Choice
-        className="field-select"
-        aria-label={t("admin.filter")}
-        value={filter}
-        onValueChange={(v) => {
-          const value = v;
-          void navigate({ search: (current) => ({ ...current, filter: value, page: undefined }) });
-        }}
-      >
-        {options.map(([value, key]) => (
-          <option key={value} value={value}>
-            {t(key)}
-          </option>
-        ))}
-      </Choice>
+      <ListFilter
+        value={filter === "all" ? "" : filter}
+        options={options.filter(([v]) => v !== "all").map(([v,key])=>[v,t(key)])}
+        apply={(value)=>void navigate({search:current=>({...current,filter:value||"all",q:draft.trim()||undefined,page:undefined})})}
+      />
     </form>
   );
 }

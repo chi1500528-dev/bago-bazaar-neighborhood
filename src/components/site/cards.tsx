@@ -115,9 +115,9 @@ export function ProductCard({
           disabled={out}
           onClick={() => onAdd(p)}
           aria-label={`${out ? t("product.out_of_stock") : t("product.add_to_cart")}: ${p.name}`}
-          className="relative z-10 mt-auto min-h-10 w-full rounded-full px-2 py-0 text-xs font-bold after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']"
+          className="relative z-10 mt-auto h-auto min-h-11 w-full rounded-full px-1 py-1 text-xs font-bold after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']"
         >
-          <span className="truncate">
+          <span className="whitespace-normal leading-relaxed">
             {out ? t("product.out_of_stock") : t("product.add_to_cart")}
           </span>
         </Button>
