@@ -108,6 +108,7 @@ function Orders() {
             className={orderCardClass(false)}
           >
             <OrderCardBody
+              customer
               orderNo={o.order_no}
               name={o.shops?.name}
               status={o.status}

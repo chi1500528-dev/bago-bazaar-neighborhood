@@ -94,13 +94,13 @@ function SearchPage() {
     queryFn: async () => {
       let b = supabase
         .from("shops")
-        .select(SHOP_FIELDS)
+        .select(SHOP_FIELDS, { count: "exact" })
         .eq("status", "approved")
         .eq("is_active", true);
       if (term) b = b.or(`name.ilike.%${term}%,description.ilike.%${term}%`);
-      const { data, error } = await b.order("is_featured", { ascending: false }).limit(8);
+      const { data, error, count } = await b.order("is_featured", { ascending: false }).limit(8);
       if (error) throw error;
-      return data as Shop[];
+      return { rows: (data ?? []) as Shop[], count: count ?? data?.length ?? 0 };
     },
   });
   const cats = useQuery(categoriesQuery);
@@ -215,12 +215,12 @@ function SearchPage() {
       />
     </Section>
   );
-  const matchingShops = (shops.isPending || shops.isError || (shops.data?.length ?? 0) > 0) && (
-    <Section key="shops" variant="marketplace" title={t("search.shops") + (shops.isSuccess ? ` (${shops.data.length})` : "")}>
+  const matchingShops = (shops.isPending || shops.isError || (shops.data?.rows.length ?? 0) > 0) && (
+    <Section key="shops" variant="marketplace" title={t("search.shops") + (shops.isSuccess ? ` (${shops.data.count})` : "")}>
       {shops.isPending && <CatalogLoading kind="shops" />}
       {shops.isError && <ErrorBox onRetry={() => shops.refetch()} />}
       <div className="grid gap-2 desk:grid-cols-2">
-        {(shops.data ?? []).map((s) => (
+        {(shops.data?.rows ?? []).map((s) => (
           <ShopSearchRow key={s.id} shop={s} />
         ))}
       </div>

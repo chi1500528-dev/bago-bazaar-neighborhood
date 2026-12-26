@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
 import { Link, useCanGoBack, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -114,6 +115,7 @@ function CartCount() {
 export function FocusHeader({ kind }: { kind: FocusKind }) {
   const { t, cart } = useApp();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const orderNumber = useQuery({ queryKey: ["focus-order-number", path], enabled: kind === "order", queryFn: async () => { const { data } = await supabase.from("orders").select("order_no").eq("id", path.split("/")[2] ?? "").maybeSingle(); return data?.order_no; } });
   const editing = useRouterState({
     select: (s) => String((s.location.search as Record<string, unknown>)["edit"] ?? ""),
   });
@@ -167,7 +169,7 @@ export function FocusHeader({ kind }: { kind: FocusKind }) {
           </>
         )}
         {kind === "shop" && <><ShopBack /><span className="ml-auto" /><CartCount /></>}
-        {kind === "order" && <><ShopBack order /><span className="ml-auto" /></>}
+        {kind === "order" && <><ShopBack order /><h1 className={cn(title, "ml-auto")}>{orderNumber.data !== undefined ? t("orders.number", { n: orderNumber.data }) : t("orders.title")}</h1></>}
         {kind === "product" && (
           <>
             <ProductBack path={path} />
