@@ -91,7 +91,7 @@ export function WishlistContent({
           {t("wish.heading")}
           {q.data && (
             <span className="ml-1.5 text-sm font-medium tabular-nums text-muted-foreground">
-              ({saved.length})
+              ({shown.length}{shown.length!==saved.length && ' / '+saved.length})
             </span>
           )}
         </h1>

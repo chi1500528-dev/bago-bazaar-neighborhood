@@ -181,6 +181,7 @@ function Directory({ all, words }: { all: Category[]; words: string }) {
       <h1 className="sr-only desk:not-sr-only desk:mb-3 desk:text-2xl desk:font-bold desk:text-heading">
         {t("nav.categories")}
       </h1>
+      <p className="mb-2 text-[13px] tabular-nums text-muted-foreground" role="status">{t("nav.categories")} · {top.length}</p>
       {top.length === 0 ? (
         <EmptyState text={t("categories.no_match")} />
       ) : (

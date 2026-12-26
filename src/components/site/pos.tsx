@@ -928,6 +928,7 @@ function PosSellSession({
               </button>
             </p>
           )}
+          {availability && !search.isFetching && !search.isError && <p role="status" className="text-sm text-muted-foreground">{t("feed.products_n",{n:displayedProducts.length})}</p>}
           {settled && !search.isError && displayedProducts.length === 0 && (
             <p className="text-sm text-muted-foreground">{t("pos.no_results")}</p>
           )}

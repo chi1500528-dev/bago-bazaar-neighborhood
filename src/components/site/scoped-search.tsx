@@ -28,13 +28,7 @@ function withQuery<T extends { q?: string }>(previous: T, q: string) {
  * The search field of Categories, one Category and Saved. It only narrows that page: the words
  * live in the page's own address and never open Marketplace Search, on any device.
  */
-export function ScopedSearch({
-  scope,
-  className,
-}: {
-  scope: SearchScope;
-  className?: string;
-}) {
+export function ScopedSearch({ scope, className }: { scope: SearchScope; className?: string }) {
   const { t, pick } = useApp();
   const slug = useRouterState({
     select: (s) => (s.location.search as { category?: string }).category,
@@ -51,7 +45,8 @@ export function ScopedSearch({
     },
   });
   const rawFilters = useRouterState({
-    select: (s) => JSON.stringify((s.location.search as Record<string, unknown>)["filters"] ?? null),
+    select: (s) =>
+      JSON.stringify((s.location.search as Record<string, unknown>)["filters"] ?? null),
   });
   const filters = catalogFiltersFromSearch(JSON.parse(rawFilters)) ?? emptyCatalogFilters;
   const [input, setInput] = useState(q);
@@ -93,8 +88,12 @@ export function ScopedSearch({
       : scope === "category"
         ? t("categories.search_in", { name })
         : t("categories.search");
-  const directory = useRouterState({ select: s => String((s.location.search as Record<string,unknown>)["group"] ?? "") });
-  const stock = useRouterState({ select: s => !!(s.location.search as Record<string,unknown>)["stock"] });
+  const directory = useRouterState({
+    select: (s) => String((s.location.search as Record<string, unknown>)["group"] ?? ""),
+  });
+  const stock = useRouterState({
+    select: (s) => !!(s.location.search as Record<string, unknown>)["stock"],
+  });
   const filtered = !!catalogFilterSearchParam(filters);
   return (
     <form
@@ -118,8 +117,35 @@ export function ScopedSearch({
         aria-label={label}
         className="h-full min-w-0 flex-1 text-ellipsis bg-transparent px-2.5 text-base outline-none placeholder:text-sm placeholder:text-muted-foreground"
       />
-      {scope==="saved" && <ListFilter value={stock?"stock":""} options={[["stock",t("filter.in_stock")]]} apply={v=>void toSaved({to:".",replace:true,search:({stock:_,...prev})=>v?{...prev,stock:1 as const}:prev})}/>}
-      {scope==="categories" && <ListFilter value={directory} options={(categories.data??[]).filter(c=>!c.parent_id).map(c=>[c.slug,pick(c.name_my,c.name_en)])} apply={v=>void toCategories({to:".",replace:true,search:({group:_,...prev})=>v?{...prev,group:v}:prev})}/>}
+      {scope === "saved" && (
+        <ListFilter
+          value={stock ? "stock" : ""}
+          options={[["stock", t("filter.in_stock")]]}
+          apply={(v) =>
+            void toSaved({
+              to: ".",
+              replace: true,
+              search: ({ stock: _, ...prev }) => (v ? { ...prev, stock: 1 as const } : prev),
+            })
+          }
+        />
+      )}
+      {scope === "categories" && (
+        <ListFilter
+          label={t("nav.categories")}
+          value={directory}
+          options={(categories.data ?? [])
+            .filter((c) => !c.parent_id)
+            .map((c) => [c.slug, pick(c.name_my, c.name_en)])}
+          apply={(v) =>
+            void toCategories({
+              to: ".",
+              replace: true,
+              search: ({ group: _, ...prev }) => (v ? { ...prev, group: v } : prev),
+            })
+          }
+        />
+      )}
       {scope === "category" && (
         <CatalogFilterSheet
           filters={filters}

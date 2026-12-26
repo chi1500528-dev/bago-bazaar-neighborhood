@@ -42,7 +42,7 @@ export const shopPreviewQuery = (id: string) => queryOptions({
   queryFn: async ({ signal }) => {
     const { data, error, count } = await supabase.from("products").select("id,shop_id,name,images,price,sale_price,stock,category_id,shop_category_id,shops!inner(id,status,is_active)", { count: "exact" })
       .eq("shop_id", id).eq("is_active", true).eq("shops.status", "approved").eq("shops.is_active", true)
-      .order("created_at", { ascending: false }).order("id").limit(3).abortSignal(signal);
+      .order("created_at", { ascending: false }).order("id").limit(9).abortSignal(signal);
     if (error) throw error; return { products: (data ?? []) as unknown as Tile[], count: count ?? 0 };
   },
 });

@@ -735,7 +735,7 @@ export function TemplatePicker({ shopId, onDone }: { shopId: string; onDone: () 
         onChange={(e) => setSearch(e.target.value)}
       /><ListFilter value={group} options={Array.from(new Map((q.data??[]).map(x=>[x.group_en,pick(x.group_my,x.group_en)])))} apply={setGroup}/></div>
       <p className="text-xs text-muted-foreground">
-        {t("tpl.fill")} · {t("imp.hidden_note")}
+        {t("feed.products_n",{n:list.length})} · {t("tpl.fill")} · {t("imp.hidden_note")}
       </p>
       <ul className="max-h-[50vh] divide-y overflow-y-auto rounded-lg border bg-card">
         {list.map((x) => (

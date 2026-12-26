@@ -170,11 +170,11 @@ function ShopPage() {
           <details key={s.id} className="group mt-2 border-t border-hairline">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-heading">{t("shop.information")}<ChevronDown aria-hidden className="size-4 group-open:rotate-180" /></summary>
             <div className="grid gap-3 pb-2 desk:grid-cols-2">
-              <div className="space-y-2">{details}{s.opening_hours?.trim() && <p className="flex gap-2 text-sm"><Clock aria-hidden className="size-4 shrink-0 text-primary" />{t("shop.hours")} · {s.opening_hours}</p>}</div>
+              <div className="space-y-2">{details}{s.opening_hours?.trim() && <p className="flex gap-2 text-sm leading-relaxed"><Clock aria-hidden className="mt-1 size-4 shrink-0 text-primary" />{t("shop.hours")} · {s.opening_hours}</p>}</div>
               <div className="space-y-2">{(["delivery", "pickup"] as const).map(method => {
                 const delivery = method === "delivery"; if (!(delivery ? s.offers_delivery : s.offers_pickup)) return null;
                 const note = (delivery ? s.public_delivery_note : s.public_pickup_note)?.trim();
-                return <div key={method} className="rounded-xl bg-sage p-3 text-sm"><p className="font-semibold text-primary">{t(delivery ? "shop.delivery" : "shop.pickup")}</p>{note && <p className="mt-1 whitespace-pre-line">{note}</p>}</div>;
+                return <div key={method} className="rounded-xl bg-sage p-3 text-sm"><p className="flex items-start gap-2 font-medium text-heading">{delivery?<Bike aria-hidden className="mt-1 size-4 shrink-0 text-primary"/>:<Store aria-hidden className="mt-1 size-4 shrink-0 text-primary"/>}{t(delivery ? "shop.delivery" : "shop.pickup")}</p>{note && <p className="mt-1 whitespace-pre-line">{note}</p>}</div>;
               })}<ShopLocation key={s.id} shop={s} /></div>
             </div>
           </details>

@@ -7,11 +7,13 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 
 export function ListFilter({
   value,
+  label,
   options,
   apply,
   disabled = false,
 }: {
   value: string;
+  label?: string;
   options: [string, string][];
   apply: (value: string) => void;
   disabled?: boolean;
@@ -34,7 +36,7 @@ export function ListFilter({
           variant="ghost"
           size="icon"
           disabled={disabled}
-          aria-label={t("filter.title")}
+          aria-label={label ?? t("filter.title")}
           className="relative size-11 shrink-0 rounded-full text-primary [&_svg]:size-5"
         >
           <SlidersHorizontal strokeWidth={1.8} aria-hidden />
@@ -51,7 +53,7 @@ export function ListFilter({
           (wide ? "catalog-filter-dialog" : "rounded-t-2xl")
         }
       >
-        <SheetTitle className="px-5 pt-4">{t("filter.title")}</SheetTitle>
+        <SheetTitle className="px-5 pt-4">{label ?? t("filter.title")}</SheetTitle>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-4">
           {[["", t("filter.all")], ...options].map(([id, label]) => (
             <button
