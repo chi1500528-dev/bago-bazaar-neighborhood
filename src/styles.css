@@ -97,7 +97,7 @@
   --page-canvas: #f3f7f2;
   --ivory: var(--background);
   --sage: var(--primary-soft);
-  --shadow-marketplace-v: 0 3px 14px color-mix(in oklab, var(--primary) 9%, transparent);
+  --shadow-marketplace-v: 0 2px 6px color-mix(in oklab, var(--primary) 5%, transparent);
   --hero-wash: linear-gradient(
     90deg,
     color-mix(in oklab, var(--surface) 75%, transparent),
@@ -109,7 +109,7 @@
   --foreground: #182019;
   --surface: #ffffff;
   --brand-surface: #f5faf4;
-  --hairline: #e2ebe1;
+  --hairline: #d7e4d9;
   --scrim: oklch(0.16 0.01 155);
   --overlay: oklch(0.16 0.01 155 / 0.45);
   --card: var(--surface);
@@ -560,7 +560,7 @@ select {
   --primary-foreground: var(--background);
   --primary-soft: #294536;
   --forest: #173b28;
-  --hairline: #35483c;
+  --hairline: #405447;
   --input: #667f6e;
   --muted: #23332a;
   --muted-foreground: #a8b8ac;
@@ -577,7 +577,7 @@ select {
   --success: var(--primary);
   --warning: var(--gold);
   --overlay: rgb(0 0 0 / 65%);
-  --shadow-marketplace-v: 0 3px 14px rgb(0 0 0 / 25%);
+  --shadow-marketplace-v: 0 2px 6px rgb(0 0 0 / 14%);
   --shadow-soft-v: 0 1px 3px rgb(0 0 0 / 24%);
   --shadow-lift-v: 0 8px 26px rgb(0 0 0 / 38%);
   --sidebar: var(--surface);
@@ -728,6 +728,14 @@ html:lang(en) .homepage-hero-copy h1 {
 }
 /* One product grid for every full customer product list. Fixed minimum tracks keep one or two
    results at the normal card size, aligned from the left, and follow the space the grid has. */
+@layer components {
+  :where(article, section, [data-slot="card"]).bg-card:where(.rounded-xl,.rounded-2xl,.rounded-lg) {
+    border: 1px solid var(--hairline);
+  }
+  :where(p, label, h1, h2, h3, li, button, a):lang(my) {
+    line-height: 1.7;
+  }
+}
 .product-grid {
   display: grid;
   gap: 0.5rem;

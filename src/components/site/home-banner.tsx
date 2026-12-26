@@ -36,7 +36,7 @@ function ShoppingCentreArt() {
             <stop stopColor="#002e17" stopOpacity=".02" />
             <stop offset="1" stopColor="#002e17" stopOpacity=".4" />
           </linearGradient>
-          <path id={`${id}-ribbon`} d="M300 201 C578 177 680 21 843 66 S1110 227 1420 38" />
+          <path id={`${id}-ribbon`} d="M-20 120 Q120 66 300 132 C578 177 680 21 843 66 S1110 227 1420 38" />
         </defs>
         <path
           fill={`url(#${id}-s)`}

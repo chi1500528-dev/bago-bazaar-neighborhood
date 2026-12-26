@@ -16,7 +16,7 @@
   border-radius: 18px;
   color: #fffbee;
   background:
-    radial-gradient(ellipse 25% 119% at 77% 60%, #dfcc695e, transparent 78%),
+    radial-gradient(ellipse 62% 126% at 80% 56%, #dfcc695e, transparent 78%),
     linear-gradient(110deg, #006b2d 0%, #005e2c 45%, #07733a 73%, #005627 100%);
   box-shadow: 0 3px 9px #0045220c;
 }
@@ -272,9 +272,9 @@
   .centre-banner {
     min-height: 124px;
     border-radius: 17px;
-    padding-inline: 17px 178px;
+    padding: 7px min(44%, 175px) 7px 14px;
     background:
-      radial-gradient(ellipse 41% 87% at 77% 52%, #dacf695c, transparent 94%),
+      radial-gradient(ellipse 72% 104% at 77% 52%, #dacf695c, transparent 94%),
       linear-gradient(110deg, #006b2d, #005e2a 51%, #006c32 100%);
   }
   .centre-stage {
@@ -286,8 +286,11 @@
     letter-spacing: -0.38px;
     white-space: pre-line;
   }
-  .centre-copy p {
-    display: none;
+  .centre-copy p, .centre-copy:lang(my) p {
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 2px;
+    text-wrap: balance;
   }
   .centre-cta {
     min-height: 34px;
@@ -309,13 +312,13 @@
     font-size: 12px;
   }
   .centre-silk {
-    width: 154%;
-    left: -38%;
-    mask-image: linear-gradient(90deg, transparent 53%, #000 65%);
+    width: 100%;
   }
   .centre-stage {
     width: 173px;
-    right: 6px;
+    right: 0;
+    transform: scale(.87);
+    transform-origin: right center;
   }
   .centre-store {
     width: 145px;
@@ -362,11 +365,11 @@
 
 @container market-centre (width < 338px) {
   .centre-banner {
-    padding-inline: 11px 48%;
+    padding-inline: 11px 41%;
   }
   .centre-stage {
     right: 1px;
-    transform: scale(0.85);
+    transform: scale(0.72);
   }
   .centre-copy h2 {
     font-size: 17px;
@@ -381,10 +384,14 @@
 }
 @container market-centre (width < 305px) {
   .centre-stage {
-    transform: scale(0.75);
+    transform: scale(0.65);
   }
 }
 
+@container market-centre (width < 420px) {
+  .centre-copy .centre-cta, .centre-copy:lang(my) .centre-cta { margin-top: 5px; min-height: 32px; }
+  .centre-copy:lang(my) h2 { font-size: 15px; line-height: 1.55; }
+}
 @keyframes centre-float {
   0%,
   100% {

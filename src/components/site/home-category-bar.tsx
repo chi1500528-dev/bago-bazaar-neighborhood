@@ -46,7 +46,7 @@ export function HomeCategoryBar({
         aria-current={on ? "true" : undefined}
         data-on={on ? "true" : undefined}
         title={name}
-        className="group/tile flex w-16 shrink-0 snap-start flex-col items-center gap-1 rounded-xl py-1 text-center text-[11px] font-semibold leading-relaxed text-heading focus-visible:outline-2 focus-visible:outline-ring data-[on=true]:text-primary desk:w-[5.5rem] desk:text-xs"
+        className="group/tile flex w-16 shrink-0 snap-start flex-col items-center gap-1 rounded-xl py-1 text-center text-[13px] font-semibold leading-relaxed text-heading focus-visible:outline-2 focus-visible:outline-ring data-[on=true]:text-primary desk:w-[5.5rem] desk:text-sm"
       >
         <span
           className={cn(
