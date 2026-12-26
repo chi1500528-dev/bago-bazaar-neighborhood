@@ -1,3 +1,4 @@
+import { ListFilter } from "@/components/site/list-filter";
 import { Choice } from "@/components/ui/choice";
 import { workspace, staffWrite, type StaffScope } from "@/lib/staff-workspace";
 import { ShopOrdersScreen } from "@/components/site/shop-orders";
@@ -1006,6 +1007,7 @@ export function MerchantProducts({
               setPage(0);
             }}
           />
+          <ListFilter value={filter==="all"?"":filter} options={INVENTORY_FILTERS.filter(v=>v!=="all" && (!staff||staff.shop.tools.includes("stock")||!(v==="low"||v==="out"))).map(v=>[v,filterLabel[v]])} apply={v=>{setFilter((v||"all") as InventoryFilter);setPage(0)}}/>
           <Button
             type="button"
             variant="outline"

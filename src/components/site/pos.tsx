@@ -1,3 +1,4 @@
+import { ListFilter } from "@/components/site/list-filter";
 import { fullDate, fullDateTime, shortTime } from "@/lib/domain/dates";
 import { DateChoice } from "@/components/ui/date-choice";
 import { staffDay, staffCatalog, staffCheckout, type StaffScope } from "@/lib/staff-workspace";
@@ -202,6 +203,7 @@ function PosSellSession({
     queryKey: ["pos-day", shopId],
     queryFn: () => (staff ? staffDay(staff, yangonDay()) : pos.day(shopId)),
   });
+  const [availability,setAvailability]=useState("");
   const [q, setQ] = useState("");
   const [lines, setLines] = useState<PosSaleLine[]>([]);
   const [method, setMethod] = useState<PayMethod>("cash");
@@ -858,7 +860,7 @@ function PosSellSession({
       </div>
     </div>
   );
-  const displayedProducts = needle ? matches : (products.data ?? []);
+  const displayedProducts = (needle ? matches : (products.data ?? [])).filter(p=>!availability || (availability==="stock"?p.stock>0:p.stock<=0));
   return (
     <SaleScreen
       {...{ cartOpen, setCartOpen, itemCount, total, uncertain, checkoutPanel }}
@@ -868,7 +870,7 @@ function PosSellSession({
           <div
             className={`sticky-controls grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] ${full ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto_auto]"}`}
           >
-            <Input
+            <div className="flex min-w-0 items-center"><Input
               ref={searchRef}
               aria-label={t("pos.search")}
               disabled={locked}
@@ -882,7 +884,7 @@ function PosSellSession({
                   onEnter();
                 }
               }}
-            />
+            /><ListFilter disabled={locked} value={availability} options={[["stock",t("filter.in_stock")],["out",t("inv.out")]]} apply={setAvailability}/></div>
             <Button
               type="button"
               variant="outline"
@@ -926,7 +928,7 @@ function PosSellSession({
               </button>
             </p>
           )}
-          {settled && !search.isError && matches.length === 0 && (
+          {settled && !search.isError && displayedProducts.length === 0 && (
             <p className="text-sm text-muted-foreground">{t("pos.no_results")}</p>
           )}
           {needle && matches.length >= POS_SEARCH_LIMIT && (

@@ -1,3 +1,4 @@
+import { ListFilter } from "@/components/site/list-filter";
 import { fullDateTime } from "@/lib/domain/dates";
 import { Choice } from "@/components/ui/choice";
 import { useMemo, useRef, useState } from "react";
@@ -676,10 +677,11 @@ export function TemplatePicker({ shopId, onDone }: { shopId: string; onDone: () 
       return data;
     },
   });
+  const [group,setGroup]=useState("");
   const [search, setSearch] = useState("");
   const [vals, setVals] = useState<Record<string, { price: string; stock: string }>>({});
   const [busy, setBusy] = useState(false);
-  const list = (q.data ?? []).filter(
+  const list = (q.data ?? []).filter(x=>!group||group===x.group_en).filter(
     (x) =>
       !search ||
       `${x.name_my} ${x.name_en} ${x.group_my} ${x.group_en}`
@@ -727,11 +729,11 @@ export function TemplatePicker({ shopId, onDone }: { shopId: string; onDone: () 
   };
   return (
     <div className="space-y-3">
-      <Input
+      <div className="flex"><Input
         placeholder={t("ph.product_search")}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-      />
+      /><ListFilter value={group} options={Array.from(new Map((q.data??[]).map(x=>[x.group_en,pick(x.group_my,x.group_en)])))} apply={setGroup}/></div>
       <p className="text-xs text-muted-foreground">
         {t("tpl.fill")} · {t("imp.hidden_note")}
       </p>

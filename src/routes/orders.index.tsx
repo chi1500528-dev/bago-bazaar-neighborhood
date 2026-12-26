@@ -1,3 +1,4 @@
+import { ListFilter } from "@/components/site/list-filter";
 import { GuestOrders, useGuestMode } from "@/components/site/guest-order";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -124,7 +125,7 @@ function Orders() {
   return (
     <AccountLayout>
       <div className="-mt-2 space-y-3">
-        <form onSubmit={e => { e.preventDefault(); show({ ...search, q: text.trim() || undefined, page: undefined }); }}><input type="search" aria-label={t("orders.search")} placeholder={t("orders.search")} value={text} onChange={e => setText(e.target.value)} className="h-11 w-full rounded-full border border-hairline bg-card px-4 text-base outline-none focus:ring-2 focus:ring-ring" /></form>
+        <form className="flex items-center gap-1" onSubmit={e => { e.preventDefault(); show({ ...search, q: text.trim() || undefined, page: undefined }); }}><input type="search" aria-label={t("orders.search")} placeholder={t("orders.search")} value={text} onChange={e => setText(e.target.value)} className="h-11 w-full rounded-full border border-hairline bg-card px-4 text-base outline-none focus:ring-2 focus:ring-ring" /><ListFilter value={only??""} options={(tab==="active"?["pending","progress"]:["completed","cancelled"]).map(id=>[id,t(id==="progress"?"orders.progress":("status."+id) as "status.pending")])} apply={v=>show({...search,status:(v||undefined) as CustomerOrderChip|undefined,page:undefined})}/></form>
         <h1 className="flex items-center gap-2 text-xl font-bold md:text-2xl">
           <Receipt className="size-5 text-primary md:size-6" />
           {t("orders.title")}

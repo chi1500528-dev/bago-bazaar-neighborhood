@@ -1,3 +1,4 @@
+import { ListFilter } from "@/components/site/list-filter";
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
@@ -12,11 +13,16 @@ import { EmptyState, ErrorBox } from "./bits";
 import { CatalogLoading } from "./catalog-loading";
 import { RequireAuth } from "./shell";
 const api = getRouteApi("/");
+function DirectoryFilter(){
+ const {pick}=useApp(), s=api.useSearch(), navigate=api.useNavigate();
+ const cats=useQuery(categoriesQuery), used=useQuery(directoryCategories);
+ return <ListFilter value={s.cat??""} options={(cats.data??[]).filter(c=>used.data?.includes(c.id)).map(c=>[c.id,pick(c.name_my,c.name_en)])} apply={cat=>void navigate({to:".",replace:true,search:({cat:_,...prev})=>cat?{...prev,cat}:prev})}/>
+}
 export function ShopSearch({ className = "" }: { className?: string }) {
   const { t } = useApp(); const s = api.useSearch(); const navigate = api.useNavigate(); const [text, setText] = useState(s.q ?? "");
   useEffect(() => setText(s.q ?? ""), [s.q]);
   useEffect(() => { if (text.trim() === (s.q ?? "")) return; const timer = setTimeout(() => void navigate({ to: ".", search: prev => { const { q: _old, ...rest } = prev; return { ...rest, ...(text.trim() ? { q: text.trim() } : {}) }; }, replace: true, resetScroll: false }), 200); return () => clearTimeout(timer); }, [text, s.q, navigate]);
-  return <form role="search" onSubmit={e => e.preventDefault()} className={`relative flex h-11 min-w-0 items-center rounded-full border border-hairline bg-card ${className}`}><Search aria-hidden className="ml-3 size-5 shrink-0 text-muted-foreground" /><input type="search" aria-label={t("feed.search_shops")} placeholder={t("feed.search_shops")} value={text} onChange={e => setText(e.target.value)} className="h-full min-w-0 flex-1 rounded-full bg-transparent px-2 text-base outline-none placeholder:text-sm focus:ring-2 focus:ring-ring" /></form>;
+  return <form role="search" onSubmit={e => e.preventDefault()} className={`relative flex h-11 min-w-0 items-center rounded-full border border-hairline bg-card ${className}`}><Search aria-hidden className="ml-3 size-5 shrink-0 text-muted-foreground" /><input type="search" aria-label={t("feed.search_shops")} placeholder={t("feed.search_shops")} value={text} onChange={e => setText(e.target.value)} className="h-full min-w-0 flex-1 rounded-full bg-transparent px-2 text-base outline-none placeholder:text-sm focus:ring-2 focus:ring-ring" /><DirectoryFilter/></form>;
 }
 export function ShopDirectory() {
   const { session, t, pick, authReady } = useApp(); const s = api.useSearch(); const navigate = api.useNavigate(); const tab = (s.tab ?? "shops") as DirectoryTab; const user = session?.user.id;

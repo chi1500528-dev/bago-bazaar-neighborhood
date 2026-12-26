@@ -1,3 +1,4 @@
+import { ListFilter } from "@/components/site/list-filter";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Search, SlidersHorizontal } from "lucide-react";
@@ -38,7 +39,7 @@ export function ScopedSearch({
   const slug = useRouterState({
     select: (s) => (s.location.search as { category?: string }).category,
   });
-  const categories = useQuery({ ...categoriesQuery, enabled: scope === "category" });
+  const categories = useQuery({ ...categoriesQuery, enabled: scope !== "saved" });
   const open = selectCategory(categories.data ?? [], slug).main;
   const name = open ? pick(open.name_my, open.name_en) : "";
   const toCategories = useNavigate({ from: "/categories" });
@@ -92,6 +93,8 @@ export function ScopedSearch({
       : scope === "category"
         ? t("categories.search_in", { name })
         : t("categories.search");
+  const directory = useRouterState({ select: s => String((s.location.search as Record<string,unknown>)["group"] ?? "") });
+  const stock = useRouterState({ select: s => !!(s.location.search as Record<string,unknown>)["stock"] });
   const filtered = !!catalogFilterSearchParam(filters);
   return (
     <form
@@ -115,6 +118,8 @@ export function ScopedSearch({
         aria-label={label}
         className="h-full min-w-0 flex-1 text-ellipsis bg-transparent px-2.5 text-base outline-none placeholder:text-sm placeholder:text-muted-foreground"
       />
+      {scope==="saved" && <ListFilter value={stock?"stock":""} options={[["stock",t("filter.in_stock")]]} apply={v=>void toSaved({to:".",replace:true,search:({stock:_,...prev})=>v?{...prev,stock:1 as const}:prev})}/>}
+      {scope==="categories" && <ListFilter value={directory} options={(categories.data??[]).filter(c=>!c.parent_id).map(c=>[c.slug,pick(c.name_my,c.name_en)])} apply={v=>void toCategories({to:".",replace:true,search:({group:_,...prev})=>v?{...prev,group:v}:prev})}/>}
       {scope === "category" && (
         <CatalogFilterSheet
           filters={filters}
