@@ -5,7 +5,7 @@ import { staffUnreadKey, workspace, type StaffScope } from "@/lib/staff-workspac
 import { ShopBubble } from "./shop-parts";
 import { ShoppingIcon } from "./shopping-icon";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { shopChatReturn } from "@/lib/domain/auth-return";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,8 +14,6 @@ import {
   ChevronLeft,
   Mail,
   MailOpen,
-  MessageCircle,
-  MessagesSquare,
   MoreVertical,
   Pin,
   PinOff,
@@ -31,7 +29,7 @@ import {
   deliverMessage,
   getConversationPage,
   getMessagePage,
-  getOrCreateConversation,
+  getOrCreateConversation, customerThread,
   inboxKey,
   isUnread,
   mergeChatRows,
@@ -63,18 +61,30 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ErrorBox } from "@/components/site/bits";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {MediaImg} from "./bits";
+import {productQuery} from "@/lib/queries";
+import {formatMMK,effectivePrice} from "@/lib/domain/rules";
 import { cn } from "@/lib/utils";
 
 const POLL = 4000; // Same-origin Supabase relay does not carry Realtime sockets.
 
+function ProductInquiry({id}:{id:string}) {
+ const {lang,t}=useApp();
+ const product=useQuery(productQuery(id));
+ const p=product.data;
+ if(!p)return <span className="block text-xs">{product.isPending?t("common.loading"):lang==="my"?"ပစ္စည်း မရနိုင်ပါ":"Product unavailable"}</span>;
+ return <Link to="/p/$id" params={{id}} className="my-1 flex min-w-0 items-center gap-2 rounded-xl border border-hairline bg-card p-2 text-foreground">
+ <MediaImg path={p.images[0]} alt="" className="size-12 shrink-0 rounded-lg object-contain" />
+ <span className="min-w-0"><span className="block truncate text-sm">{p.name}</span><strong className="block text-sm text-price">{formatMMK(effectivePrice(p),lang)}</strong></span></Link>
+}
+export type Entry={row:Conversation;product:ProductRef|null;draft:string};
 type ProductRef = { id: string; name: string };
 type ThreadProps = {
   staff?: StaffScope | undefined;
   conversationId: string;
   side: ChatSide;
   shopId: string;
-  product?: ProductRef | null;
+  product?: ProductRef | null; draft?:string;
   onRead?: (timestamp: string) => void;
 };
 
@@ -138,7 +148,7 @@ function Thread({
   scope,
   token,
   conversationId,
-  product,
+  product, draft,
   onRead,
 }: ThreadProps & { scope: ChatScope; token: string }) {
   const { t, lang } = useApp();
@@ -146,7 +156,7 @@ function Thread({
   const key = threadKey(scope, conversationId);
   const storageKey = `bm.chat.send:${JSON.stringify(key)}`;
   const [pending, setPending] = useState(() => getIntent(storageKey));
-  const [text, setText] = useState(() => pending?.draft ?? "");
+  const [text, setText] = useState(() => pending?.draft ?? draft ?? "");
   const [attach, setAttach] = useState(product ?? null);
   const [delivery, setDelivery] = useState<
     "idle" | "sending" | "sent" | "rejected" | "unconfirmed"
@@ -364,18 +374,7 @@ function Thread({
                 time={fmt(message.created_at)}
               >
                 {message.body}
-                {message.product_id && (
-                  <Link
-                    to="/p/$id"
-                    params={{ id: message.product_id }}
-                    className={cn(
-                      "mt-1 block text-xs underline",
-                      mine ? "text-primary-foreground/90" : "text-primary",
-                    )}
-                  >
-                    {t("chat.view_product")}
-                  </Link>
-                )}
+                {message.product_id && <ProductInquiry id={message.product_id}/>}
               </ShopBubble>{" "}
             </Fragment>
           );
@@ -390,9 +389,7 @@ function Thread({
       >
         {attach && !pending && (
           <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-primary-soft px-3 py-1.5 text-xs">
-            <span className="truncate">
-              {t("chat.about")}: <b>{attach.name}</b>
-            </span>
+            <ProductInquiry id={attach.id}/>
             <button
               type="button"
               className="min-h-8 min-w-8 text-muted-foreground"
@@ -475,7 +472,7 @@ type ShopChatProps = {
   shopId: string;
   shopName: string;
   ownerId?: string;
-  product?: ProductRef;
+  product?: ProductRef; orderNumber?: number;
   className?: string;
   iconOnly?: boolean;
   feedIcon?: boolean;
@@ -500,47 +497,31 @@ export function ChatWithShop(props: ShopChatProps) {
 
 function ShopChat({
   shopId,
-  shopName,
-  product,
-  className,
-  iconOnly,
-  feedIcon,
-  compactOnPhone,
-  autoOpen,
-  onAutoOpened,
-  returnPath,
-}: ShopChatProps) {
-  const { t, session } = useApp();
-  const [open, setOpen] = useState(false);
+  orderNumber, product, className, iconOnly, compactOnPhone, autoOpen, returnPath
+}:ShopChatProps){
+ const {session,t}=useApp();
+ const navigate=useNavigate();
+ const started=useRef(false);
+
   const here = useRouterState({ select: (state) => state.location.pathname });
   const returnTo = shopChatReturn(returnPath ?? here);
-  const signedIn = !!session;
-  useEffect(() => {
-    if (!autoOpen || !signedIn) return;
-    setOpen(true);
-    onAutoOpened?.();
-  }, [autoOpen, signedIn, onAutoOpened]);
-  const account = session?.user.id ?? "";
-  const conversation = useQuery({
-    queryKey: ["chat-conversation", account, shopId],
-    enabled: open && !!session,
-    staleTime: Infinity,
-    retry: false,
-    queryFn: () =>
-      getOrCreateConversation(
-        { account, side: "customer", shopId },
-        session!.access_token,
-        product?.id,
-        session!.user.email ?? null,
-      ),
-  });
-  const trigger = (
+  const [busy,setBusy]=useState(false);
+  const open=async()=>{
+   if(!session||started.current)return;
+   started.current=true;setBusy(true);
+   try {
+    const account=session.user.id;
+    const id=await getOrCreateConversation({account,side:"customer",shopId},session.access_token,product?.id,session.user.email??null);
+    const row=await customerThread(account,id,session.access_token);
+    if(row.shop_id!==shopId)throw Error();
+    const entry:Entry={row,product:product??null,draft:orderNumber?t("orders.number",{n:orderNumber})+" ":""};
+    await navigate({to:"/messages",replace:!!autoOpen,state:{entry} as never});
+   }catch{toast.error(t("common.error"));}finally{started.current=false;setBusy(false)}
+  };
+  useEffect(()=>{if(autoOpen&&session)void open()},[autoOpen,session?.user.id]);
+  const trigger=(
     <>
-      {feedIcon ? (
-        <ShoppingIcon name="chat" />
-      ) : (
-        <MessageCircle className={iconOnly ? "size-5" : "size-4"} />
-      )}
+      <ShoppingIcon name="chat"/>
       {!iconOnly &&
         (compactOnPhone ? (
           <>
@@ -553,18 +534,16 @@ function ShopChat({
     </>
   );
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      {session ? (
-        <SheetTrigger asChild>
+    session ? (
           <Button
-            variant="outline"
+            onClick={open} disabled={busy} type="button" variant="outline"
             size={iconOnly ? "icon" : "default"}
             aria-label={t("chat.with_shop")}
             className={cn("gap-2", className)}
           >
             {trigger}
           </Button>
-        </SheetTrigger>
+
       ) : (
         <Button
           asChild
@@ -577,36 +556,17 @@ function ShopChat({
             {trigger}
           </Link>
         </Button>
-      )}
-      <SheetContent side="right" className="flex min-h-0 w-full flex-col gap-0 p-0 sm:max-w-md">
-        <SheetHeader className="shrink-0 border-b p-4">
-          <SheetTitle>{shopName}</SheetTitle>
-        </SheetHeader>
-        {conversation.data ? (
-          <ChatThread
-            conversationId={conversation.data}
-            side="customer"
-            shopId={shopId}
-            product={product ?? null}
-          />
-        ) : conversation.isError ? (
-          <ErrorBox onRetry={() => void conversation.refetch()} />
-        ) : (
-          <p role="status" className="p-6 text-center text-sm text-muted-foreground">
-            {t("common.loading")}
-          </p>
-        )}
-      </SheetContent>
-    </Sheet>
+      )
   );
 }
 
 export function ChatInbox({
+  entry,
   staff,
   side,
   shopId,
 }: {
-  staff?: StaffScope;
+  staff?: StaffScope; entry?:Entry|undefined;
   side: ChatSide;
   shopId?: string;
 }) {
@@ -614,7 +574,7 @@ export function ChatInbox({
   if (!session || (side === "shop" && !shopId)) return null;
   const scope = { account: session.user.id, side, shopId: shopId ?? "" };
   return (
-    <Inbox
+    <Inbox entry={side==="customer"&&entry?.row.customer_id===scope.account?entry:undefined}
       staff={staff}
       key={JSON.stringify(inboxKey(scope))}
       scope={scope}
@@ -623,12 +583,12 @@ export function ChatInbox({
   );
 }
 
-function Inbox({
+function Inbox({entry,
   staff,
   scope,
   token,
 }: {
-  staff: StaffScope | undefined;
+  staff: StaffScope | undefined; entry:Entry|undefined;
   scope: ChatScope;
   token: string;
 }) {
@@ -637,7 +597,7 @@ function Inbox({
     : chatStatesKey(scope.account);
   const { t, lang } = useApp();
   const qc = useQueryClient();
-  const [selected, setSelected] = useState<Conversation | null>(null);
+  const [selected, setSelected] = useState<Conversation | null>(entry?.row??null);
   // Read markers this screen changed; they win over the polled row until it catches up.
   const [read, setRead] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
@@ -762,11 +722,11 @@ function Inbox({
     );
   if (list.newest.isError && !all.length)
     return <ErrorBox onRetry={() => void list.newest.refetch()} />;
-  if (!all.length)
+  if (!all.length && !current)
     return (
       <div className="surface grid place-items-center gap-3 p-10 text-center shadow-marketplace">
         <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
-          <MessagesSquare aria-hidden className="size-6" />
+          <ShoppingIcon name="chat"/>
         </span>
         <p className="text-sm text-muted-foreground">{t("chat.no_conversations")}</p>
       </div>
@@ -1061,6 +1021,7 @@ function Inbox({
             {menu(current)}
           </div>
           <ChatThread
+            {...(entry?.row.id===current.id?{product:entry.product,draft:entry.draft}:{})}
             conversationId={current.id}
             side={scope.side}
             staff={staff}
@@ -1071,7 +1032,7 @@ function Inbox({
       ) : (
         <div className="m-auto grid place-items-center gap-3 p-6 text-center">
           <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
-            <MessagesSquare aria-hidden className="size-6" />
+            <ShoppingIcon name="chat"/>
           </span>
           <p className="text-sm text-muted-foreground">{t("chat.pick")}</p>
         </div>
