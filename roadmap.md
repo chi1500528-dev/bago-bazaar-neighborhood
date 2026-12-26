@@ -126,7 +126,7 @@ Preserve existing fee/payment behavior and in-progress orders until changes are 
 - [ ] Finish the browser checks interrupted mid-run: Category Detail selected state after collapse, product return, old links, Search and Shop grids, Saved (signed-in, stubbed), merchant header, tablet/desktop screenshots of the new pages.
 - [ ] Real Android app and physical tablet check of the app-style layout in landscape — waits on the owner's device.
 - [ ] 11 of 13 Marketplace subcategories have no image; they show the neutral category icon until images are uploaded in Admin.
-- [ ] Unrelated: `merchant-shop-isolation` test "Closes 21:00" fails on the shop opening-hours field (not touched by this work).
+- [x] Opening-hours test reads the theme-aware dropdown; same 21:00 expectation, no opening-hours behaviour change.
 
 ## Support content and outstanding launch verification
 
@@ -162,12 +162,13 @@ No publishing, deployment, production transactions or database changes were perf
 - [ ] Outstanding browser checks from `18b5c3d`: Category Detail highlight/expand/Back/return from product, Saved search/removal/badge (signed in), Search and Shop Detail grids and Quick View, guest/customer/merchant Workspace visibility, wide Android-app tablet.
 - [x] Checkpoint 2: Product Detail, Cart (line counts, Clear all, summary) and Checkout / Guest Checkout (COD, KBZPay, WavePay shown; only COD orders). Checked as a guest at 390 and 1440 px in English; Myanmar, dark mode, other widths and signed-in Checkout still to check in a browser.
 - [ ] Checkpoint 3: Account layout, dedicated Notifications page (device-local read state), Address Book and separate Add/Edit Address view are built and covered by tests; not yet opened signed-in in a browser. `supabase/pending/notification-reads.sql` awaits owner review (not applied).
-- [ ] Checkpoint 4: example placeholders added so far on Checkout, Guest Checkout, Account edit and the address form. Still to audit: Login, Register, Reset Password, product and shop forms, POS/stock, Staff management, Admin content.
+- [x] Checkpoint 4: Checkout, Guest Checkout, Account and Address examples retained; remaining auth/product/shop/POS/stock/Staff/Admin useful examples audited in batch 2.
 
 ## Customer redesign batch 2 — approved
 
-- [ ] Checkpoint 1: Shops directory / Shop Detail / Search and Filter; Shop Detail keeps five tabs with Shops active; follower counts omitted, SQL review only.
-- [ ] Checkpoint 2: customer Orders / Order Detail, no Preparing status or new transition; legacy compatibility preserved.
-- [ ] Checkpoint 3: Messages and Authentication, workspace parity preserved.
-- [ ] Checkpoint 4: full Myanmar dates and remaining bilingual examples.
-- [ ] Checkpoint 5: previous and new browser verification, responsive previews and final tests; physical Android not available.
+- [x] Checkpoint 1: Shops directory / Shop Detail / Search and Filter; Shop Detail keeps five tabs with Shops active; follower counts omitted, SQL review only.
+- [x] Checkpoint 2: customer Orders / Order Detail, no Preparing status or new transition; legacy compatibility preserved.
+- [x] Checkpoint 3: Messages and Authentication, workspace parity preserved.
+- [x] Checkpoint 4: full Myanmar dates and remaining bilingual examples.
+- [x] Checkpoint 5: available browser checks and 365-test run; detailed verified/unverified report in docs/reviews/customer-batch2.md.
+- [ ] Physical Android/keyboard verification: no Android runtime, SDK or device here. Owner-device check needed; not passed.

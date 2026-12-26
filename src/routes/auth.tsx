@@ -285,7 +285,7 @@ function PasswordInput({
     <div className="relative">
       <Input
         id={id}
-        placeholder={t(autoComplete === "current-password" ? "ph.password" : "ph.new_password")}
+        placeholder={t(id === "uc" || id === "fc" ? "ph.confirm" : autoComplete === "current-password" ? "ph.password" : "ph.new_password")}
         type={show ? "text" : "password"}
         autoComplete={autoComplete}
         value={value}
@@ -470,6 +470,7 @@ function SignUp() {
         <Label htmlFor="n">{t("auth.name")}</Label>
         <Input
           id="n"
+          placeholder={t("ph.name")}
           className="h-11"
           autoComplete="name"
           value={f.name}
