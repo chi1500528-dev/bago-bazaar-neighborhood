@@ -14,7 +14,7 @@ import { CatalogLoading } from "./catalog-loading";
 import { RequireAuth } from "./shell";
 const api = getRouteApi("/");
 function DirectoryFilter() {
-  const { pick } = useApp(),
+  const { t,pick } = useApp(),
     s = api.useSearch(),
     navigate = api.useNavigate();
   const cats = useQuery(categoriesQuery),
