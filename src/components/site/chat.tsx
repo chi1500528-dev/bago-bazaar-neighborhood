@@ -1,3 +1,4 @@
+import {useChanges,useClears,ConversationActions,MessageActions} from "./chat-actions";
 import { bagoDay, fullDate, shortTime, relativeDay } from "@/lib/domain/dates";
 import { useDeskLayout } from "@/hooks/use-media-query";
 import { ShopAvatar } from "./shop-identity";
@@ -180,7 +181,9 @@ function Thread({
         : getMessagePage(token, conversationId, request, signal),
     POLL,
   );
-  const rows = mergeChatRows(messageCursor, history.records, confirmed);
+  const loaded=mergeChatRows(messageCursor,confirmed,history.records);
+  const changes=useChanges(scope.account,conversationId,loaded);
+  const rows=loaded.filter(x=>!changes.data?.items[x.id]?.hidden&&(!changes.data?.cleared||compareTime(x.created_at,changes.data.cleared)>0));
   const latest = rows[0];
   const oldestId = rows.at(-1)?.id;
   const lastTimestamp = latest?.created_at;
@@ -373,8 +376,9 @@ function Thread({
                 at={message.created_at}
                 time={fmt(message.created_at)}
               >
-                {message.body}
+                <MessageActions c={conversationId} message={message} mine={mine} change={changes.data?.items[message.id]}>
                 {message.product_id && <ProductInquiry id={message.product_id}/>}
+                </MessageActions>
               </ShopBubble>{" "}
             </Fragment>
           );
@@ -641,7 +645,8 @@ function Inbox({entry,
     refetchInterval: POLL * 4,
     retry: false,
   });
-  const all = mergeChatRows(conversationCursor, kept.data ?? [], list.records);
+  const clears=useClears(scope.account);
+  const all = mergeChatRows(conversationCursor, kept.data ?? [], list.records).filter(x=>!clears.data?.[x.id]||compareTime(x.last_message_at,clears.data[x.id]!)>0);
   const current = all.find((row) => row.id === selected?.id) ?? selected;
   const selectedId = current?.id ?? null;
   useLayoutEffect(() => {
@@ -830,6 +835,7 @@ function Inbox({entry,
               {t(archived ? "chat.unarchive" : "chat.archive")}
             </DropdownMenuItem>
           )}
+          <ConversationActions id={row.id} staff={!!staff} close={()=>{if(current?.id===row.id)setSelected(null)}}/>
         </DropdownMenuContent>
       </DropdownMenu>
     );
