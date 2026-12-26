@@ -212,6 +212,9 @@ function ProductPage() {
         </div>
       </div>
       <StickyActionBar>
+        <span className="min-w-0 flex-1 wrap-anywhere text-base font-bold tabular-nums text-price sm:text-lg">
+          {formatMMK(effectivePrice(p) * (out ? 1 : qty), lang)}
+        </span>
         <ChatWithShop
           iconOnly
           shopId={p.shops.id}
@@ -219,11 +222,8 @@ function ProductPage() {
           product={{ id: p.id, name: p.name }}
           className="size-11 shrink-0 text-primary"
         />
-        <span className="min-w-0 flex-1 truncate text-base font-bold tabular-nums text-price sm:text-lg">
-          {formatMMK(effectivePrice(p) * (out ? 1 : qty), lang)}
-        </span>
         <Button
-          className="h-11 min-w-0 max-w-[55%] shrink rounded-full px-5 text-sm font-bold"
+          className="h-11 min-w-0 max-w-[50%] shrink rounded-full px-3 text-sm font-bold"
           disabled={out}
           onClick={() => add(p, qty)}
         >

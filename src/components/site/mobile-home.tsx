@@ -1,11 +1,9 @@
 import { CatalogLoading } from "@/components/site/catalog-loading";
-import { useLayoutEffect, useRef } from "react";
-import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useApp } from "@/lib/app-state";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorBox } from "./bits";
-import { ProductQuickView } from "./product-quick-view";
 import { WishlistContent } from "./wishlist-content";
 import { RequireAuth } from "./shell";
 import { HomeBanner } from "./home-banner";
@@ -174,73 +172,22 @@ export function DesktopHome(props: Search) {
 }
 function HomeFeed({
   tab = "discover",
-  view,
-  shop,
   category,
   sub,
   desktop,
 }: Search & { desktop: boolean }) {
   const { session } = useApp();
   const navigate = useNavigate();
-  const router = useRouter();
-  const pushed = useRouterState({
-    select: (s) => (s.location.state as { quickView?: boolean }).quickView,
-  });
-  const search = tab === "discover" ? {} : { tab };
-  // The router can have an older restored offset after a reload. Preserve the
-  // actual viewport and strips from this tap, including a zero scroll position.
-  const feed = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLElement | null>(null);
-  const position = useRef<{
-    tab: Tab;
-    user?: string | undefined;
-    y: number;
-    strips: [HTMLElement, number][];
-  } | null>(null);
-  useLayoutEffect(() => {
-    if (view || !position.current) return;
-    const snapshot = position.current;
-    if (snapshot.tab !== tab || snapshot.user !== session?.user.id) {
-      position.current = null;
-      return;
-    }
-    const frame = requestAnimationFrame(() => {
-      if (desktop) trigger.current?.focus({ preventScroll: true });
-      window.scrollTo({ top: snapshot.y, behavior: "instant" });
-      for (const [el, x] of snapshot.strips) if (el.isConnected) el.scrollLeft = x;
-      position.current = null;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [view, tab, session?.user.id, desktop]);
-  const open: Open = (p) => {
-    if (desktop && document.activeElement instanceof HTMLElement)
-      trigger.current = document.activeElement;
-    position.current = {
-      tab,
-      user: session?.user.id,
-      y: window.scrollY,
-      strips: Array.from(
-        feed.current?.querySelectorAll<HTMLElement>("[data-scroll-restoration-id]") ?? [],
-        (el) => [el, el.scrollLeft],
-      ),
-    };
-    void navigate({
-      to: "/",
-      search: { ...search, view: p.id, shop: p.shop_id },
-      state: { quickView: true } as never,
-      resetScroll: false,
-    });
-  };
+  const open: Open = p => void navigate({to:"/p/$id",params:{id:p.id}});
   if (isDirectoryTab(tab)) return <div className="py-3"><ShopDirectory /></div>;
   const content =
     tab === "discover" ? null : tab === "saved" ? (
-      <WishlistContent onOpen={open} />
+      <WishlistContent />
     ) : (
       <ShopList desktop={desktop} tab={tab} open={open} />
     );
   return (
     <div
-      ref={feed}
       className={
         desktop
           ? "hidden min-w-0 grid-cols-1 gap-5 md:grid"
@@ -256,16 +203,6 @@ function HomeFeed({
         </div>
       )}
       {desktop && tab === "discover" && <DesktopPromotions />}
-      <ProductQuickView
-        home={!desktop}
-        id={view}
-        shopId={shop ?? ""}
-        onClose={() =>
-          pushed
-            ? router.history.back()
-            : navigate({ to: "/", search, replace: true, resetScroll: false })
-        }
-      />
     </div>
   );
 }
