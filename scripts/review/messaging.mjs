@@ -6,6 +6,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createClient } from "@supabase/supabase-js";
 
+import { checkStorage, options } from "./storage.mjs";
+
 const api = "http://127.0.0.1:54321";
 const env = { PATH: "/usr/bin:/bin", LANG: "C.UTF-8" };
 let stage = "isolation";
@@ -148,7 +150,9 @@ async function main() {
   assert.deepEqual(await read(owner, legacy), [{ body: "Legacy" }]);
   console.log("PASS local Auth, two shops and pre-migration text");
 
+  await success(admin.storage.createBucket("chat-private", options));
   apply("pending/chat-controls.sql");
+  sql("update bm_chat.capacity set budget=134217728,reviewed_at=now()");
   stage = "RLS and Staff";
   const act = (person, op, m = null, thread = c) =>
     person.db.rpc("chat_action_v1", { op, c: thread, m, txt: "Edited", ids: m ? [m] : [] });
@@ -247,6 +251,18 @@ async function main() {
       ["-v", "error", "-f", "lavfi", "-i", source, ...options.split(" "), "pipe:1"],
       { env },
     );
+    if (index === 0) {
+      // Disposable stack only. Force the message insert to fail after Storage succeeds.
+      const rejected = randomUUID();
+      sql(
+        `alter table public.messages add constraint synthetic_failure check (id <> '${rejected}')`,
+      );
+      assert.equal((await media(from, rejected, type, bytes)).status, 503);
+      assert.equal(sql("select count(*) from bm_chat.uploads"), "0");
+      assert.equal(sql("select count(*) from storage.objects where bucket_id='chat-private'"), "0");
+      sql("alter table public.messages drop constraint synthetic_failure");
+      await sleep(3600);
+    }
     assert.equal((await media(from, m, type, bytes)).status, 201);
     const res = await media(to, m);
     assert.equal(res.status, 200);
@@ -282,7 +298,14 @@ async function main() {
   await success(act(owner, "hide", photo));
   assert.equal((await media(owner, photo)).status, 400);
   assert.equal((await media(customer, photo)).status, 200);
+  await success(act(customer, "report", video));
   await success(act(owner, "unsend", video));
+  stage = "private Storage permissions and byte recovery";
+  await checkStorage(
+    admin.storage,
+    [client().storage, customer.db.storage, owner.db.storage, other.db.storage],
+    sql,
+  );
   assert.equal((await media(customer, video)).status, 400);
   await success(act(customer, "clear"));
   assert.ok((await success(act(customer, "clears"))).before[c]);

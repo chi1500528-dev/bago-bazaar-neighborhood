@@ -159,7 +159,60 @@ async function normalize(bytes: Buffer, mime: string) {
     });
     child.stdin.end(bytes);
   });
-  return { kind, content: out.toString("base64") };
+  return { kind, content: out };
+}
+
+const hash = async (data: Buffer) =>
+  Buffer.from(await crypto.subtle.digest("SHA-256", new Uint8Array(data))).toString("hex");
+
+const bucket = () => supabaseAdmin.storage.from("chat-private");
+type Call = (op: string, extra?: Record<string, unknown>) => Promise<unknown>;
+
+// A timeout is ambiguous. Lock the attempt before compensating. Only the
+// uncommitted random ticket can be cleaned, never a previously sent object.
+// Failed compensation remains in the private ledger and consumes capacity.
+async function compensate(call: Call, token: string) {
+  const status = await call("abort", { token });
+  if (status === "committed") return true;
+  if (status === "absent") await call("released", { token });
+  if (status === "cleanup") {
+    const { error } = await bucket().remove(["v1/" + token]);
+    if (!error) await call("released", { token });
+  }
+  return false;
+}
+
+async function storeMedia(
+  call: Call,
+  file: Awaited<ReturnType<typeof normalize>>,
+  digest: string,
+  signal: AbortSignal,
+) {
+  const { kind, content } = file;
+  const result = (await call("reserve", {
+    kind,
+    digest,
+    byte_count: content.length,
+    sha: await hash(content),
+  })) as { limited?: boolean; committed?: boolean; ticket?: string };
+  if (result.limited) return reject(507);
+  if (!result.committed) {
+    const token = z.string().uuid().parse(result.ticket);
+    try {
+      if (signal.aborted) throw Error();
+      const { error } = await bucket().upload("v1/" + token, new Uint8Array(content), {
+        contentType: kind,
+        cacheControl: "0",
+        upsert: false,
+        metadata: { attempt: token },
+      });
+      if (error || signal.aborted) throw Error();
+      if ((await call("commit", { token })) !== true) throw Error();
+    } catch {
+      if (!(await compensate(call, token))) return reject(503);
+    }
+  }
+  return new Response(null, { status: 201, headers });
 }
 export async function mediaRequest(req: Request) {
   const auth = req.headers.get("authorization");
@@ -183,8 +236,12 @@ export async function mediaRequest(req: Request) {
       return r.data;
     }
     if (req.method === "GET") {
-      const file = (await call("read")) as { type: string; data: string };
-      return new Response(new Uint8Array(Buffer.from(file.data, "base64")), {
+      const file = (await call("read")) as { type: string; key: string; size: number; sha: string };
+      const stored = await bucket().download(file.key);
+      if (stored.error || stored.data.size !== file.size) return reject(503);
+      const bytes = Buffer.from(await stored.data.arrayBuffer());
+      if ((await hash(bytes)) !== file.sha) return reject(503);
+      return new Response(new Uint8Array(bytes), {
         headers: { ...headers, "Content-Type": file.type },
       });
     }
@@ -201,13 +258,10 @@ export async function mediaRequest(req: Request) {
     if (busy) return reject(429);
     busy = true;
     try {
-      const digest = Buffer.from(
-        await crypto.subtle.digest("SHA-256", new Uint8Array(data)),
-      ).toString("hex");
+      const digest = await hash(data);
       const file = await normalize(data, mime);
       if (req.signal.aborted) return reject(409);
-      await call("write", { ...file, digest });
-      return new Response(null, { status: 201, headers });
+      return await storeMedia(call, file, digest, req.signal);
     } finally {
       busy = false;
     }

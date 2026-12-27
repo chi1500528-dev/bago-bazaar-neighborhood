@@ -25,6 +25,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /scripts/review/messaging.mjs
+            /scripts/review/storage.mjs
             /src/lib/chat-media.server.ts
             /src/integrations/supabase/client.server.ts
             /supabase/migrations/

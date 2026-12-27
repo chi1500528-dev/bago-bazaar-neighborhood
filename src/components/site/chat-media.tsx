@@ -238,6 +238,7 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
         refresh();
         toast.success(t("chat.sent"));
       } else {
+        if (x.status === 507) toast.error(t("chat.mediaLimit"));
         fail(true);
       }
     };
