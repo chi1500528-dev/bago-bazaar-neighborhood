@@ -8,20 +8,29 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogTrigger, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 function Player({ url, type }: { url: string; type: string }) {
-  const { lang } = useApp();
+  const { t } = useApp();
   const [seconds, duration] = useState(0);
   if (type.startsWith("image"))
     return (
-      <a href={url} target="_blank" rel="noreferrer">
-        <img
-          className="max-h-44 max-w-full rounded-xl object-contain"
-          alt={lang === "my" ? "ဓာတ်ပုံ" : "Photo"}
-          src={url}
-        />
-      </a>
+      <Dialog>
+        <DialogTrigger asChild>
+          <button type="button" aria-label={t("chat.ui_view_photo")}>
+            <img
+              className="max-h-44 max-w-full rounded-xl object-contain"
+              alt={t("chat.ui_photo")}
+              src={url}
+            />
+          </button>
+        </DialogTrigger>
+        <DialogContent aria-describedby={undefined} className="max-w-[94vw] sm:max-w-3xl">
+          <DialogTitle className="sr-only">{t("chat.ui_photo")}</DialogTitle>
+          <img src={url} alt={t("chat.ui_photo")} className="w-full max-h-[80dvh] object-contain" />
+        </DialogContent>
+      </Dialog>
     );
   const Tag = type.startsWith("audio") ? "audio" : "video";
   return (
@@ -30,7 +39,7 @@ function Player({ url, type }: { url: string; type: string }) {
         src={url}
         controls
         preload="metadata"
-        className="max-h-44 w-full min-w-0"
+        className="max-h-44 w-full min-w-0 max-w-full"
         onLoadedMetadata={(e) => duration(e.currentTarget.duration)}
       />
       {Number.isFinite(seconds) && seconds > 0 && (
@@ -61,8 +70,7 @@ export function Attachment({
   mime: string;
   token: string;
 }) {
-  const { lang, t } = useApp(),
-    my = lang === "my";
+  const { t } = useApp();
   const [blob, set] = useState<Blob>(),
     [busy, loading] = useState(false);
   async function load() {
@@ -87,22 +95,15 @@ export function Attachment({
       {busy
         ? t("common.loading")
         : mime.startsWith("image")
-          ? my
-            ? "ဓာတ်ပုံကြည့်ရန်"
-            : "View photo"
+          ? t("chat.ui_view_photo")
           : mime.startsWith("audio")
-            ? my
-              ? "အသံဖွင့်ရန်"
-              : "Load voice message"
-            : my
-              ? "ဗီဒီယိုကြည့်ရန်"
-              : "Load video"}
+            ? t("chat.ui_load_voice_message")
+            : t("chat.ui_load_video")}
     </button>
   );
 }
 export function useMediaComposer(c: string, token: string, disabled: boolean, refresh: () => void) {
-  const { lang, t } = useApp(),
-    my = lang === "my";
+  const { t } = useApp();
   const [item, set] = useState<{ blob: Blob; id: string }>(),
     [progress, setProgress] = useState<number>(),
     [elapsed, tick] = useState<number>(),
@@ -124,7 +125,11 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
     if (rec.current) rec.current.onstop = null;
     stop();
     rec.current = null;
-    xhr.current?.abort();
+    if (xhr.current) {
+      xhr.current.onloadend = null;
+      xhr.current.abort();
+      xhr.current = null;
+    }
     tick(undefined);
     set(undefined);
     fail(false);
@@ -141,7 +146,7 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
   }, []);
   const add = (blob: Blob) => {
     if (!blob.size || blob.size > 8 * 1024 * 1024) {
-      toast.error(my ? "ဖိုင်အရွယ်အစား 8 MB အထိသာ" : "Choose a file up to 8 MB");
+      toast.error(t("chat.ui_choose_a_file_up"));
       return;
     }
     set({ blob, id: crypto.randomUUID() });
@@ -177,11 +182,7 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
       rec.current = null;
-      toast.error(
-        my
-          ? "အသံဖမ်း၍မရပါ။ မိုက်ခရိုဖုန်း ခွင့်ပြုချက်ကို စစ်ပါ။"
-          : "Recording unavailable. Check microphone access or send text.",
-      );
+      toast.error(t("chat.ui_recording_unavailable_check_microphone"));
     }
   };
   const send = () => {
@@ -191,6 +192,7 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
     setProgress(0);
     fail(false);
     x.open("POST", "/api/chat-media");
+    x.setRequestHeader("Content-Type", item.blob.type.split(";")[0] || "application/octet-stream");
     x.setRequestHeader("Authorization", "Bearer " + token);
     x.setRequestHeader("X-Thread", c);
     x.setRequestHeader("X-Message", item.id);
@@ -206,7 +208,7 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
         set(undefined);
         refresh();
         toast.success(t("chat.sent"));
-      } else if (x.status !== 0 || item) {
+      } else {
         fail(true);
       }
     };
@@ -231,7 +233,7 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
           {item && <Preview blob={item.blob} />}
           {recording && (
             <span role="status" className="text-destructive">
-              {my ? "အသံဖမ်းနေသည်" : "Recording"} {elapsed}s
+              {t("chat.ui_recording")} {elapsed}s
             </span>
           )}
           {busy && <progress className="block w-full" max={100} value={progress} />}
@@ -268,7 +270,7 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
             type="button"
             disabled={disabled || !!item || recording}
             className="grid size-11 shrink-0 place-items-center rounded-full text-primary"
-            aria-label={my ? "တွဲရန်" : "Attach"}
+            aria-label={t("chat.ui_attach")}
           >
             <Plus />
           </DropdownMenuTrigger>
@@ -278,11 +280,11 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
               onSelect={() => choose("image/jpeg,image/png,image/webp")}
             >
               <Image />
-              {my ? "ဓာတ်ပုံ" : "Photo"}
+              {t("chat.ui_photo")}
             </DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={() => choose("video/mp4,video/webm")}>
               <Video />
-              {my ? "ဗီဒီယို" : "Video"} · 20s
+              {t("chat.ui_video")} · 20s
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -292,7 +294,7 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
       <button
         type="button"
         className="grid size-11 shrink-0 place-items-center rounded-full text-primary"
-        aria-label={recording ? (my ? "ရပ်ရန်" : "Stop") : my ? "အသံဖမ်းရန်" : "Record voice"}
+        aria-label={recording ? t("chat.ui_stop") : t("chat.ui_record_voice")}
         disabled={disabled || !!item}
         onClick={recording ? stop : record}
       >

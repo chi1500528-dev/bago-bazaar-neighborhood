@@ -1,4 +1,4 @@
-import {execFileSync} from 'node:child_process';
+import { execFileSync } from "node:child_process";
 import { it, expect, vi } from "vitest";
 import { validInput, mediaRequest } from "@/lib/chat-media.server";
 const auth = vi.hoisted(() => vi.fn());
@@ -40,18 +40,44 @@ it("never commits bytes for missing authentication, rejected membership or inval
 
 const ff = process.env["CHAT_FFMPEG"];
 it.skipIf(!ff).each([
- ["image/jpeg","color=green:s=128x128","mjpeg","image2pipe","image/jpeg"],
- ["video/webm","color=red:s=128x128","libvpx","webm","video/mp4"],
- ["audio/webm","anullsrc=r=24000:cl=mono","libopus","webm","audio/mp4"]
-])("transcodes synthetic %s and returns only confirmed uploads",async(mime,input,codec,format,output)=>{
- const bytes=execFileSync(ff!,["-v","error","-f","lavfi","-i",input,"-t","0.3","-codec",codec,"-f",format,"pipe:1"]);
- auth.mockResolvedValue({data:{user:{id:crypto.randomUUID()}}});
- rpc.mockResolvedValue({data:true});
- const headers=req().headers;headers.set("content-type",mime);
- const response=await mediaRequest(new Request("http://localhost/api/chat-media",{method:"POST",headers,body:new Uint8Array(bytes)}));
- expect(response.status).toBe(201);
- const payload=rpc.mock.calls.at(-1)![1];
- expect(payload.op).toBe("write");
- expect(payload.kind).toBe(output);
- execFileSync(ff!,["-v","error","-xerror","-i","pipe:0","-f","null","-"],{input:Buffer.from(payload.content,"base64")});
-});
+  ["image/jpeg", "color=green:s=128x128", "mjpeg", "image2pipe", "image/jpeg"],
+  ["video/webm", "color=red:s=128x128", "libvpx", "webm", "video/mp4"],
+  ["audio/webm", "anullsrc=r=24000:cl=mono", "libopus", "webm", "audio/mp4"],
+])(
+  "transcodes synthetic %s and returns only confirmed uploads",
+  async (mime, input, codec, format, output) => {
+    const bytes = execFileSync(ff!, [
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      input,
+      "-t",
+      "0.3",
+      "-codec",
+      codec,
+      "-f",
+      format,
+      "pipe:1",
+    ]);
+    auth.mockResolvedValue({ data: { user: { id: crypto.randomUUID() } } });
+    rpc.mockResolvedValue({ data: true });
+    const headers = req().headers;
+    headers.set("content-type", mime);
+    const response = await mediaRequest(
+      new Request("http://localhost/api/chat-media", {
+        method: "POST",
+        headers,
+        body: new Uint8Array(bytes),
+      }),
+    );
+    expect(response.status).toBe(201);
+    const payload = rpc.mock.calls.at(-1)![1];
+    expect(payload.op).toBe("write");
+    expect(payload.kind).toBe(output);
+    execFileSync(ff!, ["-v", "error", "-xerror", "-i", "pipe:0", "-f", "null", "-"], {
+      input: Buffer.from(payload.content, "base64"),
+    });
+  },
+);

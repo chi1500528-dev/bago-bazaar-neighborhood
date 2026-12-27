@@ -29,6 +29,8 @@ export function useChanges(account: string, c: string, rows: Message[]) {
   return useQuery({
     queryKey: ["chat-controls", account, c, ids],
     enabled: !!ids.length,
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === account && query.queryKey[2] === c ? previous : undefined,
     retry: false,
     refetchInterval: 4000,
     queryFn: async () => {
@@ -37,6 +39,7 @@ export function useChanges(account: string, c: string, rows: Message[]) {
         pages.push(await rpc<State>("state", { c, ids: ids.slice(i, i + 500) }));
       return {
         ...pages[0]!,
+        checked: new Set(ids),
         items: Object.assign({} as Record<string, Change>, ...pages.map((x) => x.items)) as Record<
           string,
           Change
@@ -48,7 +51,8 @@ export function useChanges(account: string, c: string, rows: Message[]) {
 export function useClears(account: string) {
   return useQuery({
     queryKey: ["chat-controls", account, "clears"],
-    queryFn: () => rpc<Record<string, string>>("clears", {}),
+    queryFn: () =>
+      rpc<{ before?: Record<string, string>; masked?: Record<string, string> }>("clears", {}),
     retry: false,
     refetchInterval: 16000,
   });
@@ -80,8 +84,7 @@ export function ConversationActions({
   close: () => void;
   staff: boolean;
 }) {
-  const { lang, session } = useApp(),
-    my = lang === "my",
+  const { t, session } = useApp(),
     act = useAction(id);
   const state = useQuery({
     queryKey: ["chat-controls", session?.user.id, id, "flags"],
@@ -95,34 +98,22 @@ export function ConversationActions({
       {!staff && (
         <DropdownMenuItem
           onSelect={() => {
-            if (
-              confirm(
-                my
-                  ? "ဤစကားဝိုင်းအတွက် စာပို့ခွင့်ကို ပြောင်းမည်လား။"
-                  : "Change blocking for both sides of this conversation?",
-              )
-            )
+            if (confirm(t("chat.ui_change_blocking_for_both")))
               void act(blocked ? "unblock" : "block");
           }}
         >
-          {blocked ? (my ? "ပိတ်ထားခြင်းဖြုတ်ရန်" : "Unblock") : my ? "ပိတ်ရန်" : "Block"}
+          {blocked ? t("chat.ui_unblock") : t("chat.ui_block")}
         </DropdownMenuItem>
       )}
       <DropdownMenuItem
         onSelect={() => {
-          if (
-            confirm(
-              my
-                ? "သင့်ဘက်မှသာ ယခင်စာများ ဖျက်မည်။ အခြားသူ၏စာများနှင့် အော်ဒါများ မပြောင်းပါ။"
-                : "Hide this conversation and past messages for you only? Others and orders are unaffected.",
-            )
-          )
+          if (confirm(t("chat.ui_hide_this_conversation_and")))
             void act("clear").then((ok) => {
               if (ok) close();
             });
         }}
       >
-        {my ? "စကားဝိုင်းဖျက်ရန်" : "Delete conversation"}
+        {t("chat.ui_delete_conversation")}
       </DropdownMenuItem>
     </>
   );
@@ -142,9 +133,8 @@ export function MessageActions({
 }) {
   const [open, set] = useState(false),
     timer = useRef<number | undefined>(undefined),
-    { t, lang } = useApp(),
-    act = useAction(c),
-    my = lang === "my";
+    { t } = useApp(),
+    act = useAction(c);
   const cancel = () => clearTimeout(timer.current),
     id = message.id;
   const recent = mine && !change?.removed && Date.now() - Date.parse(message.created_at) < 900000;
@@ -164,13 +154,13 @@ export function MessageActions({
     >
       <DropdownMenu open={open} onOpenChange={set}>
         <DropdownMenuTrigger
-          className="float-right ml-1 inline-grid size-8 place-items-center rounded-full focus-visible:ring"
-          aria-label={t("chat.actions")}
+          className="float-right ml-1 inline-grid size-9 place-items-center rounded-full focus-visible:ring"
+          aria-label={t("chat.ui_message_actions")}
         >
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="max-h-[60dvh] overflow-auto [&_[role=menuitem]]:min-h-11">
-          {!change?.removed && (
+          {!change?.removed && !change?.mime && (
             <DropdownMenuItem
               onSelect={() =>
                 void navigator.clipboard
@@ -178,63 +168,55 @@ export function MessageActions({
                   .catch(() => toast.error(t("chat.action_failed")))
               }
             >
-              {my ? "ကူးယူရန်" : "Copy"}
+              {t("chat.ui_copy")}
             </DropdownMenuItem>
           )}
           {recent && !change?.mime && (
             <DropdownMenuItem
               onSelect={() => {
-                const text = prompt(my ? "စာပြင်ရန်" : "Edit message", body);
+                const text = prompt(t("chat.ui_edit_message"), body);
                 if (text?.trim()) void act("edit", id, text);
               }}
             >
-              {my ? "ပြင်ရန်" : "Edit"}
+              {t("chat.ui_edit")}
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
             onSelect={() => {
-              if (confirm(my ? "သင့်ဘက်မှသာ ဖျက်မည်လား။" : "Hide just for you?"))
-                void act("hide", id);
+              if (confirm(t("chat.ui_hide_just_for_you"))) void act("hide", id);
             }}
           >
-            {my ? "သင့်ဘက်မှ ဖျက်ရန်" : "Delete for me"}
+            {t("chat.ui_delete_for_me")}
           </DropdownMenuItem>
           {recent && (
             <DropdownMenuItem
               onSelect={() => {
-                if (
-                  confirm(my ? "နှစ်ဖက်စလုံးမှ ဖျက်မည်လား။" : "Remove this message for everyone?")
-                )
-                  void act("unsend", id);
+                if (confirm(t("chat.ui_remove_this_message_for"))) void act("unsend", id);
               }}
             >
-              {my ? "ပြန်ရုပ်သိမ်းရန်" : "Unsend"}
+              {t("chat.ui_unsend")}
             </DropdownMenuItem>
           )}
           {!mine && (
             <DropdownMenuItem
               onSelect={() => {
-                if (confirm(my ? "ဤစာကို တိုင်ကြားမည်လား။" : "Report this message for review?"))
+                if (confirm(t("chat.ui_report_this_message_for")))
                   void act("report", id).then((ok) => {
-                    if (ok) toast.success(my ? "တိုင်ကြားပြီး" : "Reported");
+                    if (ok) toast.success(t("chat.ui_reported"));
                   });
               }}
             >
-              {my ? "တိုင်ကြားရန်" : "Report"}
+              {t("chat.ui_report")}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
       {change?.removed ? (
-        my ? (
-          "စာကို ပြန်ရုပ်သိမ်းပြီး"
-        ) : (
-          "Message removed"
-        )
+        t("chat.ui_message_removed")
       ) : (
         <>
-          {body}
-          {change?.edited && <small className="ml-2">{my ? "ပြင်ပြီး" : "Edited"}</small>}
+          {!change?.mime && body}
+          {change?.edited && <small className="ml-2">{t("chat.ui_edited")}</small>}
           {children}
         </>
       )}

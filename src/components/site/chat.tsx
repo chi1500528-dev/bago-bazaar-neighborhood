@@ -78,11 +78,7 @@ function ProductInquiry({ id }: { id: string }) {
   if (!p)
     return (
       <span className="block text-xs">
-        {product.isPending
-          ? t("common.loading")
-          : lang === "my"
-            ? "ပစ္စည်း မရနိုင်ပါ"
-            : "Product unavailable"}
+        {product.isPending ? t("common.loading") : t("chat.ui_product_unavailable")}
       </span>
     );
   return (
@@ -206,12 +202,15 @@ function Thread({
   );
   const loaded = mergeChatRows(messageCursor, confirmed, history.records);
   const changes = useChanges(scope.account, conversationId, loaded);
-  const rows = loaded.filter(
+  const rows = (changes.data ? loaded : confirmed).filter(
     (x) =>
+      (!changes.isPlaceholderData ||
+        changes.data?.checked.has(x.id) ||
+        confirmed.some((sent) => sent.id === x.id)) &&
       !changes.data?.items[x.id]?.hidden &&
       (!changes.data?.cleared || compareTime(x.created_at, changes.data.cleared) > 0),
   );
-  const latest = rows[0];
+  const latest = loaded[0];
   const oldestId = rows.at(-1)?.id;
   const lastTimestamp = latest?.created_at;
   const lastId = latest?.id;
@@ -233,6 +232,7 @@ function Thread({
   useLayoutEffect(() => {
     const box = scrollBox.current;
     if (!box) return;
+    if (changes.isPlaceholderData && anchor.current) return;
     const saved = anchor.current;
     anchor.current = null;
     if (saved) {
@@ -244,7 +244,7 @@ function Thread({
       box.scrollTop = box.scrollHeight;
     }
     measure();
-  }, [lastId, oldestId, history.hasOlder, delivery]);
+  }, [lastId, oldestId, history.hasOlder, delivery, changes.isPlaceholderData, rows.length]);
 
   useEffect(() => {
     if (
@@ -382,7 +382,8 @@ function Thread({
           </p>
         )}
         {history.newest.isError && <ErrorBox onRetry={() => void history.newest.refetch()} />}
-        {history.newest.isSuccess && !rows.length && (
+        {changes.isError && <ErrorBox onRetry={() => void changes.refetch()} />}
+        {history.newest.isSuccess && (!loaded.length || !!changes.data) && !rows.length && (
           <p className="py-8 text-center text-sm text-muted-foreground">{t("chat.empty")}</p>
         )}
         {history.hasOlder && (
@@ -594,7 +595,7 @@ function ShopChat({
       const row = await customerThread(account, id, session.access_token);
       if (row.shop_id !== shopId) throw Error();
       const entry: Entry = {
-        row,
+        row: { ...row, last_message: null, customer_name: null },
         product: product ?? null,
         draft: orderNumber ? t("orders.number", { n: orderNumber }) + " " : "",
       };
@@ -736,9 +737,17 @@ function Inbox({
     retry: false,
   });
   const clears = useClears(scope.account);
-  const all = mergeChatRows(conversationCursor, kept.data ?? [], list.records).filter(
-    (x) => !clears.data?.[x.id] || compareTime(x.last_message_at, clears.data[x.id]!) > 0,
-  );
+  const all = (clears.data ? mergeChatRows(conversationCursor, kept.data ?? [], list.records) : [])
+    .filter(
+      (x) =>
+        !clears.data?.before?.[x.id] ||
+        compareTime(x.last_message_at, clears.data.before[x.id]!) > 0,
+    )
+    .map((x) =>
+      clears.data?.masked?.[x.id] && compareTime(x.last_message_at, clears.data.masked[x.id]!) === 0
+        ? { ...x, last_message: null }
+        : x,
+    );
   const current = all.find((row) => row.id === selected?.id) ?? selected;
   const selectedId = current?.id ?? null;
   useLayoutEffect(() => {
@@ -811,7 +820,8 @@ function Inbox({
     const marker = read[row.id];
     return isUnread(marker ? { ...row, [readField(scope.side)]: marker } : row, scope.side);
   };
-  if (list.newest.isPending)
+  if (clears.isError) return <ErrorBox onRetry={() => void clears.refetch()} />;
+  if (list.newest.isPending || clears.isPending)
     return (
       <p role="status" className="py-10 text-center text-sm text-muted-foreground">
         {t("common.loading")}

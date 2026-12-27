@@ -44,11 +44,13 @@ create trigger chat_block before insert on public.messages for each row execute 
 
 create function public.chat_action_v1(op text,c uuid default null,m uuid default null,txt text default null,ids uuid[] default '{}')
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare u uuid:=auth.uid(); r public.messages; h bm_chat.history; t public.conversations; stamp timestamptz;
+declare u uuid:=auth.uid(); r public.messages; h bm_chat.history; t public.conversations;
 begin
  if u is null or cardinality(ids)>500 then raise exception 'unavailable'; end if;
  if op='clears' then
-  return coalesce((select jsonb_object_agg(thread,cleared) from bm_chat.history where viewer=u and cleared is not null and bm_chat.allowed(u,thread)),'{}');
+  return jsonb_build_object('before',coalesce((select jsonb_object_agg(thread,cleared) from bm_chat.history where viewer=u and cleared is not null and bm_chat.allowed(u,thread)),'{}'),
+    'masked',coalesce((select jsonb_object_agg(cv.id,cv.last_message_at) from bm_chat.hidden h2 join public.messages x on x.id=h2.mid
+    join public.conversations cv on cv.id=x.conversation_id and cv.last_message_at=x.created_at where h2.viewer=u and bm_chat.allowed(u,cv.id)),'{}'));
  end if;
  if not bm_chat.allowed(u,c) then raise exception 'unavailable'; end if;
  select * into h from bm_chat.history where viewer=u and thread=c;

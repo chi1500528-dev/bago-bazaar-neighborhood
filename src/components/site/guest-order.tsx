@@ -103,7 +103,7 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
           {en ? "Tracking code" : "ခြေရာခံကုဒ်"}
           <Input
             className="mt-2 h-11"
-            placeholder={en?"Paste your private tracking code":"သီးသန့်ခြေရာခံကုဒ် ထည့်ပါ"}
+            placeholder={t("guest.private_placeholder")}
             autoCapitalize="none"
             spellCheck={false}
             disabled={busy}

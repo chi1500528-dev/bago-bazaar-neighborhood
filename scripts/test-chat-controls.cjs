@@ -89,6 +89,7 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
   deny(() => act(3, "state", 30, 21));
   act(2, "report");
   act(2, "hide");
+  check.ok(JSON.parse(act(2, "clears")).masked[i(20)]);
   check.equal(JSON.parse(act(2, "state")).items[i(30)].hidden, true);
   check.equal(JSON.parse(act(1, "state")).items[i(30)].hidden, false);
   const media = (a, op, m = 31, role = "service_role") =>
@@ -114,11 +115,19 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
   deny(() => media(2, "write", 32));
   act(1, "unblock");
   media(2, "write", 32);
+  sql("update staff_access.members set tools='{}'");
+  deny(() => media(3, "read"));
   act(1, "clear");
+  check.ok(JSON.parse(act(1, "clears")).before[i(20)]);
+  check.ok(!JSON.parse(act(2, "clears")).before[i(20)]);
   check.equal(media(1, "read", 32), "");
   check.ok(media(2, "read", 32));
+  sql(fs.readFileSync("supabase/pending/chat-controls.rollback.sql", "utf8"));
+  deny(() => act(2, "state"));
+  deny(() => media(2, "read", 32));
+  check.equal(sql("select count(*) from bm_chat.media"), "2");
   console.log(
-    "PASS isolated chat actions, roles, cross-shop, revocation, time window, media permissions, retry, block, personal clear",
+    "PASS rollback preserves attachments and denies RPCs, isolated chat actions, roles, cross-shop, revocation, time window, media permissions, retry, block, personal clear",
   );
 } catch (e) {
   console.error(e.stderr?.toString() || e.message);
