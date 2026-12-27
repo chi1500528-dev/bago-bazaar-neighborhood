@@ -151,6 +151,22 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
     micRequest.current = null;
     if (rec.current) cancel();
   }, [c, cancel]);
+  useEffect(() => {
+    const release = () => {
+      micRequest.current = null;
+      // Keep file selections and uploads intact when the system picker opens.
+      if (rec.current?.state === "recording") cancel();
+    };
+    const visibility = () => {
+      if (document.hidden) release();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", release);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", release);
+    };
+  }, [cancel]);
   const add = (blob: Blob) => {
     if (!blob.size || blob.size > 8 * 1024 * 1024) {
       toast.error(t("chat.ui_choose_a_file_up"));

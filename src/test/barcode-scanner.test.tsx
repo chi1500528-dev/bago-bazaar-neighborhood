@@ -105,4 +105,32 @@ describe("camera barcode scanner", () => {
     view.unmount();
     expect(stopTrack).toHaveBeenCalledTimes(1);
   });
+
+  it("stops a running scan on background and never restarts it silently", async () => {
+    const close = vi.fn();
+    render(<BarcodeScanner open onClose={close} onRead={vi.fn()} />);
+    await screen.findByText(en("scan.hint"));
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["close", "pagehide"])("drops a late grant after %s", async (reason) => {
+    let grant!: (s: MediaStream) => void;
+    getUserMedia.mockReturnValueOnce(new Promise<MediaStream>((resolve) => (grant = resolve)));
+    const read = vi.fn();
+    const view = render(<BarcodeScanner open onClose={vi.fn()} onRead={read} />);
+    if (reason === "close") view.unmount();
+    else fireEvent(window, new Event("pagehide"));
+    await act(async () =>
+      grant({ getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream),
+    );
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+  });
 });

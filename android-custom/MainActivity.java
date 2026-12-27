@@ -8,34 +8,46 @@ import android.webkit.PermissionRequest;
 import android.webkit.WebView;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.lifecycle.Lifecycle;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
-import java.util.Arrays;
 
 public class MainActivity extends BridgeActivity {
-    private final MicrophoneGate<PermissionRequest> microphone = new MicrophoneGate<>();
-    private final ActivityResultLauncher<String> askForAudio = registerForActivityResult(
-        new ActivityResultContracts.RequestPermission(), this::finishAudioRequest);
+    private final CaptureGate<PermissionRequest> capture = new CaptureGate<>();
+    private final ActivityResultLauncher<String> askForCapture = registerForActivityResult(
+        new ActivityResultContracts.RequestPermission(), this::finishCapture);
 
-    private boolean canRecord() {
-        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    private static String permission(CaptureGate.Kind kind) {
+        return kind == CaptureGate.Kind.CAMERA
+            ? Manifest.permission.CAMERA : Manifest.permission.RECORD_AUDIO;
     }
 
-    private void finishAudioRequest(boolean allowed) {
-        PermissionRequest request = microphone.finish();
-        if (request == null) return; // WebView withdrew the request while Android was asking.
-        if (allowed && canRecord() && !isFinishing() && !isDestroyed()
-                && MicrophoneGate.trusted(getBridge().getWebView().getUrl())) {
-            request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-        } else {
-            request.deny();
-        }
+    private boolean allowed(CaptureGate.Kind kind) {
+        return checkSelfPermission(permission(kind)) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private String activePage() {
+        if (isFinishing() || isDestroyed() || getBridge() == null
+                || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return null;
+        return getBridge().getWebView().getUrl();
+    }
+
+    private void finishCapture(boolean granted) {
+        capture.finish(granted, activePage(), (request, kind) -> {
+            if (kind == null || !allowed(kind)) {
+                request.deny();
+                return;
+            }
+            String resource = kind == CaptureGate.Kind.CAMERA
+                ? PermissionRequest.RESOURCE_VIDEO_CAPTURE : PermissionRequest.RESOURCE_AUDIO_CAPTURE;
+            request.grant(new String[]{resource});
+        });
     }
 
     @Override
     public void onStop() {
-        PermissionRequest pending = microphone.cancelPending();
+        PermissionRequest pending = capture.cancelPending();
         if (pending != null) pending.deny();
         super.onStop();
     }
@@ -43,42 +55,35 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        // BridgeActivity creates the bridge during super.onCreate().
-        // Do not alter parent views or intercept scrolling/touch events.
         Bridge bridge = getBridge();
         if (bridge != null) {
             WebView webView = bridge.getWebView();
             if (webView != null) {
                 webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-                // Keep Capacitor's picker, scanner and other WebChromeClient callbacks.
+                // Leave file selection and other WebChromeClient callbacks to Capacitor.
                 webView.setWebChromeClient(new BridgeWebChromeClient(bridge) {
                     @Override
                     public void onPermissionRequest(PermissionRequest request) {
-                        String[] resources = request.getResources();
-                        if (!Arrays.asList(resources).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
-                            super.onPermissionRequest(request);
-                            return;
-                        }
-                        if (isFinishing() || isDestroyed() || !microphone.begin(request,
-                                request.getOrigin().toString(), webView.getUrl(), resources.length)) {
+                        CaptureGate.Kind kind = capture.begin(request, request.getOrigin().toString(),
+                            activePage(), request.getResources());
+                        if (kind == null) {
                             request.deny();
                             return;
                         }
-                        if (canRecord()) {
-                            finishAudioRequest(true);
+                        if (allowed(kind)) {
+                            finishCapture(true);
                             return;
                         }
                         try {
-                            askForAudio.launch(Manifest.permission.RECORD_AUDIO);
+                            askForCapture.launch(permission(kind));
                         } catch (IllegalStateException | SecurityException unavailable) {
-                            finishAudioRequest(false);
+                            finishCapture(false);
                         }
                     }
 
                     @Override
                     public void onPermissionRequestCanceled(PermissionRequest request) {
-                        microphone.cancel(request);
+                        capture.cancel(request);
                         super.onPermissionRequestCanceled(request);
                     }
                 });

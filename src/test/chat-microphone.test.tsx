@@ -94,7 +94,7 @@ it("requests audio only on tap, handles denial and permits a fresh attempt", asy
   expect(screen.queryByRole("status")).toBeNull();
 });
 
-it.each(["unmount", "switch"])(
+it.each(["unmount", "switch", "background"])(
   "drops late grants after %s, including double taps",
   async (action) => {
     let grant!: (value: typeof stream) => void;
@@ -108,6 +108,7 @@ it.each(["unmount", "switch"])(
     request();
     expect(capture).toHaveBeenCalledTimes(1);
     if (action === "unmount") view.unmount();
+    else if (action === "background") fireEvent(window, new Event("pagehide"));
     else view.rerender(<Mic thread="second" />);
     await act(async () => grant(stream));
     expect(release).toHaveBeenCalledTimes(1);
@@ -115,15 +116,19 @@ it.each(["unmount", "switch"])(
   },
 );
 
-it("releases the microphone when switching threads during recording", async () => {
-  capture.mockResolvedValue(stream);
-  const view = render(<Mic />);
-  request();
-  await screen.findByRole("status");
-  view.rerender(<Mic thread="second" />);
-  expect(release).toHaveBeenCalled();
-  expect(screen.queryByRole("status")).toBeNull();
-});
+it.each(["switch", "background"])(
+  "releases the microphone during recording on %s",
+  async (action) => {
+    capture.mockResolvedValue(stream);
+    const view = render(<Mic />);
+    request();
+    await screen.findByRole("status");
+    if (action === "background") fireEvent(window, new Event("pagehide"));
+    else view.rerender(<Mic thread="second" />);
+    expect(release).toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
+  },
+);
 
 it("shows the existing fallback if the WebView has no recorder", async () => {
   vi.stubGlobal("MediaRecorder", undefined);

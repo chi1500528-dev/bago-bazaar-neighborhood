@@ -1,4 +1,5 @@
 const record = document.querySelector("#record");
+const scanButton = document.querySelector("#scan");
 const discard = document.querySelector("#discard");
 const audio = document.querySelector("audio");
 const statusLine = document.querySelector("#status");
@@ -22,6 +23,7 @@ function clear(message) {
   audio.hidden = discard.disabled = true;
   record.textContent = "Record";
   record.disabled = false;
+  scanButton.disabled = false;
   statusLine.textContent = message;
 }
 record.onclick = async () => {
@@ -29,6 +31,7 @@ record.onclick = async () => {
   clear("Waiting for microphone permission…");
   const request = generation;
   record.disabled = true;
+  scanButton.disabled = true;
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -51,6 +54,7 @@ record.onclick = async () => {
       if (!chunks.length) return clear("No audio captured.");
       audio.src = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
       audio.hidden = false;
+      scanButton.disabled = false;
       record.textContent = "Record again";
       statusLine.textContent = "Ready to play";
     };

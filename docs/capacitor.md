@@ -22,21 +22,20 @@ python3 android-custom/apply.py
 npx cap open android   # Build → Generate Signed Bundle (AAB) for Play Store
 ```
 
-## Native Android microphone and overscroll
+## Native Android camera, microphone and overscroll
 
 Run `python3 android-custom/apply.py` after each sync, before Gradle. It copies the
-activity and permission gate, adds RECORD_AUDIO and MODIFY_AUDIO_SETTINGS to the
-generated manifest and makes microphone hardware optional. The workflow checks
-the packaged debug manifest. Existing APKs without these permissions need a new
-build. Keep the signed production build separate until release approval.
+activity and permission gate, adds CAMERA, RECORD_AUDIO and MODIFY_AUDIO_SETTINGS
+and declares camera, camera.any, autofocus and microphone hardware optional.
+The workflows check the packaged debug manifest. Existing APKs without these
+permissions need a new build. Keep release signing separate until approval.
 
-Only audio-only requests from the configured HTTPS Bago origin on a Bago page
-can trigger the runtime microphone prompt. Camera-only requests and the file
-chooser still go through Capacitor. Denial leaves text messaging available.
-For isolated device testing, use synthetic accounts and a disposable test host
-with a matching test-only origin and shell URL. Do not launch the default shell
-against production for integration tests. Check denial, grant, interrupted
-requests, stop, preview, cancel, switching threads and keyboard clearance.
+Both the requesting origin and the current page must be HTTPS bagomarket.shop.
+Allow one resource at a time. Camera uses VIDEO_CAPTURE and voice uses AUDIO_CAPTURE.
+Reject unknown and mixed requests. Cancel pending requests on stop, discard late
+results and recheck the foreground page and Android permission before granting.
+Capacitor still handles file picking. Manual barcode entry and text remain available
+after denial. For the offline camera and microphone APK see messaging-review-ci.md.
 
 `android-custom/MainActivity.java` is tracked source for package `com.bagomarket.app`.
 After `BridgeActivity.onCreate` initializes Capacitor, it sets only the bridge's

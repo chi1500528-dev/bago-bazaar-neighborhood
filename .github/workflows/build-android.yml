@@ -36,8 +36,8 @@ jobs:
         run: |
           set -eu
           python3 android-custom/apply.py
-          javac -d "$RUNNER_TEMP" android-custom/MicrophoneGate.java android-custom/test/MicrophoneGateTest.java
-          java -ea -cp "$RUNNER_TEMP" com.bagomarket.app.MicrophoneGateTest
+          javac -d "$RUNNER_TEMP" android-custom/CaptureGate.java android-custom/test/CaptureGateTest.java
+          java -ea -cp "$RUNNER_TEMP" com.bagomarket.app.CaptureGateTest
 
       - name: Apply Bago Market app icons
         run: |
@@ -59,7 +59,7 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug bundleRelease --no-daemon
 
-      - name: Verify microphone permissions in the packaged APK
+      - name: Verify optional camera and microphone permissions in the packaged APK
         run: |
           set -eo pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print android/app/build/outputs/apk/debug/app-debug.apk | python3 android-custom/apply.py --verify

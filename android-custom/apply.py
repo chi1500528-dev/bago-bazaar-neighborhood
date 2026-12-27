@@ -9,8 +9,11 @@ ANDROID = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", ANDROID)
 NAME = f"{{{ANDROID}}}name"
 REQUIRED = f"{{{ANDROID}}}required"
-PERMISSIONS = ("android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS")
-MIC = "android.hardware.microphone"
+PERMISSIONS = ("android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS",
+               "android.permission.CAMERA")
+# CAMERA implies a rear camera and autofocus unless both are explicitly optional.
+OPTIONAL = ("android.hardware.microphone", "android.hardware.camera",
+            "android.hardware.camera.any", "android.hardware.camera.autofocus")
 
 
 def verify(root):
@@ -18,9 +21,10 @@ def verify(root):
         matches = [e for e in root.findall("uses-permission") if e.get(NAME) == permission]
         if len(matches) != 1 or f"{{{ANDROID}}}maxSdkVersion" in matches[0].attrib:
             raise ValueError(f"Expected one unrestricted {permission}")
-    features = [e.get(REQUIRED) for e in root.findall("uses-feature") if e.get(NAME) == MIC]
-    if features != ["false"]:
-        raise ValueError("Microphone hardware must remain optional")
+    for name in OPTIONAL:
+        features = [e.get(REQUIRED) for e in root.findall("uses-feature") if e.get(NAME) == name]
+        if features != ["false"]:
+            raise ValueError(f"{name} must remain optional")
 
 
 def apply(main):
@@ -30,15 +34,16 @@ def apply(main):
     for permission in PERMISSIONS:
         if not any(e.get(NAME) == permission for e in root.findall("uses-permission")):
             ET.SubElement(root, "uses-permission", {NAME: permission})
-    if not any(e.get(NAME) == MIC for e in root.findall("uses-feature")):
-        ET.SubElement(root, "uses-feature", {NAME: MIC, REQUIRED: "false"})
+    for name in OPTIONAL:
+        if not any(e.get(NAME) == name for e in root.findall("uses-feature")):
+            ET.SubElement(root, "uses-feature", {NAME: name, REQUIRED: "false"})
     verify(root)
     dest = main / "java/com/bagomarket/app"
     if not (dest / "MainActivity.java").is_file():
         raise FileNotFoundError("Generate com.bagomarket.app with Capacitor before applying overrides")
     ET.indent(tree, space="    ")
     tree.write(manifest, encoding="utf-8", xml_declaration=True)
-    for src in ("MainActivity.java", "MicrophoneGate.java"):
+    for src in ("MainActivity.java", "CaptureGate.java"):
         shutil.copyfile(HERE / src, dest / src)
 
 
