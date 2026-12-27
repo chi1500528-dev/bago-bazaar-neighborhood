@@ -65,9 +65,10 @@ insert into staff_access.members(account_id,shop_id,owner_id) values(${q(3)},${q
       "utf8",
     ),
   );
-  sql(fs.readFileSync("supabase/pending/chat-controls.sql", "utf8"));
+
   sql(`insert into conversations(id,shop_id,customer_id) values(${q(20)},${q(10)},${q(1)}),(${q(21)},${q(11)},${q(5)});
 insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},${q(20)},'hello')`);
+  sql(fs.readFileSync("supabase/pending/chat-controls.sql", "utf8"));
   const act = (a, op, m = 30, c = 20) =>
     sql(
       `set role authenticated;set test.uid='${i(a)}';select chat_action_v1('${op}',${q(c)},${q(m)},'updated',array[${q(m)}::uuid]);`,
@@ -82,6 +83,8 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     throw Error("unexpected grant");
   }
   const check = require("node:assert/strict");
+  check.equal(sql("select body from messages where id=" + q(30)), "hello");
+  check.equal(Object.keys(JSON.parse(act(1, "state")).items).length, 0);
   act(1, "edit");
   check.equal(JSON.parse(act(3, "state")).items[i(30)].body, "updated");
   deny(() => act(2, "edit"));
@@ -117,6 +120,52 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
   media(2, "write", 32);
   sql("update staff_access.members set tools='{}'");
   deny(() => media(3, "read"));
+  let expected = 2;
+  const ff = process.env.CHAT_FFMPEG;
+  if (ff) {
+    for (const [mid, mime, src, codec, format] of [
+      [33, "image/jpeg", "color=green:s=96x96", "mjpeg", "image2pipe"],
+      [34, "video/mp4", "color=blue:s=96x96", "libx264", "mp4"],
+      [35, "audio/mp4", "anullsrc=r=24000:cl=mono", "aac", "mp4"],
+    ]) {
+      const file = cp.execFileSync(ff, [
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        src,
+        "-t",
+        "0.2",
+        "-codec",
+        codec,
+        ...(format === "mp4" ? ["-movflags", "frag_keyframe+empty_moov"] : []),
+        "-f",
+        format,
+        "pipe:1",
+      ]);
+      const write = () =>
+        sql(
+          `set role service_role;select chat_media_v1(${q(1)},${q(20)},${q(mid)},'write','${mime}','${file.toString("base64")}','fixture');`,
+        );
+      write();
+      write();
+      expected++;
+      const returned = JSON.parse(media(2, "read", mid));
+      check.equal(returned.type, mime);
+      check.deepEqual(Buffer.from(returned.data, "base64"), file);
+      deny(() => media(4, "read", mid));
+      deny(() => media(2, "read", mid, "anon"));
+      deny(() => media(3, "read", mid));
+      act(2, "hide", mid);
+      check.equal(media(2, "read", mid), "");
+      check.ok(media(1, "read", mid));
+      act(1, "unsend", mid);
+      check.equal(media(1, "read", mid), "");
+      check.equal(sql("select body from messages where id=" + q(mid)), "[Removed]");
+    }
+    console.log("PASS generated JPEG, MP4, AAC, private reads, retry and removal");
+  }
   act(1, "clear");
   check.ok(JSON.parse(act(1, "clears")).before[i(20)]);
   check.ok(!JSON.parse(act(2, "clears")).before[i(20)]);
@@ -125,7 +174,7 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
   sql(fs.readFileSync("supabase/pending/chat-controls.rollback.sql", "utf8"));
   deny(() => act(2, "state"));
   deny(() => media(2, "read", 32));
-  check.equal(sql("select count(*) from bm_chat.media"), "2");
+  check.equal(sql("select count(*) from bm_chat.media"), String(expected));
   console.log(
     "PASS rollback preserves attachments and denies RPCs, isolated chat actions, roles, cross-shop, revocation, time window, media permissions, retry, block, personal clear",
   );
