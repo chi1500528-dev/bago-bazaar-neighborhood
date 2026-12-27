@@ -135,7 +135,12 @@ async function normalize(bytes: Buffer, mime: string) {
         ...encode,
         "pipe:1",
       ],
-      { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] },
+      {
+        // The encoder needs only its pipes and a fixed locale, never the app's credentials.
+        env: { LANG: "C" },
+        windowsHide: true,
+        stdio: ["pipe", "pipe", "ignore"],
+      },
     );
     const chunks: Buffer[] = [];
     let n = 0;

@@ -38,6 +38,34 @@ it("never commits bytes for missing authentication, rejected membership or inval
   expect(rpc.mock.calls.map((call) => call[1].op)).toEqual(["check", "check"]);
 });
 
+it("starts FFmpeg with a fixed environment even when the server has secrets", async () => {
+  const childProcess = process.getBuiltinModule("node:child_process");
+  const spawn = vi.spyOn(childProcess, "spawn").mockImplementation(() => {
+    throw new Error("stop before executing the encoder");
+  });
+  vi.stubEnv("CHAT_FFMPEG", "/usr/bin/ffmpeg");
+  vi.stubEnv("BAGO_TEST_SECRET", "synthetic");
+  try {
+    auth.mockResolvedValue({ data: { user: { id: crypto.randomUUID() } } });
+    rpc.mockResolvedValue({ data: true });
+    const response = await mediaRequest(
+      new Request("http://localhost/api/chat-media", {
+        method: "POST",
+        headers: req().headers,
+        body: new Uint8Array([0xff, 0xd8, 0xff]),
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(spawn.mock.calls.length).toBe(1);
+    const options = spawn.mock.calls[0]![2];
+    expect(Object.keys(options?.env ?? {})).toEqual(["LANG"]);
+    expect(options?.env?.["LANG"]).toBe("C");
+  } finally {
+    spawn.mockRestore();
+    vi.unstubAllEnvs();
+  }
+});
+
 const ff = process.env["CHAT_FFMPEG"];
 it.skipIf(!ff).each([
   ["image/jpeg", "color=green:s=128x128", "mjpeg", "image2pipe", "image/jpeg"],
