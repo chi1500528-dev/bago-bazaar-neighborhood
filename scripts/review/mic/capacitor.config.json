@@ -1,0 +1,6 @@
+{
+  "appId": "com.bagomarket.app",
+  "appName": "Bago Mic Review",
+  "webDir": "scripts/review/mic/www",
+  "server": { "hostname": "localhost", "androidScheme": "https", "cleartext": false }
+}

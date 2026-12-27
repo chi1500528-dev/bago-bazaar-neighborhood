@@ -1,0 +1,116 @@
+name: Messaging review (isolated)
+
+# A first workflow_dispatch would require merging the workflow onto main.
+# Only creating this particular review branch starts the two jobs.
+on:
+  push:
+    branches: [ci/bago-messaging-review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bago-messaging-review
+  cancel-in-progress: false
+
+jobs:
+  integration:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/review/messaging.mjs
+            /src/lib/chat-media.server.ts
+            /src/integrations/supabase/client.server.ts
+            /supabase/migrations/
+            /supabase/pending/
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
+        with:
+          version: 2.75.0
+      - name: Prepare isolated dependencies and actual media handler
+        run: |
+          set -euo pipefail
+          test ! -e .env && test ! -e supabase/config.toml
+          docker info >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg postgresql-client
+          echo '{"private":true}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.118.0 zod@3.25.76 esbuild@0.25.12
+          node_modules/.bin/esbuild src/lib/chat-media.server.ts --bundle --platform=node --format=esm --packages=external --alias:@=./src --outfile=scripts/review/handler.mjs
+      - name: Start a new local Supabase stack without linking a project
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/bago-review"
+          cd "$RUNNER_TEMP/bago-review"
+          supabase init
+          supabase start >stack.log 2>&1 || { echo "::error::Disposable Supabase startup failed"; exit 1; }
+          supabase status -o json >status.json 2>status.log
+      - name: Exercise Auth, PostgREST, RLS, media and rollback
+        run: node scripts/review/messaging.mjs
+      - name: Discard local stack
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/bago-review/supabase/config.toml"; then
+            cd "$RUNNER_TEMP/bago-review"
+            supabase stop --no-backup >stop.log 2>&1
+          fi
+
+  microphone:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /android-custom/
+            /scripts/review/mic/
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Check the original permission gate and generate a disposable Android project
+        run: |
+          set -euo pipefail
+          test ! -e .env && test ! -e capacitor.config.ts
+          javac -d "$RUNNER_TEMP" android-custom/MicrophoneGate.java android-custom/test/MicrophoneGateTest.java
+          java -ea -cp "$RUNNER_TEMP" com.bagomarket.app.MicrophoneGateTest
+          echo '{"name":"bago-mic-review","version":"1.0.0","private":true}' > package.json
+          npm install --no-audit --no-fund @capacitor/{core,cli,android}@8.5.3
+          cp scripts/review/mic/capacitor.config.json .
+          node_modules/.bin/cap add android
+          node_modules/.bin/cap sync android
+          python3 android-custom/apply.py
+          python3 scripts/review/mic/offline.py
+      - name: Build and inspect the debug APK only
+        run: |
+          set -euo pipefail
+          (cd android && bash gradlew assembleDebug --no-daemon)
+          cp android/app/build/outputs/apk/debug/app-debug.apk bago-mic-review.apk
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print bago-mic-review.apk > packaged.xml
+          python3 android-custom/apply.py --verify < packaged.xml
+          python3 scripts/review/mic/offline.py --verify
+          sha256sum bago-mic-review.apk
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: bago-mic-review
+          path: bago-mic-review.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
