@@ -183,7 +183,7 @@ export function CatalogFilterSheet({
     categoryVisible.current = categoryOpen;
   }, [categoryOpen]);
   useEffect(() => {
-    if (!open || !categories.length || Capacitor.getPlatform() !== "android") return;
+    if (!open || Capacitor.getPlatform() !== "android") return;
     let active = true;
     const listener = import("@capacitor/app").then(({ App }) =>
       App.addListener("backButton", () => {
@@ -216,7 +216,7 @@ export function CatalogFilterSheet({
           }
         }}
         aria-describedby={undefined}
-        className={`catalog-filter-sheet flex max-h-[85dvh] flex-col gap-0 p-0 ${wide ? "catalog-filter-dialog" : "rounded-t-2xl"}`}
+        className={`catalog-filter-sheet flex max-h-[85dvh] flex-col gap-0 bg-card p-0 ${wide ? "catalog-filter-dialog" : "rounded-t-2xl"}`}
       >
         <div className="border-b px-5 py-4 pr-12">
           <SheetTitle className="flex items-center gap-2">
@@ -234,7 +234,7 @@ export function CatalogFilterSheet({
             shopCategories={shopCategories}
           />
         </div>
-        <div className="catalog-filter-footer grid grid-cols-2 gap-3 border-t bg-surface px-5 pt-4">
+        <div className="catalog-filter-footer grid grid-cols-2 gap-3 border-t bg-surface px-5 pt-4 [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal">
           <Button
             type="button"
             variant="outline"

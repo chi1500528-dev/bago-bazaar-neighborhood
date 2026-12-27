@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { useEffect, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { useDeskLayout } from "@/hooks/use-media-query";
 import { useApp } from "@/lib/app-state";
@@ -22,6 +23,19 @@ export function ListFilter({
     wide = useDeskLayout();
   const [open, setOpen] = useState(false),
     [draft, setDraft] = useState(value);
+  useEffect(() => {
+    if (!open || Capacitor.getPlatform() !== "android") return;
+    let active = true;
+    const listener = import("@capacitor/app").then(({ App }) =>
+      App.addListener("backButton", () => {
+        if (active) setOpen(false);
+      }),
+    );
+    return () => {
+      active = false;
+      void listener.then((handle) => handle.remove());
+    };
+  }, [open]);
   return (
     <Sheet
       open={open}
@@ -49,25 +63,29 @@ export function ListFilter({
         side="bottom"
         aria-describedby={undefined}
         className={
-          "catalog-filter-sheet flex max-h-[80dvh] flex-col gap-2 bg-card p-0 " +
+          "catalog-filter-sheet flex max-h-[min(80dvh,36rem)] min-w-0 flex-col gap-2 overflow-hidden bg-card p-0 " +
           (wide ? "catalog-filter-dialog" : "rounded-t-2xl")
         }
       >
         <SheetTitle className="px-5 pt-4">{label ?? t("filter.title")}</SheetTitle>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-4">
+        <div
+          role="group"
+          aria-label={label ?? t("filter.title")}
+          className="min-h-0 overflow-y-auto overscroll-contain px-4"
+        >
           {[["", t("filter.all")], ...options].map(([id, label]) => (
             <button
               key={id}
               type="button"
               aria-pressed={draft === id}
               onClick={() => setDraft(id!)}
-              className="block min-h-11 w-full rounded-xl px-3 text-left text-sm leading-relaxed aria-pressed:bg-primary-soft aria-pressed:font-bold aria-pressed:text-primary"
+              className="block min-h-11 w-full wrap-anywhere rounded-xl px-3 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring text-sm leading-relaxed aria-pressed:bg-primary-soft aria-pressed:font-bold aria-pressed:text-primary"
             >
               {label}
             </button>
           ))}
         </div>
-        <div className="catalog-filter-footer grid grid-cols-2 gap-2 border-t p-4">
+        <div className="catalog-filter-footer grid grid-cols-2 gap-2 border-t p-4 [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal">
           <Button type="button" variant="outline" onClick={() => setDraft("")}>
             {t("filter.clear")}
           </Button>

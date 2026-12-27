@@ -11,7 +11,6 @@ import { useUnreadCounts } from "@/lib/notify";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import {
   Users,
-  SlidersHorizontal,
   Settings2,
   Eye,
   Plus,
@@ -194,7 +193,7 @@ function MerchantWorkspace({ uid }: { uid: string }) {
   };
   if (shops.isError) return <ErrorBox onRetry={() => void shops.refetch()} />;
   if (shops.isLoading)
-    return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
+    return <p role="status" className="py-8 text-center text-muted-foreground">{t("common.loading")}</p>;
   const list = shops.data ?? [];
   if (list.length === 0 || creating)
     return (
@@ -1057,33 +1056,13 @@ export function MerchantProducts({
               </span>
             </button>
           ))}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant={filter === "active" || filter === "hidden" ? "default" : "outline"}
-                className="size-11 shrink-0 md:hidden"
-                size="icon"
-                aria-label={t("filter.title") + " · " + filterLabel[filter]}
-              >
-                <SlidersHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {(["active", "hidden"] as const).map((v) => (
-                <DropdownMenuItem
-                  className="min-h-11"
-                  key={v}
-                  onSelect={() => {
-                    setFilter(v);
-                    setPage(0);
-                  }}
-                >
-                  {filterLabel[v]}
-                  {filter === v && <Check />}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {(filter === "active" || filter === "hidden") && (
+            <button type="button" className="min-h-11 max-w-[36%] rounded-xl bg-primary-soft px-2 text-xs text-primary wrap-anywhere md:hidden"
+              aria-label={t("filter.clear") + " · " + filterLabel[filter]}
+              onClick={() => { setFilter("all"); setPage(0); }}>
+              {filterLabel[filter]} ×
+            </button>
+          )}
         </div>
       </div>
       {q.isError ? (
