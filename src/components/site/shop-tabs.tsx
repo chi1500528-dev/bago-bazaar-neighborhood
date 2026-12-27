@@ -1,9 +1,10 @@
-import { Store, Package, BarChart3 } from "lucide-react";
+import { ShopGlyph } from "@/components/site/shopping-icon";
+import { Package, BarChart3 } from "lucide-react";
 import { ShoppingIcon } from "./shopping-icon";
 import type { TKey } from "@/lib/i18n/dict";
 export function shopTabs(t: (key: TKey) => string, alerts = { newOrders: 0, shopMessages: 0 }) {
   const tiles = [
-    { id: "sell" as const, label: t("pos.tab"), sub: t("pos.tile"), icon: Store, n: 0 },
+    { id: "sell" as const, label: t("pos.tab"), sub: t("pos.tile"), icon: ShopGlyph, n: 0 },
     {
       id: "orders" as const,
       label: t("merchant.orders"),

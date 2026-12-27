@@ -1,9 +1,10 @@
+import { ShopGlyph } from "@/components/site/shopping-icon";
 import { productQuery, warm } from "@/lib/queries";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { ChevronRight, Store } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { discountPercent, effectivePrice, formatMMK } from "@/lib/domain/rules";
 import { EmptyState, ErrorBox, MediaImg, StickyActionBar } from "@/components/site/bits";
@@ -148,7 +149,7 @@ function ProductPage() {
             className={cn(card, "flex min-h-14 items-center gap-3 px-3 py-2 hover:border-primary/40 desk:order-5")}
           >
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
-              <Store aria-hidden className="size-[18px]" />
+              <ShopGlyph aria-hidden className="size-[18px]" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs leading-relaxed text-muted-foreground">

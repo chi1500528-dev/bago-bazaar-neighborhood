@@ -171,7 +171,7 @@ function AuthPage() {
     return <Button onClick={() => window.location.reload()}>{t("common.retry")}</Button>;
   if (session && mode !== "forgot")
     return (
-      <div className="mx-auto max-w-md px-1 py-24 text-center" role="status" aria-live="polite">
+      <div className="surface mx-auto my-5 max-w-md px-4 py-8 text-center" role="status" aria-live="polite">
         <span
           aria-hidden
           className="mx-auto mb-4 block size-8 animate-spin rounded-full border-2 border-border border-t-primary motion-reduce:animate-none"
@@ -544,7 +544,7 @@ function SignUp() {
           <Mail className="size-4" />
           {t("auth.otp_code")}
         </Label>
-        <div className="flex gap-2">
+        <div className="grid gap-2 min-[420px]:flex">
           <Input
             id="otp"
             inputMode="numeric"
@@ -554,7 +554,7 @@ function SignUp() {
             disabled={!sentTo}
             value={f.code}
             onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, "").slice(0, 8) })}
-            className="h-11 flex-1 text-center text-lg tracking-[0.4em]"
+            className="h-11 min-w-0 flex-1 text-center text-base tracking-[0.12em] sm:text-lg sm:tracking-[0.4em]"
           />
           <Button
             type="button"
@@ -717,7 +717,7 @@ function Forgot({ onBack }: { onBack: () => void }) {
           <Mail className="size-4" />
           {t("auth.otp_code")}
         </Label>
-        <div className="flex gap-2">
+        <div className="grid gap-2 min-[420px]:flex">
           <Input
             id="fotp"
             inputMode="numeric"
@@ -727,7 +727,7 @@ function Forgot({ onBack }: { onBack: () => void }) {
             disabled={!sentTo || !!verifiedUserId}
             value={f.code}
             onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, "").slice(0, 8) })}
-            className="h-11 flex-1 text-center text-lg tracking-[0.4em]"
+            className="h-11 min-w-0 flex-1 text-center text-base tracking-[0.12em] sm:text-lg sm:tracking-[0.4em]"
           />
           <Button
             type="button"

@@ -279,7 +279,7 @@ function Detail({
           <span className="block w-full truncate">{name}</span>
         </>
       ),
-      "flex w-[4.5rem] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl py-1 text-center text-[11px] font-semibold leading-relaxed text-heading focus-visible:outline-2 focus-visible:outline-ring data-[on=true]:text-primary desk:w-24 desk:text-xs",
+      "flex w-[4.5rem] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl py-1 text-center text-xs font-semibold leading-relaxed text-heading focus-visible:outline-2 focus-visible:outline-ring data-[on=true]:text-primary desk:w-24 desk:text-xs",
     );
   const card = (category?: Category) =>
     option(

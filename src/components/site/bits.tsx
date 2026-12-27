@@ -191,8 +191,8 @@ export function Section({
 
 export function EmptyState({ text, action }: { text: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-sm text-muted-foreground">
-      <Package className="size-7 opacity-40" />
+    <div role="status" className="flex min-w-0 flex-col items-center gap-2 px-4 py-6 text-center text-[15px] leading-relaxed text-muted-foreground">
+      <Package aria-hidden className="size-6" />
       <p className="max-w-md">{text}</p>
       {action}
     </div>
@@ -201,9 +201,9 @@ export function EmptyState({ text, action }: { text: string; action?: ReactNode 
 
 export function LoadingGrid({ n = 4 }: { n?: number }) {
   return (
-    <div className="product-grid">
+    <div className="product-grid" aria-busy="true">
       {Array.from({ length: n }).map((_, i) => (
-        <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-muted" />
+        <div key={i} className="aspect-[4/5] motion-safe:animate-pulse rounded-2xl border border-hairline bg-muted" />
       ))}
     </div>
   );
@@ -212,10 +212,10 @@ export function LoadingGrid({ n = 4 }: { n?: number }) {
 export function ErrorBox({ onRetry }: { onRetry?: () => void }) {
   const { t } = useApp();
   return (
-    <div className="surface flex flex-col items-center gap-3 p-8 text-sm">
+    <div role="alert" className="surface flex flex-col items-center gap-2 p-4 text-center text-[15px]">
       <p className="text-destructive">{t("common.error")}</p>
       {onRetry && (
-        <button onClick={onRetry} className="text-primary underline underline-offset-4">
+        <button type="button" onClick={onRetry} className="min-h-11 rounded-full bg-primary-soft px-4 font-semibold text-primary">
           {t("common.retry")}
         </button>
       )}

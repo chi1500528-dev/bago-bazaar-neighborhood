@@ -1,3 +1,4 @@
+import { ShopGlyph } from "@/components/site/shopping-icon";
 import { ShopIdentity } from "@/components/site/shop-identity";
 import { ShopPageFollow } from "@/components/site/shop-feed-card";
 import { ShopLocation } from "@/components/site/shop-location";
@@ -17,7 +18,7 @@ import { useCallback, useEffect } from "react";
 import { siteUrl } from "@/lib/site";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bike, ChevronDown, Clock, MapPin, Phone, Store } from "lucide-react";
+import { Bike, ChevronDown, Clock, MapPin, Phone } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { HistoryBackArrow, EmptyState, ErrorBox, MediaImg, Section } from "@/components/site/bits";
 import { ChatWithShop } from "@/components/site/chat";
@@ -174,7 +175,7 @@ function ShopPage() {
               <div className="space-y-2">{(["delivery", "pickup"] as const).map(method => {
                 const delivery = method === "delivery"; if (!(delivery ? s.offers_delivery : s.offers_pickup)) return null;
                 const note = (delivery ? s.public_delivery_note : s.public_pickup_note)?.trim();
-                return <div key={method} className="rounded-xl bg-sage p-3 text-sm"><p className="flex items-start gap-2 font-medium text-heading">{delivery?<Bike aria-hidden className="mt-1 size-4 shrink-0 text-primary"/>:<Store aria-hidden className="mt-1 size-4 shrink-0 text-primary"/>}{t(delivery ? "shop.delivery" : "shop.pickup")}</p>{note && <p className="mt-1 whitespace-pre-line">{note}</p>}</div>;
+                return <div key={method} className="rounded-xl bg-sage p-3 text-sm"><p className="flex items-start gap-2 font-medium text-heading">{delivery?<Bike aria-hidden className="mt-1 size-4 shrink-0 text-primary"/>:<ShopGlyph aria-hidden className="mt-1 size-4 shrink-0 text-primary"/>}{t(delivery ? "shop.delivery" : "shop.pickup")}</p>{note && <p className="mt-1 whitespace-pre-line">{note}</p>}</div>;
               })}<ShopLocation key={s.id} shop={s} /></div>
             </div>
           </details>

@@ -12,9 +12,16 @@ const paths = {
     "M8.5 1.5h7a1 1 0 1 1 0 2h-7a1 1 0 1 1 0-2ZM6 5h12a1 1 0 1 1 0 2H6a1 1 0 1 1 0-2Zm-1 3.5h14a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-6.5a3 3 0 0 1 3-3Z",
   shop: "M5 3h14a2 2 0 0 1 1.9 1.4L23 10a3.1 3.1 0 0 1-5.5 1 3.5 3.5 0 0 1-5.5 0 3.5 3.5 0 0 1-5.5 0A3.1 3.1 0 0 1 1 10l2.1-5.6A2 2 0 0 1 5 3Zm-2 11h2.5v4.5H11V14h6v4.5h1.5V14H21v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
 };
-export function ShoppingIcon({ name }: { name: keyof typeof paths | "categories" | "saved" }) {
+export function ShoppingIcon({
+  name,
+  className,
+}: {
+  className?: string | undefined;
+  name: keyof typeof paths | "categories" | "saved";
+}) {
   const props = {
     "aria-hidden": true,
+    className,
     width: name === "shop" ? 17 : 21,
     height: name === "shop" ? 17 : 21,
     fill: "currentColor",
@@ -27,9 +34,16 @@ export function ShoppingIcon({ name }: { name: keyof typeof paths | "categories"
       viewBox="0 0 24 24"
       // Phones: the stack is drawn wider and higher than the Account figure, so only the glyph
       // is eased down and in; the button box and desktop stay as they are.
-      className={name === "workspace" ? "max-md:translate-y-[0.5px] max-md:scale-90" : undefined}
+      className={name === "workspace" ? "max-md:translate-y-[0.5px] max-md:scale-90" : className}
     >
       <path fillRule="evenodd" d={paths[name]} />
     </svg>
   );
+}
+
+export function ShopGlyph({ className }: { className?: string }) {
+  return <ShoppingIcon name="shop" className={className} />;
+}
+export function ChatGlyph({ className }: { className?: string }) {
+  return <ShoppingIcon name="chat" className={className} />;
 }

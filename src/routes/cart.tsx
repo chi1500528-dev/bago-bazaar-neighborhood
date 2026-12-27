@@ -157,11 +157,11 @@ function ShopCart({ shopId, cart }: { shopId: string; cart: CartLine[] }) {
               >
                 {l.name}
               </Link>
-              <p className="hidden text-sm font-bold tabular-nums text-price desk:block">
+              <p className="hidden text-base font-bold tabular-nums text-price desk:block">
                 {formatMMK(l.unitPrice, lang)}
               </p>
             </div>
-            <p className="min-w-0 truncate text-sm font-bold tabular-nums text-price desk:hidden">
+            <p className="min-w-0 wrap-anywhere text-base font-bold tabular-nums text-price desk:hidden">
               {formatMMK(l.unitPrice, lang)}
             </p>
             <div className="flex items-center gap-1">
@@ -190,7 +190,7 @@ function ShopCart({ shopId, cart }: { shopId: string; cart: CartLine[] }) {
           </p>
         </div>
         {shop.data && (
-          <Button asChild className="h-10 shrink-0 rounded-full px-4 text-sm font-bold">
+          <Button asChild className="min-h-11 shrink-0 rounded-full px-4 text-sm font-bold">
             <Link
               to="/checkout"
               search={{ shop: shopId }}

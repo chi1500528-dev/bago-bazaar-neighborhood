@@ -78,12 +78,12 @@ export function ProductCard({
         {(out || off > 0) && (
           <span className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-3rem)] flex-col items-start gap-1">
             {out && (
-              <span className="max-w-full truncate rounded-full border border-hairline bg-card px-2 py-0.5 text-[11px] font-semibold leading-relaxed text-muted-foreground">
+              <span className="max-w-full truncate rounded-full border border-hairline bg-card px-2 py-0.5 text-xs font-semibold leading-relaxed text-muted-foreground">
                 {t("product.out_of_stock")}
               </span>
             )}
             {off > 0 && (
-              <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-bold leading-relaxed text-gold-foreground">
+              <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-bold leading-relaxed text-gold-foreground">
                 -{off}%
               </span>
             )}

@@ -1,7 +1,8 @@
+import { ShopGlyph } from "@/components/site/shopping-icon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, Store, UserRoundPlus } from "lucide-react";
+import { Check, Plus, UserRoundPlus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/app-state";
@@ -240,7 +241,7 @@ export function ShopFeedCard({
             path={shop.logo_url}
             alt=""
             className="size-11 shrink-0 rounded-full object-contain opacity-100 shadow-soft md:size-14"
-            fallback={<Store aria-hidden className="size-10 shrink-0 text-primary" />}
+            fallback={<ShopGlyph aria-hidden className="size-10 shrink-0 text-primary" />}
           />
           <h2 className="min-w-0 flex-1 wrap-anywhere text-base font-bold leading-snug text-heading md:text-xl">
             {shop.name}

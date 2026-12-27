@@ -30,6 +30,10 @@
 }
 
 @theme inline {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.55;
+  --text-sm: 0.9rem;
+  --text-sm--line-height: 1.55;
   --font-sans:
     "Figtree", "Noto Sans Myanmar", "Padauk", "Pyidaungsu", "Myanmar Text", system-ui, sans-serif;
   --font-display: var(--font-sans);
@@ -171,7 +175,7 @@
   :lang(my) {
     line-height: 1.8;
   }
-  /* Noto Sans Myanmar ships a real 400 weight; keep stacked marks from colliding. */
+  /* Leave space for stacked marks even on compact rows. */
   html:lang(my) body {
     font-weight: 400;
     font-size: 15px;
@@ -187,10 +191,15 @@
     font-weight: 700;
   }
   html:lang(my) body {
-    font-family: "Noto Sans Myanmar", "Padauk", "Pyidaungsu", "Myanmar Text", sans-serif;
+    font-family: "Noto Sans Myanmar", "Figtree", "Padauk", "Pyidaungsu", "Myanmar Text", sans-serif;
   }
-  html:lang(my) .text-xs {
-    font-size: 0.8rem;
+  html:lang(my) {
+    --text-xs--line-height: 1.8;
+    --text-sm--line-height: 1.75;
+    --text-base--line-height: 1.75;
+  }
+  :where(p, h1, h2, h3, h4, label, td, th) {
+    overflow-wrap: anywhere;
   }
   input::placeholder,
   textarea::placeholder {
@@ -731,7 +740,7 @@ html:lang(en) .homepage-hero-copy h1 {
 /* One product grid for every full customer product list. Fixed minimum tracks keep one or two
    results at the normal card size, aligned from the left, and follow the space the grid has. */
 @layer components {
-  :where(article, section, [data-slot="card"]).bg-card:where(.rounded-xl,.rounded-2xl,.rounded-lg) {
+  :where(article, section, aside, form, li, [data-slot="card"], div).bg-card:where(.rounded-xl,.rounded-2xl,.rounded-lg,.rounded-3xl):not(:where(.border-0, .shadow-none, [role="dialog"], [role="menu"])) {
     border: 1px solid var(--hairline);
   }
   :where(p, label, h1, h2, h3, li, button, a):lang(my) {

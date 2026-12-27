@@ -76,7 +76,7 @@ export function ShopListCard({ shop }: { shop: Shop }) {
                   alt={p.name}
                   className="aspect-square w-full rounded-md object-cover opacity-100"
                 />
-                <p className="wrap-anywhere px-0.5 py-1 text-[13px] font-bold text-price">
+                <p className="wrap-anywhere px-0.5 py-1 text-[13px] font-bold tabular-nums text-price min-[390px]:text-sm lg:text-base">
                   {formatMMK(effectivePrice(p), lang)}
                 </p>
               </Link>

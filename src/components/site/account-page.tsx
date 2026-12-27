@@ -1,3 +1,4 @@
+import { ShopGlyph, ChatGlyph } from "@/components/site/shopping-icon";
 import { Choice } from "@/components/ui/choice";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,12 +14,10 @@ import {
   FileText,
   Info,
   LogOut,
-  MessageSquare,
   SunMoon,
   Trash2,
   Lock,
   Pencil,
-  Store,
 } from "lucide-react";
 import { deleteOwnAccount } from "@/lib/account.functions";
 import {
@@ -196,12 +195,12 @@ export function AccountPage({ workspace }: { workspace?: "shop" | "admin" }) {
             </span>
             <div className="min-w-0 flex-1 desk:w-full desk:flex-none">
               {loaded ? (
-                <p className="truncate text-base font-bold text-heading">{name}</p>
+                <p className="wrap-anywhere text-base font-bold leading-relaxed text-foreground">{name}</p>
               ) : (
                 <p className="h-6 w-32 animate-pulse rounded bg-muted desk:mx-auto" />
               )}
-              <p className="truncate text-xs text-muted-foreground">{session?.user.email}</p>
-              <span className="mt-1 inline-block rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-foreground">
+              <p className="wrap-anywhere text-xs text-muted-foreground">{session?.user.email}</p>
+              <span className="mt-1 inline-block rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-foreground">
                 {role}
               </span>
             </div>
@@ -209,7 +208,7 @@ export function AccountPage({ workspace }: { workspace?: "shop" | "admin" }) {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 shrink-0 rounded-full px-3"
+                className="min-h-11 shrink-0 rounded-full px-3"
                 disabled={!loaded}
                 onClick={() => {
                   setDraft(fullName);
@@ -271,11 +270,11 @@ export function AccountPage({ workspace }: { workspace?: "shop" | "admin" }) {
             <Row to="/addresses" icon={MapPin} label={t("addr.title")} />
             <Row to="/notifications" icon={Bell} label={t("feed.alerts")} />
             {application === "none" && (
-              <Row to="/merchant" icon={Store} label={t("account.merchant_register")} />
+              <Row to="/merchant" icon={ShopGlyph} label={t("account.merchant_register")} />
             )}
             {application === "pending" && (
               <div className={rowClass}>
-                <RowIcon icon={Store} />
+                <RowIcon icon={ShopGlyph} />
                 <span className="flex-1 text-sm font-medium text-muted-foreground">
                   {t("account.merchant_pending")}
                 </span>
@@ -290,7 +289,7 @@ export function AccountPage({ workspace }: { workspace?: "shop" | "admin" }) {
               </span>
               <Choice
                 aria-labelledby="account-language-label"
-                className="field-select h-9 w-auto max-w-40 rounded-full px-3"
+                className="field-select min-h-11 w-auto max-w-[52%] rounded-full px-3"
                 value={lang}
                 onValueChange={(v) => setLang(v === "en" ? "en" : "my")}
               >
@@ -305,7 +304,7 @@ export function AccountPage({ workspace }: { workspace?: "shop" | "admin" }) {
               </span>
               <Choice
                 aria-labelledby="account-appearance-label"
-                className="field-select h-9 w-auto max-w-40 rounded-full px-3"
+                className="field-select min-h-11 w-auto max-w-[52%] rounded-full px-3"
                 value={preference}
                 onValueChange={(v) => setPreference(normalizeThemePreference(v))}
               >
@@ -336,7 +335,7 @@ export function AccountPage({ workspace }: { workspace?: "shop" | "admin" }) {
           <div className={workspace ? undefined : "desk:hidden"}>
             <Group title={t("account.g_support")}>
               <Row to="/help" icon={CircleHelp} label={t("footer.help")} />
-              <Row to="/contact" icon={MessageSquare} label={t("footer.contact")} />
+              <Row to="/contact" icon={ChatGlyph} label={t("footer.contact")} />
               <Row to="/about" icon={Info} label={t("footer.about")} />
               <Row to="/privacy" icon={Lock} label={t("footer.privacy")} />
               <Row to="/terms" icon={FileText} label={t("footer.terms")} />
