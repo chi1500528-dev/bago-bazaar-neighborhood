@@ -1,7 +1,6 @@
 name: Messaging review (isolated)
 
-# A first workflow_dispatch would require merging the workflow onto main.
-# Only branch creation runs Supabase. Subsequent review pushes build the offline APK only.
+# Integration-only runner for the approved a8f2857 tree.
 on:
   push:
     branches: [ci/bago-messaging-review]
@@ -15,7 +14,7 @@ concurrency:
 
 jobs:
   integration:
-    if: github.event.created && !github.event.deleted
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -26,6 +25,7 @@ jobs:
           sparse-checkout: |
             /scripts/review/messaging.mjs
             /scripts/review/storage.mjs
+            /scripts/test-chat-controls.cjs
             /src/lib/chat-media.server.ts
             /src/integrations/supabase/client.server.ts
             /supabase/migrations/
@@ -43,10 +43,19 @@ jobs:
           test ! -e .env && test ! -e supabase/config.toml
           docker info >/dev/null
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg postgresql-client
+          sudo apt-get install -y --no-install-recommends ffmpeg postgresql-client postgresql-16
           echo '{"private":true}' > package.json
           npm install --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.118.0 zod@3.25.76 esbuild@0.25.12
           node_modules/.bin/esbuild src/lib/chat-media.server.ts --bundle --platform=node --format=esm --packages=external --alias:@=./src --outfile=scripts/review/handler.mjs
+      - name: Race concurrent synthetic quota reservations in a separate cluster
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/pg-tools"
+          for tool in initdb pg_ctl psql; do
+            ln -s "/usr/lib/postgresql/16/bin/$tool" "$RUNNER_TEMP/pg-tools/$tool.exe"
+          done
+          PATH="$RUNNER_TEMP/pg-tools:$PATH" node scripts/test-chat-controls.cjs
       - name: Start a new local Supabase stack without linking a project
         run: |
           set -euo pipefail
@@ -65,56 +74,3 @@ jobs:
             cd "$RUNNER_TEMP/bago-review"
             supabase stop --no-backup >stop.log 2>&1
           fi
-
-  capture:
-    if: ${{ !github.event.deleted }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /android-custom/
-            /scripts/review/mic/
-            /src/lib/barcode-decode.ts
-            /src/lib/domain/barcode.ts
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: 21
-      - name: Check the original permission gate and generate a disposable Android project
-        run: |
-          set -euo pipefail
-          test ! -e .env && test ! -e capacitor.config.ts
-          javac -d "$RUNNER_TEMP" android-custom/CaptureGate.java android-custom/test/CaptureGateTest.java
-          java -ea -cp "$RUNNER_TEMP" com.bagomarket.app.CaptureGateTest
-          echo '{"name":"bago-capture-review","version":"1.0.0","private":true}' > package.json
-          npm install --no-audit --no-fund @capacitor/{core,cli,android}@8.5.3 @zxing/library@0.23.0 rolldown@1.2.1
-          node_modules/.bin/rolldown scripts/review/mic/camera.js --format iife --no-codeSplitting --file scripts/review/mic/www/scanner.js
-          cp scripts/review/mic/capacitor.config.json .
-          node_modules/.bin/cap add android
-          node_modules/.bin/cap sync android
-          python3 android-custom/apply.py
-          python3 scripts/review/mic/offline.py
-      - name: Build and inspect the debug APK only
-        run: |
-          set -euo pipefail
-          (cd android && bash gradlew assembleDebug --no-daemon)
-          cp android/app/build/outputs/apk/debug/app-debug.apk bago-capture-review.apk
-          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print bago-capture-review.apk > packaged.xml
-          python3 android-custom/apply.py --verify < packaged.xml
-          python3 scripts/review/mic/offline.py --verify
-          sha256sum bago-capture-review.apk
-      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
-        with:
-          name: bago-capture-review
-          path: bago-capture-review.apk
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
