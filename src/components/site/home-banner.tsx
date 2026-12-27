@@ -8,6 +8,9 @@ import { useApp } from "@/lib/app-state";
 import { promotionDestination } from "@/lib/domain/admin-content";
 import { MediaImg } from "./bits";
 
+// The two strokes reference the same SVG geometry. The fill closes below the viewBox.
+const ribbon = "M-20 48 C118 48 158 109.014 300 132 C578 177 680 21 843 66 S1110 227 1420 38";
+
 function ShoppingCentreArt() {
   const id = useId();
   const { centre, gifts } = brandingAssets.hero;
@@ -22,43 +25,52 @@ function ShoppingCentreArt() {
       >
         <defs>
           <linearGradient id={`${id}-line`}>
-            <stop stopColor="#ffd991" stopOpacity="0" />
+            <stop stopColor="#ffd991" stopOpacity=".27" />
             <stop offset=".3" stopColor="#ffde8f" stopOpacity=".5" />
             <stop offset=".63" stopColor="#fff2bc" stopOpacity=".88" />
             <stop offset="1" stopColor="#edb046" stopOpacity=".17" />
           </linearGradient>
-          <linearGradient id={`${id}-s`} x1=".6" x2=".65" y1="0" y2=".95">
+          {/* Keep the original gradient bounds over the mall as the folds extend left. */}
+          <linearGradient
+            id={`${id}-s`}
+            gradientUnits="userSpaceOnUse"
+            gradientTransform="translate(300 38) scale(1120 163)"
+            x1=".6" x2=".65" y1="0" y2=".95">
             <stop stopColor="#fff2a9" stopOpacity=".23" />
             <stop offset=".54" stopColor="#d0ed9a" stopOpacity=".07" />
             <stop offset="1" stopColor="#d8ec92" stopOpacity="0" />
           </linearGradient>
-          <linearGradient id={`${id}-g`} x1=".5" x2=".6" y1=".2" y2="1">
+          <linearGradient
+            id={`${id}-fold`}
+            href={`#${id}-s`}
+            gradientTransform="translate(572 -23) scale(848 220)"
+          />
+          <linearGradient
+            id={`${id}-g`}
+            gradientUnits="userSpaceOnUse"
+            gradientTransform="translate(430 19.8) scale(1008 210.2)"
+            x1=".5" x2=".6" y1=".2" y2="1">
             <stop stopColor="#002e17" stopOpacity=".02" />
             <stop offset="1" stopColor="#002e17" stopOpacity=".4" />
           </linearGradient>
-          <path id={`${id}-ribbon`} d="M-20 120 Q120 66 300 132 C578 177 680 21 843 66 S1110 227 1420 38" />
+          <path id={`${id}-ribbon`} pathLength="1" d={ribbon} />
         </defs>
-        {/* Taper the extra folds before the original mall lighting. */}
-        <path fill={`url(#${id}-s)`} opacity=".63"
-          d="M-30 34 C170 -28 290 99 543 33 Q674 -1 763 -11 H-30Z" />
-        <path fill={`url(#${id}-g)`} opacity=".58"
-          d="M-20 10 C226 126 366 8 692 58 C403 53 201 153 -20 62Z" />
-        <path fill={`url(#${id}-s)`} opacity=".72"
-          d="M-20 120 Q120 66 300 132 C460 158 536 121 690 86 C443 183 213 102 -20 164Z" />
-        <path fill="none" stroke="#ffe3a0" opacity=".2" vectorEffect="non-scaling-stroke"
-          d="M-20 34 C160 111 382 2 657 57" />
-        <path
-          fill={`url(#${id}-s)`}
-          d="M300 201C578 177 680 21 843 66 S1110 227 1420 38V200H300Z"
-        />
+        <path fill={`url(#${id}-s)`} d={`${ribbon} V210 H-20 Z`} />
+        {/* Split the original curves at the joins to retain the right-hand control points. */}
         <path
           fill={`url(#${id}-g)`}
-          d="M430 206 C840 163 857 -73 1144 60 Q1320 129 1438 82V230H430Z"
+          d="M-20 105 C118 105 210 183 396 183
+             C560 183 673 153.283 805.1684 81.91475
+             C909.975 25.3225 986.15 -13.15 1144 60 Q1320 129 1438 82 V230 H-20 Z"
         />
         <path
-          fill={`url(#${id}-s)`}
+          fill={`url(#${id}-fold)`}
           opacity=".55"
-          d="M572 179 Q863 3 1078 43 Q1280 70 1420 -23 V-10 Q1230 130 1030 74 Q851 14 572 197Z"
+          d="M-20 70 C118 70 210 154 396 154
+             C540 154 660 122.666 766.39 82.26 Q938.25 17 1078 43
+             Q1280 70 1420 -23 V-10 Q1230 130 1030 74
+             Q913.65 35 755.05 98.6675 C650 140.837 540 169 396 169
+             C210 169 118 85 -20 85 Z"
         />
         <use
           href={`#${id}-ribbon`}
@@ -67,12 +79,11 @@ function ShoppingCentreArt() {
           vectorEffect="non-scaling-stroke"
           strokeWidth="1"
         />
-        <path
+        <use
+          href={`#${id}-ribbon`}
           className="centre-trail"
-          pathLength="1"
           strokeDasharray=".055 1.5"
           strokeDashoffset=".25"
-          d="M300 201 C578 177 680 21 843 66 S1110 227 1420 38"
           fill="none"
           stroke="#fff1bd"
           strokeLinecap="round"
