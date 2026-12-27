@@ -16,6 +16,8 @@
   border-radius: 18px;
   color: #fffbee;
   background:
+    radial-gradient(ellipse 46% 126% at 4% 104%, #bade7233, transparent 88%),
+    radial-gradient(ellipse 38% 105% at 32% -20%, #e2df682e, transparent 88%),
     radial-gradient(ellipse 62% 126% at 80% 56%, #dfcc695e, transparent 78%),
     linear-gradient(110deg, #006b2d 0%, #005e2c 45%, #07733a 73%, #005627 100%);
   box-shadow: 0 3px 9px #0045220c;
@@ -225,6 +227,24 @@
   top: 30%;
   --d: -0.6s;
 }
+.centre-banner > .centre-spark.edge-light {
+  pointer-events: none;
+  --w: 7px;
+  --d: -1.8s;
+  left: 1.1%;
+  top: 77%;
+}
+.centre-banner > .centre-spark.edge-high {
+  pointer-events: none;
+  --w: 6px;
+  --d: -0.4s;
+  left: 32%;
+  top: 4%;
+}
+@container market-centre (width < 940px) {
+  .centre-banner > .centre-spark.edge-light { --w: 5px; }
+  .centre-banner > .centre-spark.edge-high { display: none; }
+}
 .centre-glint {
   position: absolute;
   inset: -50% auto -50% 0;
@@ -274,6 +294,8 @@
     border-radius: 17px;
     padding: 7px min(44%, 175px) 7px 14px;
     background:
+      radial-gradient(ellipse 47% 97% at 9% 111%, #cddd7033, transparent 94%),
+      radial-gradient(ellipse 40% 86% at 31% -9%, #d2de7029, transparent 94%),
       radial-gradient(ellipse 72% 104% at 77% 52%, #dacf695c, transparent 94%),
       linear-gradient(110deg, #006b2d, #005e2a 51%, #006c32 100%);
   }
@@ -442,10 +464,11 @@
 }
 @keyframes centre-trail {
   from {
-    stroke-dashoffset: 1.25;
+    stroke-dashoffset: 0.25;
   }
   to {
-    stroke-dashoffset: -0.2;
+    /* One full .055 + 1.5 period. Both endpoints land in the off-path gap. */
+    stroke-dashoffset: -1.305;
   }
 }
 @keyframes centre-sheen {
@@ -479,7 +502,7 @@
     animation: centre-reflection 6s ease-in-out infinite;
   }
   .centre-trail {
-    animation: centre-trail 6s ease-in-out -1.3s infinite;
+    animation: centre-trail 6s linear -1.3s infinite;
   }
   .centre-glint {
     animation: centre-sheen 6s cubic-bezier(0.36, 0, 0.52, 1) infinite;

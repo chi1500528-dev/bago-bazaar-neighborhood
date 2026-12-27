@@ -38,6 +38,15 @@ function ShoppingCentreArt() {
           </linearGradient>
           <path id={`${id}-ribbon`} d="M-20 120 Q120 66 300 132 C578 177 680 21 843 66 S1110 227 1420 38" />
         </defs>
+        {/* Taper the extra folds before the original mall lighting. */}
+        <path fill={`url(#${id}-s)`} opacity=".63"
+          d="M-30 34 C170 -28 290 99 543 33 Q674 -1 763 -11 H-30Z" />
+        <path fill={`url(#${id}-g)`} opacity=".58"
+          d="M-20 10 C226 126 366 8 692 58 C403 53 201 153 -20 62Z" />
+        <path fill={`url(#${id}-s)`} opacity=".72"
+          d="M-20 120 Q120 66 300 132 C460 158 536 121 690 86 C443 183 213 102 -20 164Z" />
+        <path fill="none" stroke="#ffe3a0" opacity=".2" vectorEffect="non-scaling-stroke"
+          d="M-20 34 C160 111 382 2 657 57" />
         <path
           fill={`url(#${id}-s)`}
           d="M300 201C578 177 680 21 843 66 S1110 227 1420 38V200H300Z"
@@ -62,7 +71,7 @@ function ShoppingCentreArt() {
           className="centre-trail"
           pathLength="1"
           strokeDasharray=".055 1.5"
-          strokeDashoffset="1.25"
+          strokeDashoffset=".25"
           d="M300 201 C578 177 680 21 843 66 S1110 227 1420 38"
           fill="none"
           stroke="#fff1bd"
@@ -91,6 +100,8 @@ function ShoppingCentreArt() {
         <i className="centre-spark" />
         <i className="centre-spark" />
       </div>
+      <i className="centre-spark edge-light" aria-hidden="true" />
+      <i className="centre-spark edge-high" aria-hidden="true" />
       <div className="centre-glint" aria-hidden="true" />
     </>
   );
