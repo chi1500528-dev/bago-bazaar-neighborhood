@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { Mic, Plus, Square, X, Image, Video } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import {
@@ -112,16 +112,17 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
     rec = useRef<MediaRecorder | null>(null),
     xhr = useRef<XMLHttpRequest | null>(null),
     clock = useRef<number>(0),
+    micRequest = useRef<symbol | null>(null),
     alive = useRef(true);
   const recording = elapsed !== undefined,
     busy = progress !== undefined;
-  const stop = () => {
+  const stop = useCallback(() => {
     clearInterval(clock.current);
     const r = rec.current;
     if (r?.state === "recording") r.stop();
     r?.stream.getTracks().forEach((t) => t.stop());
-  };
-  const cancel = () => {
+  }, []);
+  const cancel = useCallback(() => {
     if (rec.current) rec.current.onstop = null;
     stop();
     rec.current = null;
@@ -134,16 +135,22 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
     set(undefined);
     fail(false);
     setProgress(undefined);
-  };
+  }, [stop]);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      micRequest.current = null;
       if (rec.current) rec.current.onstop = null;
       stop();
       xhr.current?.abort();
     };
-  }, []);
+  }, [stop]);
+  // Android can return the permission result after the user changes conversations.
+  useEffect(() => {
+    micRequest.current = null;
+    if (rec.current) cancel();
+  }, [c, cancel]);
   const add = (blob: Blob) => {
     if (!blob.size || blob.size > 8 * 1024 * 1024) {
       toast.error(t("chat.ui_choose_a_file_up"));
@@ -153,11 +160,14 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
     fail(false);
   };
   const record = async () => {
+    if (micRequest.current || rec.current) return;
+    const request = Symbol();
+    micRequest.current = request;
     let stream: MediaStream | undefined;
     try {
       if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) throw Error();
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!alive.current || rec.current) {
+      if (micRequest.current !== request) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
@@ -181,8 +191,11 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
       }, 1000);
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
+      if (micRequest.current !== request) return;
       rec.current = null;
       toast.error(t("chat.ui_recording_unavailable_check_microphone"));
+    } finally {
+      if (micRequest.current === request) micRequest.current = null;
     }
   };
   const send = () => {
