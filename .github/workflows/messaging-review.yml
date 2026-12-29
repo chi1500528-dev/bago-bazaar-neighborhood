@@ -52,9 +52,17 @@ jobs:
           set -euo pipefail
           umask 077
           mkdir "$RUNNER_TEMP/pg-tools"
-          for tool in initdb pg_ctl psql; do
-            ln -s "/usr/lib/postgresql/16/bin/$tool" "$RUNNER_TEMP/pg-tools/$tool.exe"
+          for tool in pg_ctl psql; do
+            printf '#!/bin/bash\nexec /usr/lib/postgresql/16/bin/%s "$@"\n' "$tool" >"$RUNNER_TEMP/pg-tools/$tool.exe"
           done
+          cat >"$RUNNER_TEMP/pg-tools/initdb.exe" <<'WRAPPER'
+          #!/bin/bash
+          set -eu
+          test "$1" = -U && test "$3" = -D
+          /usr/lib/postgresql/16/bin/initdb "$@"
+          printf "\nunix_socket_directories = ''\n" >>"$4/postgresql.conf"
+          WRAPPER
+          chmod 700 "$RUNNER_TEMP/pg-tools/"*.exe
           PATH="$RUNNER_TEMP/pg-tools:$PATH" node scripts/test-chat-controls.cjs
       - name: Start a new local Supabase stack without linking a project
         run: |
