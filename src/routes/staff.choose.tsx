@@ -2,7 +2,7 @@ import { ShopGlyph } from "@/components/site/shopping-icon";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { RequireAuth, WorkspaceSwitcher } from "@/components/site/shell";
-import { ErrorBox } from "@/components/site/bits";
+import { StartupRetry } from "@/components/site/startup-retry";
 import { useApp } from "@/lib/app-state";
 import { useStaffShops } from "@/lib/staff-access";
 export const Route = createFileRoute("/staff/choose")({ component: Choose });
@@ -23,7 +23,7 @@ function Choose() {
           {shops.isFetching ? (
             <p role="status" className="py-6 text-center text-muted-foreground">{t("common.loading")}</p>
           ) : shops.isError ? (
-            <ErrorBox onRetry={() => void shops.refetch()} />
+            <StartupRetry onRetry={() => void shops.refetch()} />
           ) : shops.data?.length ? (
             shops.data.map((s) => (
               <Link

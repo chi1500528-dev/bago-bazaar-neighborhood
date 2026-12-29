@@ -17,6 +17,7 @@ import {
   ImageOff,
   type LucideIcon,
 } from "lucide-react";
+import { storageImageUrl } from "@/lib/sb-relay";
 import { useMediaUrl } from "@/lib/media";
 import { useApp } from "@/lib/app-state";
 import { cn } from "@/lib/utils";
@@ -113,7 +114,8 @@ export function MediaImg({
 }) {
   const isUrl = !!path && path.startsWith("http");
   const { data, isPending } = useMediaUrl(isUrl ? null : path);
-  const src = isUrl ? path : data;
+  const image = isUrl ? path : data;
+  const src = image && storageImageUrl(image);
   const [loaded, setLoaded] = useState(false);
   const [failedSrc, setFailedSrc] = useState<string>();
   if (fallback && src && failedSrc === src) return fallback;

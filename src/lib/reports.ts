@@ -5,10 +5,9 @@ import type { DayRange, PosCsvSale, OrderCsvRow, ReceiptSettings } from "@/lib/d
 
 type Err = { message: string; code?: string } | null;
 type Res<T> = Promise<{ data: T | null; error: Err }>;
-const rpc = supabase.rpc.bind(supabase) as unknown as <T>(
-  fn: string,
-  args: Record<string, unknown>,
-) => Res<T>;
+// Keep the client lazy. Reading supabase.rpc during route imports starts Auth before the relay.
+const rpc = <T>(fn: string, args: Record<string, unknown>) =>
+  supabase.rpc(fn as never, args as never) as unknown as Res<T>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const from = (t: string) => (supabase.from as any).call(supabase, t);
 
