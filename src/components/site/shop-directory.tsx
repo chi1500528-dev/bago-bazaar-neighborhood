@@ -1,12 +1,12 @@
 import { ListFilter } from "@/components/site/list-filter";
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { getRouteApi } from "@tanstack/react-router";
+import { getRouteApi, useRouterState } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { categoriesQuery } from "@/lib/queries";
 import { directoryCategories, directoryCount, directoryQuery } from "@/lib/shop-directory";
-import type { DirectoryTab } from "@/lib/domain/mobile-home";
+import { feedSearch, type DirectoryTab } from "@/lib/domain/mobile-home";
 import { ShopListCard } from "./shop-list-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorBox } from "./bits";
@@ -14,15 +14,15 @@ import { CatalogLoading } from "./catalog-loading";
 import { RequireAuth } from "./shell";
 const api = getRouteApi("/");
 function DirectoryFilter() {
-  const { t,pick } = useApp(),
-    s = api.useSearch(),
-    navigate = api.useNavigate();
+  const { t, pick } = useApp();
+  const category = useRouterState({ select: (s) => feedSearch(s.location.search).cat });
+  const navigate = api.useNavigate();
   const cats = useQuery(categoriesQuery),
     used = useQuery(directoryCategories);
   return (
     <ListFilter
       label={t("feed.filters")}
-      value={s.cat ?? ""}
+      value={category ?? ""}
       options={(cats.data ?? [])
         .filter((c) => used.data?.includes(c.id))
         .map((c) => [c.id, pick(c.name_my, c.name_en)])}
@@ -38,12 +38,14 @@ function DirectoryFilter() {
 }
 export function ShopSearch({ className = "" }: { className?: string }) {
   const { t } = useApp();
-  const s = api.useSearch();
+  // The shared header switches on location before the Home match is committed
+  // on Back. Both search and filter must read that same location, not the outlet.
+  const q = useRouterState({ select: (s) => feedSearch(s.location.search).q ?? "" });
   const navigate = api.useNavigate();
-  const [text, setText] = useState(s.q ?? "");
-  useEffect(() => setText(s.q ?? ""), [s.q]);
+  const [text, setText] = useState(q);
+  useEffect(() => setText(q), [q]);
   useEffect(() => {
-    if (text.trim() === (s.q ?? "")) return;
+    if (text.trim() === q) return;
     const timer = setTimeout(
       () =>
         void navigate({
@@ -58,7 +60,7 @@ export function ShopSearch({ className = "" }: { className?: string }) {
       200,
     );
     return () => clearTimeout(timer);
-  }, [text, s.q, navigate]);
+  }, [text, q, navigate]);
   return (
     <form
       role="search"

@@ -11,6 +11,9 @@ export const rolesQuery = (session: Session | null) =>
     enabled: !!session,
     networkMode: "always",
     retry: false,
+    // Session restoration enables this observer after mount. A fresh cache hit
+    // would skip the read that AppProvider requires for isFetchedAfterMount.
+    staleTime: 0,
     refetchOnMount: "always",
     queryFn: async ({ signal }): Promise<Role[]> => {
       if (!session) return [];

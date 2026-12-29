@@ -759,7 +759,13 @@ export function Footer() {
   );
 }
 
-export function PageShell({ children }: { children: ReactNode }) {
+export function PageShell({
+  children,
+  startupHome,
+}: {
+  children: ReactNode;
+  startupHome: boolean;
+}) {
   const { roles, session, authReady, authFailed, retryAuth, rolesReady, rolesFailed, t } = useApp();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -770,21 +776,13 @@ export function PageShell({ children }: { children: ReactNode }) {
   const signIn = path === "/auth" && (!authReady || !!owner);
   const landing = mobileHome || isShopPath(path) || isAdminPath(path);
 
-  const publicVisit = useRouterState({
-    select: (s) => {
-      const search = s.location.search as { tab?: string; view?: string };
-      return !!(search.tab || search.view);
-    },
-  });
   const initial =
-    mobileHome &&
-    !publicVisit &&
-    authReady &&
-    owner &&
-    sessionStorage.getItem("bm-owner-landed") !== owner;
+    startupHome && authReady && owner && sessionStorage.getItem("bm-owner-landed") !== owner;
   const staff = useStaffLanding(initial ? owner : undefined);
   const [redirectFailed, setRedirectFailed] = useState(false);
-  const failed = authFailed || (landing && !!owner && (rolesFailed || staff.failed || redirectFailed));
+  const failed =
+    authFailed ||
+    (landing && !!owner && (rolesFailed || staff.failed || (initial && redirectFailed)));
   const redirect =
     initial &&
     rolesReady &&
@@ -813,6 +811,13 @@ export function PageShell({ children }: { children: ReactNode }) {
   // Each workspace has its own navigation; shopping navigation stays on shopping pages.
   const workspace: Workspace | "pending" = unresolved ? "pending" : workspaceForPath(path, roles);
   const market = workspace === "market";
+  // Remember a resolved Marketplace visit across a reload in this tab. The marker
+  // only suppresses automatic routing. It never authorizes a workspace.
+  useEffect(() => {
+    if (market && mobileHome && owner) {
+      sessionStorage.setItem("bm-owner-landed", owner);
+    }
+  }, [market, mobileHome, owner]);
   const focus = useRouterState({
     select: (s) => focusKindFor(s.location.pathname, s.location.search as Record<string, unknown>),
   });
