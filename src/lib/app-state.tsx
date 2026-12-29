@@ -28,6 +28,8 @@ interface AppState {
   setTownship: (id: string | null) => void;
   session: Session | null;
   authReady: boolean;
+  authFailed: boolean;
+  retryAuth: () => void;
   /** True once the signed-in account's roles are known (always true when signed out). */
   rolesReady: boolean;
   rolesFailed: boolean;
@@ -59,6 +61,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [authFailed, setAuthFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retryAuth = useCallback(() => {
+    setAuthFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
   const currentCart = useRef<CartLine[]>([]);
   const cartKey = useRef("bm.cart");
   const pendingCarts = useRef(new Map<string, CartLine[]>());
@@ -134,17 +142,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
       void supabase.auth.signOut({ scope: "local" });
     }
     sessionStorage.setItem("bm.alive", "1");
-    let active = true,
-      observed = false;
-    supabase.auth.getSession().then(({ data }) => {
+    let active = true;
+    let observed = false;
+    // Bound SDK initialization too (session lock, storage, token rotation). A null
+    // INITIAL_SESSION can also mean a failed refresh. Wait for getSession's error.
+    const fail = () => {
       if (!active || observed) return;
+      active = false;
+      setAuthFailed(true);
+    };
+    const deadline = setTimeout(fail, 15000);
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active || observed) return;
+      clearTimeout(deadline);
+      if (error) return fail();
       restoreCart(data.session?.user.id);
       setSession(data.session);
       setAuthReady(true);
-    });
+    }, fail);
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
-      if (!active) return;
+      if (!active || (event === "INITIAL_SESSION" && !s)) return;
       observed = true;
+      clearTimeout(deadline);
       setAuthReady(true);
       if (event === "SIGNED_OUT") sessionStorage.removeItem("bm-owner-landed");
       restoreCart(s?.user.id);
@@ -155,10 +174,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       active = false;
+      clearTimeout(deadline);
       window.removeEventListener("storage", syncCart);
       data.subscription.unsubscribe();
     };
-  }, [qc, updateCart]);
+  }, [qc, updateCart, attempt]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -166,14 +186,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const uid = session?.user.id;
   const roleResult = useQuery(rolesQuery(session));
-  const roles = roleResult.isError ? noRoles : (roleResult.data ?? noRoles);
-  const rolesReady = authReady && (!session || roleResult.isFetched);
+  const rolesReady = authReady && (!session || roleResult.isFetchedAfterMount);
+  const roles = rolesReady && roleResult.isSuccess ? roleResult.data : noRoles;
   const previousUid = useRef(uid);
   useEffect(() => {
     const previous = previousUid.current;
     previousUid.current = uid;
     if (!previous || previous === uid) return;
     qc.removeQueries({ queryKey: ["roles", previous], exact: true });
+    qc.removeQueries({ queryKey: ["staff-landing", previous] });
+    qc.removeQueries({ queryKey: ["staff-workspaces", previous] });
     qc.removeQueries({ queryKey: ["admin", previous] });
     for (const key of ["chat-inbox", "chat-thread", "chat-conversation", "notify-feed"]) {
       qc.removeQueries({ queryKey: [key, previous] });
@@ -225,6 +247,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setTownship,
       session,
       authReady,
+      authFailed,
+      retryAuth,
       rolesReady,
       rolesFailed: roleResult.isError,
       roles,
@@ -264,6 +288,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setTownship,
       session,
       authReady,
+      authFailed,
+      retryAuth,
       rolesReady,
       roleResult.isError,
       roles,

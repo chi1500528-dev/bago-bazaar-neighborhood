@@ -23,6 +23,7 @@ import {
   User,
 } from "lucide-react";
 import { ShoppingIcon } from "./shopping-icon";
+import { StartupRetry } from "./startup-retry";
 import { ErrorBox, Logo } from "./bits";
 import { HomeCatalogFilter, MobileHomeSearch } from "./home-search";
 import { ScopedSearch, type SearchScope } from "./scoped-search";
@@ -295,9 +296,10 @@ export function WorkspaceSwitcher({
   const c = useUnreadCounts();
   const offered = availableWorkspaces(roles);
   const staff = useStaffShops(session?.user.id);
+  const assignments = staff.isError ? undefined : staff.data;
   const merchant = offered.includes("shop");
   const admin = offered.includes("admin");
-  if (offered.length < 2 && !staff.data?.length && active !== "staff") return null;
+  if (offered.length < 2 && !assignments?.length && active !== "staff") return null;
   const shopAlerts = merchant ? c.shopMessages + c.newOrders : 0;
   const label = {
     staff: t("staff.workspace"),
@@ -356,7 +358,7 @@ export function WorkspaceSwitcher({
             {row("market")}
           </Link>
         </DropdownMenuItem>
-        {staff.data?.map(({ shop, slug }) => {
+        {assignments?.map(({ shop, slug }) => {
           const current = active === "staff" && staffSlug === slug;
           return (
             <DropdownMenuItem
@@ -758,7 +760,7 @@ export function Footer() {
 }
 
 export function PageShell({ children }: { children: ReactNode }) {
-  const { roles, session, authReady, rolesReady, rolesFailed, t } = useApp();
+  const { roles, session, authReady, authFailed, retryAuth, rolesReady, rolesFailed, t } = useApp();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const mobileHome = path === "/";
@@ -781,7 +783,8 @@ export function PageShell({ children }: { children: ReactNode }) {
     owner &&
     sessionStorage.getItem("bm-owner-landed") !== owner;
   const staff = useStaffLanding(initial ? owner : undefined);
-  const failed = landing && !!owner && (rolesFailed || staff.failed);
+  const [redirectFailed, setRedirectFailed] = useState(false);
+  const failed = authFailed || (landing && !!owner && (rolesFailed || staff.failed || redirectFailed));
   const redirect =
     initial &&
     rolesReady &&
@@ -790,12 +793,23 @@ export function PageShell({ children }: { children: ReactNode }) {
     (staff.destination || roles.includes("merchant"));
   useEffect(() => {
     if (!redirect) return;
-    if (staff.destination) void navigate({ href: staff.destination, replace: true });
-    else void navigate({ to: "/merchant", search: {}, replace: true });
+    let active = true;
+    const fail = () => {
+      if (active) setRedirectFailed(true);
+    };
+    const deadline = setTimeout(fail, 15000);
+    const navigation = staff.destination
+      ? navigate({ href: staff.destination, replace: true })
+      : navigate({ to: "/merchant", search: {}, replace: true });
+    void Promise.resolve(navigation).catch(fail);
+    return () => {
+      active = false;
+      clearTimeout(deadline);
+    };
   }, [redirect, navigate, staff.destination]);
   const waiting =
     landing && (!authReady || (!!owner && !rolesReady) || staff.waiting || redirect || failed);
-  const unresolved = signIn || waiting;
+  const unresolved = authFailed || signIn || waiting;
   // Each workspace has its own navigation; shopping navigation stays on shopping pages.
   const workspace: Workspace | "pending" = unresolved ? "pending" : workspaceForPath(path, roles);
   const market = workspace === "market";
@@ -830,7 +844,7 @@ export function PageShell({ children }: { children: ReactNode }) {
       />
       <main className="page-main container-page min-w-0 flex-1 pb-8">
         {failed ? (
-          <ErrorBox onRetry={() => window.location.reload()} />
+          <StartupRetry onRetry={authFailed ? retryAuth : undefined} />
         ) : waiting ? (
           <p role="status" className="py-16 text-center text-muted-foreground">
             {t("common.loading")}
@@ -848,10 +862,11 @@ export function PageShell({ children }: { children: ReactNode }) {
 
 /** Client-side gate for signed-in pages. Data is still protected by database rules. */
 export function RequireAuth({ role, children }: { role?: "admin"; children: ReactNode }) {
-  const { session, authReady, t } = useApp();
+  const { session, authReady, authFailed, retryAuth, rolesReady, t } = useApp();
   const returnTo = useRouterState({ select: (state) => authReturnPath(state.location.href) });
   const roles = useQuery({ ...rolesQuery(session), enabled: false });
-  if (!authReady)
+  if (authFailed) return <StartupRetry onRetry={retryAuth} />;
+  if (!authReady || (role && session && rolesReady === false && !roles.isError))
     return <p role="status" className="py-8 text-center text-muted-foreground">{t("common.loading")}</p>;
   if (!session)
     return (

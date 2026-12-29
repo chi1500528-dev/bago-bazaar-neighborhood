@@ -1,3 +1,5 @@
+import { StartupRetry } from "@/components/site/startup-retry";
+import { startupRead } from "@/lib/startup";
 import { Logo } from "@/components/site/bits";
 import { useStaffLanding } from "@/lib/staff-access";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -125,29 +127,32 @@ function AuthPage() {
       void navigate({ to: "/merchant", search: {}, replace: true });
       return;
     }
-    let off = false;
-    // An owner whose shop is still waiting for approval also opens My Shop; everyone else the market.
-    supabase
-      .from("shops")
-      .select("id")
-      .eq("owner_id", session.user.id)
-      .limit(1)
-      .then(({ data, error }) => {
-        if (off) return;
-        if (error) {
-          setOwnerError(true);
-          return;
-        }
-        if (data && data.length) {
-          navigate({ to: "/merchant", search: {}, replace: true });
+    // The owner's approval check is also on the sign-in critical path.
+    const controller = new AbortController();
+    void startupRead(
+      (signal) =>
+        supabase
+          .from("shops")
+          .select("id")
+          .eq("owner_id", session.user.id)
+          .limit(1)
+          .retry(false)
+          .abortSignal(signal),
+      controller.signal,
+    )
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (data.length) {
+          void navigate({ to: "/merchant", search: {}, replace: true });
         } else {
           sessionStorage.setItem("bm-owner-landed", session.user.id);
           void navigate({ to: "/", replace: true });
         }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOwnerError(true);
       });
-    return () => {
-      off = true;
-    };
+    return () => controller.abort();
   }, [
     session,
     navigate,
@@ -168,7 +173,7 @@ function AuthPage() {
         : t("auth.forgot_title");
   // Signed in: a neutral wait while the account is checked, then straight to the right page.
   if (session && (rolesFailed || ownerError || failed) && mode !== "forgot")
-    return <Button onClick={() => window.location.reload()}>{t("common.retry")}</Button>;
+    return <StartupRetry />;
   if (session && mode !== "forgot")
     return (
       <div className="surface mx-auto my-5 max-w-md px-4 py-8 text-center" role="status" aria-live="polite">

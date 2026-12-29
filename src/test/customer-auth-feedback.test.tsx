@@ -29,7 +29,17 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => ({
       select: () => ({
-        eq: () => ({ limit: async () => ({ data: mock.owned ? [{ id: "shop" }] : [] }) }),
+        eq: () => ({
+          limit: () => ({
+            retry: () => ({
+              abortSignal: async () => ({
+                data: mock.owned ? [{ id: "shop" }] : [],
+                status: 200,
+                error: null,
+              }),
+            }),
+          }),
+        }),
       }),
     }),
     auth: {

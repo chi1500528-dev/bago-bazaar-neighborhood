@@ -10,10 +10,9 @@ type Res<T> = Promise<{
   status?: number;
 }>;
 type RpcRequest<T> = Res<T> & { setHeader(name: string, value: string): Res<T> };
-const rpc = supabase.rpc.bind(supabase) as unknown as <T>(
-  fn: string,
-  args: Record<string, unknown>,
-) => RpcRequest<T>;
+// Keep the client lazy. Reading supabase.rpc during route imports starts Auth before the relay.
+const rpc = <T>(fn: string, args: Record<string, unknown>) =>
+  supabase.rpc(fn as never, args as never) as unknown as RpcRequest<T>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const from = (t: string) => (supabase.from as any).call(supabase, t);
 

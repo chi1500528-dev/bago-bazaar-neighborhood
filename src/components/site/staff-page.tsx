@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ErrorBox } from "@/components/site/bits";
+import { StartupRetry } from "@/components/site/startup-retry";
 import { RequireAuth, WorkspaceHeader } from "./shell";
 import { useApp } from "@/lib/app-state";
 import { StaffTools } from "./staff-tools";
@@ -26,7 +26,7 @@ export function StaffPage({ slug }: { slug: string }) {
           {shops.isPending || (shops.isFetching && !shops.isFetchedAfterMount) ? (
             <p role="status" className="py-6 text-center text-muted-foreground">{t("common.loading")}</p>
           ) : shops.isError ? (
-            <ErrorBox onRetry={() => void shops.refetch()} />
+            <StartupRetry onRetry={() => void shops.refetch()} />
           ) : selected ? (
             <StaffTools
               key={JSON.stringify([session?.user.id, selected.membership, slug])}

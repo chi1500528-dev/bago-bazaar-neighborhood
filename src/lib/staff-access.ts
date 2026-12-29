@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { startupRead } from "./startup";
 // Local extension until the optional migration is approved and types regenerated.
 type StaffDB = {
   public: Omit<Database["public"], "Functions"> & {
@@ -67,11 +68,25 @@ export const permissionGroups: Tool[][] = [
   ["reports"],
   ["chat"],
 ];
+// Null indicates an unverified/unavailable identity. Only [] means no assignments.
+async function readAssignments({ signal }: { signal: AbortSignal }) {
+  const data = await startupRead(
+    (attempt) =>
+      (supabase as unknown as SupabaseClient<StaffDB>)
+        .rpc("staff_access_v1", { action: "workspaces", args: {} })
+        .abortSignal(attempt),
+    signal,
+  );
+  if (!Array.isArray(data)) throw new Error("Invalid workspace response");
+  return data as Assignment[];
+}
+
 export function useStaffShops(account?: string, refresh = false) {
   return useQuery({
     queryKey: ["staff-workspaces", account],
     enabled: !!account,
-    queryFn: async () => (await staffAccess<Assignment[]>("workspaces", {})) ?? [],
+    networkMode: "always",
+    queryFn: readAssignments,
     staleTime: 15000,
     refetchInterval: refresh ? 30000 : false,
     refetchOnMount: refresh ? "always" : true,
@@ -88,7 +103,8 @@ export function useStaffLanding(account?: string) {
     gcTime: 0,
     retry: false,
     refetchOnMount: "always",
-    queryFn: async () => (await staffAccess<Assignment[]>("workspaces", {})) ?? [],
+    networkMode: "always",
+    queryFn: readAssignments,
   });
   const all = check.data ?? [];
   const waiting = !!account && (check.isPending || check.isFetching);

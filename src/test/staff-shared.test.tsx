@@ -43,7 +43,7 @@ const full: Assignment = {
   tools: ["manage", "pos", "products", "stock", "reports", "chat"],
 };
 function mount(shop: Assignment, unread = () => 0) {
-  rpc.mockImplementation(async (name, { action, args, op, p_member, p_slug }) => {
+  rpc.mockImplementation((name, { action, args, op, p_member, p_slug }) => {
     if (name === "staff_workspace_v1") {
       expect(p_member).toBe(shop.membership);
       expect(p_slug).toBe(shop.slug);
@@ -101,7 +101,8 @@ function mount(shop: Assignment, unread = () => 0) {
       };
     }
     expect(name).toBe("staff_access_v1");
-    if (action === "workspaces") return { data: [{ ...shop }] };
+    if (action === "workspaces")
+      return { abortSignal: async () => ({ data: [{ ...shop }], error: null, status: 200 }) };
     if (action === "sale") return { data: { sale_number: 4 } };
     expect(args.slug).toBe(shop.slug);
     expect(args.membership).toBe(shop.membership);
@@ -262,4 +263,18 @@ it("shows the scoped Messages badge on both bars and hides it at zero or after r
     expect(nav().map((el) => el.textContent)).toEqual(["Counter POS", "Online Orders"]),
   );
   expect(badges()).toHaveLength(0);
+});
+
+it("hides a previously successful Staff screen when the next membership read is denied", async () => {
+  const { qc } = mount({ ...full });
+  await screen.findByText("Latte");
+  rpc.mockImplementationOnce(() => ({
+    abortSignal: async () => ({ error: { message: "denied" }, data: null, status: 403 }),
+  }));
+  await qc.invalidateQueries({ queryKey: ["staff-workspaces"] });
+  await screen.findByText(translate("en", "startup.failed"));
+  expect(screen.queryByText("Latte")).toBeNull();
+  expect(screen.queryByRole("navigation")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: translate("en", "common.retry") }));
+  await screen.findByText("Latte");
 });
