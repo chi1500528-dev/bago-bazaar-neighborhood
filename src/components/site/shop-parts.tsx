@@ -73,7 +73,7 @@ export function ShopBubble({
       >
         {children}
       </div>
-      <time dateTime={at} className="mt-0.5 px-1.5 text-[11px] text-muted-foreground">
+      <time dateTime={at} className="mt-0.5 px-1.5 text-xs text-muted-foreground">
         {time}
       </time>
     </div>

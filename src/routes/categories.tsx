@@ -41,6 +41,7 @@ type CategoriesSearch = {
   sub?: string;
   /** Words typed in this page's own search field. */
   q?: string;
+  group?: string;
   filters?: CatalogFilters;
   sort?: CatalogSort;
   /** "all" keeps the subcategory grid open, also after returning from a product. */
@@ -58,6 +59,7 @@ export const Route = createFileRoute("/categories")({
     const filters = chosen ? catalogFiltersFromSearch(search["filters"]) : undefined;
     const sort = chosen ? catalogSortFromSearch(search["sort"]) : undefined;
     return {
+      ...(!chosen && typeof search["group"]==="string" && SLUG.test(search["group"]) ? {group:search["group"]}:{}),
       ...(chosen ? { category } : {}),
       ...(chosen && typeof sub === "string" && SLUG.test(sub) ? { sub } : {}),
       ...(typeof q === "string" && q.trim() ? { q: q.trim().slice(0, 100) } : {}),
@@ -134,7 +136,7 @@ function Categories() {
       />
     );
   if (q.isError) return <ErrorBox onRetry={() => q.refetch()} />;
-  if (!search.category) return <Directory all={q.data} words={search.q ?? ""} />;
+  if (!search.category) return <Directory all={search.group?q.data.filter(c=>c.slug===search.group):q.data} words={search.q ?? ""} />;
   const picked = selectCategory(q.data, search.category, search.sub);
   if (!picked.main)
     return (
@@ -179,6 +181,7 @@ function Directory({ all, words }: { all: Category[]; words: string }) {
       <h1 className="sr-only desk:not-sr-only desk:mb-3 desk:text-2xl desk:font-bold desk:text-heading">
         {t("nav.categories")}
       </h1>
+      <p className="mb-2 text-[13px] tabular-nums text-muted-foreground" role="status">{t("nav.categories")} · {top.length}</p>
       {top.length === 0 ? (
         <EmptyState text={t("categories.no_match")} />
       ) : (
@@ -276,7 +279,7 @@ function Detail({
           <span className="block w-full truncate">{name}</span>
         </>
       ),
-      "flex w-[4.5rem] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl py-1 text-center text-[11px] font-semibold leading-relaxed text-heading focus-visible:outline-2 focus-visible:outline-ring data-[on=true]:text-primary desk:w-24 desk:text-xs",
+      "flex w-[4.5rem] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl py-1 text-center text-xs font-semibold leading-relaxed text-heading focus-visible:outline-2 focus-visible:outline-ring data-[on=true]:text-primary desk:w-24 desk:text-xs",
     );
   const card = (category?: Category) =>
     option(

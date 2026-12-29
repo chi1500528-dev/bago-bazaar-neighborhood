@@ -188,7 +188,7 @@ export function AddressBook({
   if (edit) {
     if (q.isLoading)
       return (
-        <p className="py-10 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
+        <p className="py-6 text-center text-[15px] text-muted-foreground">{t("common.loading")}</p>
       );
     if (q.isError) return <ErrorBox onRetry={() => q.refetch()} />;
     const saved = edit === "new" ? undefined : (q.data ?? []).find((a) => a.id === edit);
@@ -251,12 +251,12 @@ export function AddressBook({
         </AlertDialog>
         <div className="flex min-w-0 items-center gap-1">
           <BackArrow to="/account" />
-          <h1 className="min-w-0 flex-1 truncate text-lg font-bold text-heading desk:text-xl">
+          <h1 className="min-w-0 flex-1 wrap-anywhere text-lg font-bold text-heading desk:text-xl">
             {t("addr.title")}
           </h1>
           <Button
             size="sm"
-            className="h-9 shrink-0 rounded-full px-3 text-xs font-bold"
+            className="min-h-11 shrink-0 rounded-full px-3 text-xs font-bold"
             disabled={!q.isSuccess || busy || removing}
             onClick={() => onEdit("new")}
           >
@@ -265,7 +265,7 @@ export function AddressBook({
           </Button>
         </div>
         {q.isLoading ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
+          <p className="py-6 text-center text-[15px] text-muted-foreground">{t("common.loading")}</p>
         ) : q.isError ? (
           <ErrorBox onRetry={() => q.refetch()} />
         ) : !(q.data ?? []).length ? (
@@ -282,11 +282,11 @@ export function AddressBook({
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <TypeIcon aria-hidden className="size-[18px] shrink-0 text-primary" />
-                    <p className="min-w-0 truncate text-sm font-bold text-heading">
+                    <p className="min-w-0 wrap-anywhere text-[15px] font-semibold text-foreground">
                       {addressTypeLabel(a.label, t) || a.recipient_name}
                     </p>
                     {a.is_default && (
-                      <span className="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary">
+                      <span className="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary">
                         {t("addr.default")}
                       </span>
                     )}

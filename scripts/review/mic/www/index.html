@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; media-src blob:; connect-src 'none'"
+    />
+    <title>Bago Capture Review</title>
+    <style>
+      body {
+        margin: 0;
+        padding: max(40px, env(safe-area-inset-top)) 18px max(52px, env(safe-area-inset-bottom));
+        font: 16px/1.55 system-ui;
+        color: #163929;
+        background: #f4f8f3;
+      }
+      main {
+        margin: auto;
+        max-width: 420px;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      button {
+        min-height: 48px;
+        padding: 0 20px;
+        font: inherit;
+        border: 0;
+        border-radius: 24px;
+        color: white;
+        background: #006b2d;
+      }
+      button:disabled {
+        opacity: 0.45;
+      }
+      h2 {
+        font-size: 18px;
+        margin-top: 18px;
+      }
+      section {
+        background: white;
+        border: 1px solid #dce7da;
+        padding: 0 14px;
+        border-radius: 16px;
+        margin: 12px 0;
+      }
+      button {
+        margin: 0 4px 6px 0;
+        padding: 0 14px;
+      }
+      video {
+        border-radius: 10px;
+        max-height: 32vh;
+        background: #163929;
+      }
+      video,
+      input,
+      audio {
+        width: 100%;
+      }
+    </style>
+    <script src="mic.js" defer></script>
+    <script src="scanner.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Bago Capture Review</h1>
+      <p>Offline only. Nothing is uploaded or saved.</p>
+      <section>
+        <h2>Barcode scanner</h2>
+        <p>Scan a test label or check the decoder without a camera.</p>
+        <video muted playsinline hidden></video>
+        <button id="scan">Scan barcode</button>
+        <button id="check">Self-check</button>
+        <p id="result" role="status">Ready</p>
+      </section>
+      <section>
+        <h2>Microphone</h2>
+        <p>Record for up to five seconds, then play or discard.</p>
+        <button id="record">Record</button>
+        <button id="discard" disabled>Discard</button>
+        <p id="status" role="status">Ready</p>
+        <audio controls hidden></audio>
+      </section>
+      <section>
+        <h2>Photo picker</h2>
+        <input type="file" aria-label="Select a test image" accept="image/*" />
+        <p id="picked" role="status">Choose a test image or cancel.</p>
+      </section>
+    </main>
+  </body>
+</html>

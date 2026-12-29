@@ -29,7 +29,7 @@ vi.mock("@/components/site/bits", () => ({
   EmptyState: () => null,
   StatusBadge: () => null,
 }));
-vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => true }));
+vi.mock("@/hooks/use-media-query", () => ({ useDeskLayout:()=>true, useMediaQuery: () => true }));
 afterEach(() => {
   cleanup();
   rpc.mockReset();

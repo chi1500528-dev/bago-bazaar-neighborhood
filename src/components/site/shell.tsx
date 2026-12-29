@@ -1,3 +1,4 @@
+import { ShopGlyph } from "@/components/site/shopping-icon";
 import { ShopSearch } from "./shop-directory";
 import { FocusHeader, focusKindFor } from "./focus-header";
 import { cartCounts } from "@/lib/domain/rules";
@@ -18,9 +19,7 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
-  ShoppingCart,
   SlidersHorizontal,
-  Store,
   User,
 } from "lucide-react";
 import { ShoppingIcon } from "./shopping-icon";
@@ -268,7 +267,7 @@ export function CartLink() {
       className="relative inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-accent"
       aria-label={t("nav.cart")}
     >
-      <ShoppingCart className="size-4" />
+      <ShoppingIcon name="cart" className="size-5" />
       <span className="hidden sm:inline">{t("nav.cart")}</span>
       {n > 0 && (
         <span className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
@@ -307,7 +306,7 @@ export function WorkspaceSwitcher({
     admin: t("nav.admin"),
   };
   const row = (id: Workspace, n = 0) => {
-    const RowIcon = { market: ShoppingBag, shop: Store, admin: ShieldCheck }[id];
+    const RowIcon = { market: ShoppingBag, shop: ShopGlyph, admin: ShieldCheck }[id];
     return (
       <>
         <RowIcon aria-hidden className="size-4" />
@@ -629,7 +628,7 @@ export function BottomNav() {
   const n = cartCounts(cart).lines;
   const c = useUnreadCounts();
   const tabClass =
-    "relative flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] font-semibold leading-tight text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:text-primary";
+    "relative flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[12px] min-[390px]:text-xs font-medium leading-tight text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:text-primary";
   const tab = (icon: "home" | "shop" | "cart" | "chat" | "categories", label: string, badge = 0) => (
     <>
       <span className="relative grid h-6 place-items-center [&_svg]:size-[21px]">
@@ -853,15 +852,15 @@ export function RequireAuth({ role, children }: { role?: "admin"; children: Reac
   const returnTo = useRouterState({ select: (state) => authReturnPath(state.location.href) });
   const roles = useQuery({ ...rolesQuery(session), enabled: false });
   if (!authReady)
-    return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
+    return <p role="status" className="py-8 text-center text-muted-foreground">{t("common.loading")}</p>;
   if (!session)
     return (
-      <div className="mx-auto max-w-md py-16 text-center">
+      <div className="surface mx-auto my-6 max-w-md px-4 py-6 text-center">
         <p className="mb-4 text-muted-foreground">{t("auth.required")}</p>
         <Link
           to="/auth"
           search={returnTo ? { returnTo } : {}}
-          className="inline-flex h-10 items-center rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground"
+          className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground"
         >
           {t("nav.signin")}
         </Link>
@@ -870,7 +869,7 @@ export function RequireAuth({ role, children }: { role?: "admin"; children: Reac
   if (role && roles.isError) return <ErrorBox onRetry={() => void roles.refetch()} />;
   if (role && !roles.data?.includes(role))
     return (
-      <p className="py-16 text-center text-sm text-muted-foreground">
+      <p role="status" className="surface mx-auto my-6 max-w-md p-5 text-center text-muted-foreground">
         {roles.data === undefined ? t("common.loading") : t("auth.forbidden")}
       </p>
     );

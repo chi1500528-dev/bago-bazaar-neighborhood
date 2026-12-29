@@ -1,3 +1,4 @@
+import { ShopGlyph } from "@/components/site/shopping-icon";
 import { ShopIdentity } from "@/components/site/shop-identity";
 import { ShopPageFollow } from "@/components/site/shop-feed-card";
 import { ShopLocation } from "@/components/site/shop-location";
@@ -13,13 +14,11 @@ import {
   type CatalogSort,
 } from "@/lib/catalog";
 import { ProductBrowser } from "@/components/site/browser";
-import { useCallback, useEffect, useState } from "react";
-import { ProductQuickView } from "@/components/site/product-quick-view";
-import type { Product } from "@/lib/queries";
+import { useCallback, useEffect } from "react";
 import { siteUrl } from "@/lib/site";
-import { createFileRoute, useRouter, useRouterState } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bike, ChevronDown, Clock, MapPin, Phone, Store } from "lucide-react";
+import { Bike, ChevronDown, Clock, MapPin, Phone } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { HistoryBackArrow, EmptyState, ErrorBox, MediaImg, Section } from "@/components/site/bits";
 import { ChatWithShop } from "@/components/site/chat";
@@ -46,12 +45,7 @@ export const Route = createFileRoute("/shops/$slug")({
   // The shop's search, filters and sort live in the address so Back from a product restores the list.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { chat?: number; q?: string; filters?: CatalogFilters; sort?: CatalogSort; view?: string } => {
-    // `view` is the product open in Quick View; it is its own Back step so phone Back closes it.
-    const view =
-      typeof search["view"] === "string" && /^[0-9a-f-]{36}$/i.test(search["view"])
-        ? search["view"]
-        : "";
+  ): { chat?: number; q?: string; filters?: CatalogFilters; sort?: CatalogSort } => {
     const q = typeof search["q"] === "string" ? search["q"].trim().slice(0, 100) : "";
     const filters = catalogFiltersFromSearch(search["filters"]);
     const sort = catalogSortFromSearch(search["sort"]);
@@ -60,7 +54,6 @@ export const Route = createFileRoute("/shops/$slug")({
       ...(q ? { q } : {}),
       ...(filters ? { filters } : {}),
       ...(sort ? { sort } : {}),
-      ...(view ? { view } : {}),
     };
   },
   loader: ({ params, context: { queryClient: qc } }) =>
@@ -74,13 +67,7 @@ export const Route = createFileRoute("/shops/$slug")({
 
 function ShopPage() {
   const { slug } = Route.useParams();
-  const { chat, q, filters, sort, view } = Route.useSearch();
-  const router = useRouter();
-  // True only for the step this page added when a card was tapped, so closing can step back.
-  const viewPushed = useRouterState({
-    select: (s) => (s.location.state as { quickView?: boolean }).quickView === true,
-  });
-  const [tapped, setTapped] = useState<Product | null>(null);
+  const { chat, q, filters, sort } = Route.useSearch();
   const { t } = useApp();
   const tw = useTownshipName();
   const shop = useQuery(shopQuery(slug));
@@ -125,28 +112,6 @@ function ShopPage() {
       resetScroll: false,
     });
 
-  const openQuickView = (p: Product) => {
-    setTapped(p);
-    void navigate({
-      to: "/shops/$slug",
-      params: { slug },
-      search: (previous) => ({ ...previous, view: p.id }),
-      state: { quickView: true } as never,
-      resetScroll: false,
-    });
-  };
-  const closeQuickView = () => {
-    if (viewPushed) router.history.back();
-    else
-      void navigate({
-        to: "/shops/$slug",
-        params: { slug },
-        search: ({ view: _closed, ...rest }) => rest,
-        replace: true,
-        resetScroll: false,
-      });
-  };
-
   if (shop.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   if (shop.isError) return <ErrorBox onRetry={() => shop.refetch()} />;
@@ -171,7 +136,7 @@ function ShopPage() {
         </p>
       )}
       {s.delivery_note && (
-        <p className="text-muted-foreground">
+        <p className="flex gap-2"><Bike aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
           {t("merchant.delivery_note")} · {s.delivery_note}
         </p>
       )}
@@ -195,8 +160,8 @@ function ShopPage() {
         {s.cover_url && <MediaImg path={s.cover_url} alt="" className="h-24 w-full object-cover opacity-100 sm:h-32 desk:h-44" eager />}
         <div className="p-3 desk:p-4">
           <div className="flex min-w-0 flex-col gap-2 desk:flex-row desk:items-center desk:justify-between">
-            <div className="min-w-0"><ShopIdentity name={s.name} logo={s.logo_url} categoryId={s.category_id} township={tw(s.township_id)} count={total.data} heading />
-              <p className="mt-1 text-xs leading-relaxed text-primary">{[s.offers_delivery ? t("shop.delivery") : "", s.offers_pickup ? t("shop.pickup") : ""].filter(Boolean).join(" · ")}</p>
+            <div className="min-w-0"><ShopIdentity shop={s} name={s.name} logo={s.logo_url} categoryId={s.category_id} township={tw(s.township_id)} count={total.data} heading />
+
             </div>
             <div className="grid grid-cols-2 gap-2 desk:flex desk:shrink-0">
               <ShopPageFollow id={s.id} slug={s.slug} />
@@ -206,11 +171,11 @@ function ShopPage() {
           <details key={s.id} className="group mt-2 border-t border-hairline">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-heading">{t("shop.information")}<ChevronDown aria-hidden className="size-4 group-open:rotate-180" /></summary>
             <div className="grid gap-3 pb-2 desk:grid-cols-2">
-              <div className="space-y-2">{details}{s.opening_hours?.trim() && <p className="flex gap-2 text-sm"><Clock aria-hidden className="size-4 shrink-0 text-primary" />{t("shop.hours")} · {s.opening_hours}</p>}</div>
+              <div className="space-y-2">{details}{s.opening_hours?.trim() && <p className="flex gap-2 text-sm leading-relaxed"><Clock aria-hidden className="mt-1 size-4 shrink-0 text-primary" />{t("shop.hours")} · {s.opening_hours}</p>}</div>
               <div className="space-y-2">{(["delivery", "pickup"] as const).map(method => {
                 const delivery = method === "delivery"; if (!(delivery ? s.offers_delivery : s.offers_pickup)) return null;
                 const note = (delivery ? s.public_delivery_note : s.public_pickup_note)?.trim();
-                return <div key={method} className="rounded-xl bg-sage p-3 text-sm"><p className="font-semibold text-primary">{t(delivery ? "shop.delivery" : "shop.pickup")}</p>{note && <p className="mt-1 whitespace-pre-line">{note}</p>}</div>;
+                return <div key={method} className="rounded-xl bg-sage p-3 text-sm"><p className="flex items-start gap-2 font-medium text-heading">{delivery?<Bike aria-hidden className="mt-1 size-4 shrink-0 text-primary"/>:<ShopGlyph aria-hidden className="mt-1 size-4 shrink-0 text-primary"/>}{t(delivery ? "shop.delivery" : "shop.pickup")}</p>{note && <p className="mt-1 whitespace-pre-line">{note}</p>}</div>;
               })}<ShopLocation key={s.id} shop={s} /></div>
             </div>
           </details>
@@ -235,10 +200,8 @@ function ShopPage() {
           onSortChange={(next) => browse({ sort: next })}
           appliedShopSearch={q ?? ""}
           onShopSearchChange={(next) => browse({ q: next })}
-          onProductOpen={openQuickView}
         />
       </Section>
-      <ProductQuickView id={view} shopId={s.id} preview={tapped} onClose={closeQuickView} />
     </div>
   );
 }

@@ -1,0 +1,9 @@
+# Messaging verification
+
+The earlier database-blob tests at 183c683 cover the legacy branch only. The [private Storage review](chat-storage-review.md) supersedes that release plan.
+
+- On Windows with PostgreSQL 17 tools on PATH run `node scripts/test-chat-controls.cjs`. This creates and discards a synthetic loopback cluster. It imports the existing messages migration. It substitutes auth, membership and Storage metadata for isolated SQL tests including concurrent sessions. It does not store any real objects.
+- Set CHAT_FFMPEG to a local FFmpeg executable and run Vitest on src/test/chat-media.test.ts for real transcodes with simulated network outcomes, acknowledgements and cleanup. Also run the chat, microphone, domain and Guest Checkout regressions.
+- The local Windows rehearsal used Supabase Storage API v1.39.3 with its file backend, an NTFS adapter for Linux file attributes, locally signed synthetic roles, PostgreSQL 17 and actual FFmpeg. The handler's Auth and PostgREST transport were substituted by fixture identities and local SQL calls. Direct browser-role access, same-origin handler responses, storage failures, recovery and revoked Staff were checked separately from CI.
+- The isolated Linux review workflow's integration job on creation of the dedicated review branch exercises the real Auth/PostgREST and Storage boundary with synthetic accounts. Its new Storage assertions have not run on GitHub. Do not infer a new pass from the previous blob run. Never link a hosted project or introduce production secrets.
+- Recheck deployment-specific session revocation, service identity, proxy behavior and Myanmar network access before rollout. Keep the protected Guest Checkout environment. No Android permission changes are needed for this storage change. Reuse the previous physical capture test for camera and microphone only.

@@ -32,13 +32,12 @@ jobs:
       - run: npx cap add android || true
       - run: npx cap sync android
 
-      - name: Apply Bago Market native WebView overscroll fix
+      - name: Apply and check Bago Market WebView overrides
         run: |
           set -eu
-          ACTIVITY=android/app/src/main/java/com/bagomarket/app/MainActivity.java
-          test -f "$ACTIVITY"
-          cp android-custom/MainActivity.java "$ACTIVITY"
-          cmp android-custom/MainActivity.java "$ACTIVITY"
+          python3 android-custom/apply.py
+          javac -d "$RUNNER_TEMP" android-custom/CaptureGate.java android-custom/test/CaptureGateTest.java
+          java -ea -cp "$RUNNER_TEMP" com.bagomarket.app.CaptureGateTest
 
       - name: Apply Bago Market app icons
         run: |
@@ -59,6 +58,11 @@ jobs:
       - name: Build debug APK and release AAB
         working-directory: android
         run: ./gradlew assembleDebug bundleRelease --no-daemon
+
+      - name: Verify optional camera and microphone permissions in the packaged APK
+        run: |
+          set -eo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print android/app/build/outputs/apk/debug/app-debug.apk | python3 android-custom/apply.py --verify
 
       - name: Sign AAB (only if keystore secrets are set)
         env:

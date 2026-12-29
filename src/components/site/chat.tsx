@@ -1,3 +1,5 @@
+import { Attachment, useMediaComposer } from "./chat-media";
+import { useChanges, useClears, ConversationActions, MessageActions } from "./chat-actions";
 import { bagoDay, fullDate, shortTime, relativeDay } from "@/lib/domain/dates";
 import { useDeskLayout } from "@/hooks/use-media-query";
 import { ShopAvatar } from "./shop-identity";
@@ -5,7 +7,7 @@ import { staffUnreadKey, workspace, type StaffScope } from "@/lib/staff-workspac
 import { ShopBubble } from "./shop-parts";
 import { ShoppingIcon } from "./shopping-icon";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { shopChatReturn } from "@/lib/domain/auth-return";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,8 +16,6 @@ import {
   ChevronLeft,
   Mail,
   MailOpen,
-  MessageCircle,
-  MessagesSquare,
   MoreVertical,
   Pin,
   PinOff,
@@ -32,6 +32,7 @@ import {
   getConversationPage,
   getMessagePage,
   getOrCreateConversation,
+  customerThread,
   inboxKey,
   isUnread,
   mergeChatRows,
@@ -63,11 +64,38 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ErrorBox } from "@/components/site/bits";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { MediaImg } from "./bits";
+import { productQuery } from "@/lib/queries";
+import { formatMMK, effectivePrice } from "@/lib/domain/rules";
 import { cn } from "@/lib/utils";
 
 const POLL = 4000; // Same-origin Supabase relay does not carry Realtime sockets.
 
+function ProductInquiry({ id }: { id: string }) {
+  const { lang, t } = useApp();
+  const product = useQuery(productQuery(id));
+  const p = product.data;
+  if (!p)
+    return (
+      <span className="block text-xs">
+        {product.isPending ? t("common.loading") : t("chat.ui_product_unavailable")}
+      </span>
+    );
+  return (
+    <Link
+      to="/p/$id"
+      params={{ id }}
+      className="my-1 flex min-w-0 items-center gap-2 rounded-xl border border-hairline bg-card p-2 text-foreground"
+    >
+      <MediaImg path={p.images[0]} alt="" className="size-12 shrink-0 rounded-lg object-contain" />
+      <span className="min-w-0">
+        <span className="block truncate text-sm">{p.name}</span>
+        <strong className="block text-sm text-price">{formatMMK(effectivePrice(p), lang)}</strong>
+      </span>
+    </Link>
+  );
+}
+export type Entry = { row: Conversation; product: ProductRef | null; draft: string };
 type ProductRef = { id: string; name: string };
 type ThreadProps = {
   staff?: StaffScope | undefined;
@@ -75,6 +103,7 @@ type ThreadProps = {
   side: ChatSide;
   shopId: string;
   product?: ProductRef | null;
+  draft?: string;
   onRead?: (timestamp: string) => void;
 };
 
@@ -139,6 +168,7 @@ function Thread({
   token,
   conversationId,
   product,
+  draft,
   onRead,
 }: ThreadProps & { scope: ChatScope; token: string }) {
   const { t, lang } = useApp();
@@ -146,7 +176,7 @@ function Thread({
   const key = threadKey(scope, conversationId);
   const storageKey = `bm.chat.send:${JSON.stringify(key)}`;
   const [pending, setPending] = useState(() => getIntent(storageKey));
-  const [text, setText] = useState(() => pending?.draft ?? "");
+  const [text, setText] = useState(() => pending?.draft ?? draft ?? "");
   const [attach, setAttach] = useState(product ?? null);
   const [delivery, setDelivery] = useState<
     "idle" | "sending" | "sent" | "rejected" | "unconfirmed"
@@ -170,8 +200,17 @@ function Thread({
         : getMessagePage(token, conversationId, request, signal),
     POLL,
   );
-  const rows = mergeChatRows(messageCursor, history.records, confirmed);
-  const latest = rows[0];
+  const loaded = mergeChatRows(messageCursor, confirmed, history.records);
+  const changes = useChanges(scope.account, conversationId, loaded);
+  const rows = (changes.data ? loaded : confirmed).filter(
+    (x) =>
+      (!changes.isPlaceholderData ||
+        changes.data?.checked.has(x.id) ||
+        confirmed.some((sent) => sent.id === x.id)) &&
+      !changes.data?.items[x.id]?.hidden &&
+      (!changes.data?.cleared || compareTime(x.created_at, changes.data.cleared) > 0),
+  );
+  const latest = loaded[0];
   const oldestId = rows.at(-1)?.id;
   const lastTimestamp = latest?.created_at;
   const lastId = latest?.id;
@@ -193,6 +232,7 @@ function Thread({
   useLayoutEffect(() => {
     const box = scrollBox.current;
     if (!box) return;
+    if (changes.isPlaceholderData && anchor.current) return;
     const saved = anchor.current;
     anchor.current = null;
     if (saved) {
@@ -204,7 +244,7 @@ function Thread({
       box.scrollTop = box.scrollHeight;
     }
     measure();
-  }, [lastId, oldestId, history.hasOlder, delivery]);
+  }, [lastId, oldestId, history.hasOlder, delivery, changes.isPlaceholderData, rows.length]);
 
   useEffect(() => {
     if (
@@ -260,7 +300,21 @@ function Thread({
     });
 
   const attachmentPrefix = attach ? `[${attach.name}]\n` : "";
+  const media = useMediaComposer(conversationId, token, !!pending || !!attach, () => {
+    follow.current = true;
+    for (const queryKey of [
+      key,
+      inboxKey(scope),
+      staff ? staffUnreadKey(staff) : ["notify-feed", scope.account],
+    ])
+      void qc.invalidateQueries({ queryKey });
+  });
   const send = async () => {
+    if (media.item) {
+      media.send();
+      return;
+    }
+    if (media.recording) return;
     if (sending.current || (!pending && !text.trim())) return;
     const intent = pending ?? {
       id: crypto.randomUUID(),
@@ -304,7 +358,12 @@ function Thread({
   };
 
   const fmt = (value: string) => shortTime(value, lang);
-  const dayLabel = (value: string) => { const relative = relativeDay(value); return relative ? t(relative === "today" ? "chat.today" : "chat.yesterday") : fullDate(value, lang); };
+  const dayLabel = (value: string) => {
+    const relative = relativeDay(value);
+    return relative
+      ? t(relative === "today" ? "chat.today" : "chat.yesterday")
+      : fullDate(value, lang);
+  };
   const limit = Math.max(0, Math.min(1900, 2000 - attachmentPrefix.length));
 
   return (
@@ -323,7 +382,8 @@ function Thread({
           </p>
         )}
         {history.newest.isError && <ErrorBox onRetry={() => void history.newest.refetch()} />}
-        {history.newest.isSuccess && !rows.length && (
+        {changes.isError && <ErrorBox onRetry={() => void changes.refetch()} />}
+        {history.newest.isSuccess && (!loaded.length || !!changes.data) && !rows.length && (
           <p className="py-8 text-center text-sm text-muted-foreground">{t("chat.empty")}</p>
         )}
         {history.hasOlder && (
@@ -363,19 +423,22 @@ function Thread({
                 at={message.created_at}
                 time={fmt(message.created_at)}
               >
-                {message.body}
-                {message.product_id && (
-                  <Link
-                    to="/p/$id"
-                    params={{ id: message.product_id }}
-                    className={cn(
-                      "mt-1 block text-xs underline",
-                      mine ? "text-primary-foreground/90" : "text-primary",
-                    )}
-                  >
-                    {t("chat.view_product")}
-                  </Link>
-                )}
+                <MessageActions
+                  c={conversationId}
+                  message={message}
+                  mine={mine}
+                  change={changes.data?.items[message.id]}
+                >
+                  {changes.data?.items[message.id]?.mime && (
+                    <Attachment
+                      c={conversationId}
+                      id={message.id}
+                      mime={changes.data.items[message.id]!.mime!}
+                      token={token}
+                    />
+                  )}
+                  {message.product_id && <ProductInquiry id={message.product_id} />}
+                </MessageActions>
               </ShopBubble>{" "}
             </Fragment>
           );
@@ -390,9 +453,7 @@ function Thread({
       >
         {attach && !pending && (
           <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-primary-soft px-3 py-1.5 text-xs">
-            <span className="truncate">
-              {t("chat.about")}: <b>{attach.name}</b>
-            </span>
+            <ProductInquiry id={attach.id} />
             <button
               type="button"
               className="min-h-8 min-w-8 text-muted-foreground"
@@ -436,7 +497,9 @@ function Thread({
             }}
           />
         )}
-        <div className="flex items-center gap-2">
+        {media.preview}
+        <div className="flex items-center gap-0.5">
+          {media.plus}
           <input
             ref={field}
             value={text}
@@ -447,9 +510,10 @@ function Thread({
             maxLength={limit}
             aria-label={t("chat.placeholder")}
             placeholder={t("chat.placeholder")}
-            readOnly={!!pending}
+            readOnly={!!pending || !!media.item || media.recording}
             className="h-12 min-w-0 flex-1 rounded-full border border-hairline bg-page-canvas px-4 text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
           />
+          {media.mic}
           {delivery === "unconfirmed" ? (
             <Button type="submit" size="sm">
               {t("chat.retry_send")}
@@ -459,7 +523,7 @@ function Thread({
               type="submit"
               size="icon"
               className="size-12 shrink-0 rounded-full"
-              disabled={!text.trim() || !!pending}
+              disabled={(!text.trim() && !media.item) || media.busy || media.recording || !!pending}
               aria-label={t("chat.send")}
             >
               <Send className="size-4" />
@@ -476,6 +540,7 @@ type ShopChatProps = {
   shopName: string;
   ownerId?: string;
   product?: ProductRef;
+  orderNumber?: number;
   className?: string;
   iconOnly?: boolean;
   feedIcon?: boolean;
@@ -500,47 +565,54 @@ export function ChatWithShop(props: ShopChatProps) {
 
 function ShopChat({
   shopId,
-  shopName,
+  orderNumber,
   product,
   className,
   iconOnly,
-  feedIcon,
   compactOnPhone,
   autoOpen,
-  onAutoOpened,
   returnPath,
 }: ShopChatProps) {
-  const { t, session } = useApp();
-  const [open, setOpen] = useState(false);
+  const { session, t } = useApp();
+  const navigate = useNavigate();
+  const started = useRef(false);
+
   const here = useRouterState({ select: (state) => state.location.pathname });
   const returnTo = shopChatReturn(returnPath ?? here);
-  const signedIn = !!session;
-  useEffect(() => {
-    if (!autoOpen || !signedIn) return;
-    setOpen(true);
-    onAutoOpened?.();
-  }, [autoOpen, signedIn, onAutoOpened]);
-  const account = session?.user.id ?? "";
-  const conversation = useQuery({
-    queryKey: ["chat-conversation", account, shopId],
-    enabled: open && !!session,
-    staleTime: Infinity,
-    retry: false,
-    queryFn: () =>
-      getOrCreateConversation(
+  const [busy, setBusy] = useState(false);
+  const open = async () => {
+    if (!session || started.current) return;
+    started.current = true;
+    setBusy(true);
+    try {
+      const account = session.user.id;
+      const id = await getOrCreateConversation(
         { account, side: "customer", shopId },
-        session!.access_token,
+        session.access_token,
         product?.id,
-        session!.user.email ?? null,
-      ),
-  });
+        session.user.email ?? null,
+      );
+      const row = await customerThread(account, id, session.access_token);
+      if (row.shop_id !== shopId) throw Error();
+      const entry: Entry = {
+        row: { ...row, last_message: null, customer_name: null },
+        product: product ?? null,
+        draft: orderNumber ? t("orders.number", { n: orderNumber }) + " " : "",
+      };
+      await navigate({ to: "/messages", replace: !!autoOpen, state: { entry } as never });
+    } catch {
+      toast.error(t("common.error"));
+    } finally {
+      started.current = false;
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    if (autoOpen && session) void open();
+  }, [autoOpen, session?.user.id]);
   const trigger = (
     <>
-      {feedIcon ? (
-        <ShoppingIcon name="chat" />
-      ) : (
-        <MessageCircle className={iconOnly ? "size-5" : "size-4"} />
-      )}
+      <ShoppingIcon name="chat" />
       {!iconOnly &&
         (compactOnPhone ? (
           <>
@@ -552,61 +624,41 @@ function ShopChat({
         ))}
     </>
   );
-  return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      {session ? (
-        <SheetTrigger asChild>
-          <Button
-            variant="outline"
-            size={iconOnly ? "icon" : "default"}
-            aria-label={t("chat.with_shop")}
-            className={cn("gap-2", className)}
-          >
-            {trigger}
-          </Button>
-        </SheetTrigger>
-      ) : (
-        <Button
-          asChild
-          variant="outline"
-          size={iconOnly ? "icon" : "default"}
-          aria-label={t("chat.with_shop")}
-          className={cn("gap-2", className)}
-        >
-          <Link to="/auth" search={returnTo ? { returnTo } : {}}>
-            {trigger}
-          </Link>
-        </Button>
-      )}
-      <SheetContent side="right" className="flex min-h-0 w-full flex-col gap-0 p-0 sm:max-w-md">
-        <SheetHeader className="shrink-0 border-b p-4">
-          <SheetTitle>{shopName}</SheetTitle>
-        </SheetHeader>
-        {conversation.data ? (
-          <ChatThread
-            conversationId={conversation.data}
-            side="customer"
-            shopId={shopId}
-            product={product ?? null}
-          />
-        ) : conversation.isError ? (
-          <ErrorBox onRetry={() => void conversation.refetch()} />
-        ) : (
-          <p role="status" className="p-6 text-center text-sm text-muted-foreground">
-            {t("common.loading")}
-          </p>
-        )}
-      </SheetContent>
-    </Sheet>
+  return session ? (
+    <Button
+      onClick={open}
+      disabled={busy}
+      type="button"
+      variant="outline"
+      size={iconOnly ? "icon" : "default"}
+      aria-label={t("chat.with_shop")}
+      className={cn("gap-2", className)}
+    >
+      {trigger}
+    </Button>
+  ) : (
+    <Button
+      asChild
+      variant="outline"
+      size={iconOnly ? "icon" : "default"}
+      aria-label={t("chat.with_shop")}
+      className={cn("gap-2", className)}
+    >
+      <Link to="/auth" search={returnTo ? { returnTo } : {}}>
+        {trigger}
+      </Link>
+    </Button>
   );
 }
 
 export function ChatInbox({
+  entry,
   staff,
   side,
   shopId,
 }: {
   staff?: StaffScope;
+  entry?: Entry | undefined;
   side: ChatSide;
   shopId?: string;
 }) {
@@ -615,6 +667,7 @@ export function ChatInbox({
   const scope = { account: session.user.id, side, shopId: shopId ?? "" };
   return (
     <Inbox
+      entry={side === "customer" && entry?.row.customer_id === scope.account ? entry : undefined}
       staff={staff}
       key={JSON.stringify(inboxKey(scope))}
       scope={scope}
@@ -624,11 +677,13 @@ export function ChatInbox({
 }
 
 function Inbox({
+  entry,
   staff,
   scope,
   token,
 }: {
   staff: StaffScope | undefined;
+  entry: Entry | undefined;
   scope: ChatScope;
   token: string;
 }) {
@@ -637,7 +692,7 @@ function Inbox({
     : chatStatesKey(scope.account);
   const { t, lang } = useApp();
   const qc = useQueryClient();
-  const [selected, setSelected] = useState<Conversation | null>(null);
+  const [selected, setSelected] = useState<Conversation | null>(entry?.row ?? null);
   // Read markers this screen changed; they win over the polled row until it catches up.
   const [read, setRead] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
@@ -681,7 +736,18 @@ function Inbox({
     refetchInterval: POLL * 4,
     retry: false,
   });
-  const all = mergeChatRows(conversationCursor, kept.data ?? [], list.records);
+  const clears = useClears(scope.account);
+  const all = (clears.data ? mergeChatRows(conversationCursor, kept.data ?? [], list.records) : [])
+    .filter(
+      (x) =>
+        !clears.data?.before?.[x.id] ||
+        compareTime(x.last_message_at, clears.data.before[x.id]!) > 0,
+    )
+    .map((x) =>
+      clears.data?.masked?.[x.id] && compareTime(x.last_message_at, clears.data.masked[x.id]!) === 0
+        ? { ...x, last_message: null }
+        : x,
+    );
   const current = all.find((row) => row.id === selected?.id) ?? selected;
   const selectedId = current?.id ?? null;
   useLayoutEffect(() => {
@@ -698,7 +764,7 @@ function Inbox({
   // Marketplace Messages on phones: the chat fills the space between the Bago Market header and
   // either the bottom tabs (inbox) or the keyboard/screen edge (open conversation).
   const market = scope.side === "customer";
-  const filled = market && all.length > 0;
+  const filled = market && (all.length > 0 || !!selectedId);
   useEffect(() => {
     if (!market || !selectedId) return;
     const root = document.documentElement;
@@ -754,7 +820,8 @@ function Inbox({
     const marker = read[row.id];
     return isUnread(marker ? { ...row, [readField(scope.side)]: marker } : row, scope.side);
   };
-  if (list.newest.isPending)
+  if (clears.isError) return <ErrorBox onRetry={() => void clears.refetch()} />;
+  if (list.newest.isPending || clears.isPending)
     return (
       <p role="status" className="py-10 text-center text-sm text-muted-foreground">
         {t("common.loading")}
@@ -762,11 +829,11 @@ function Inbox({
     );
   if (list.newest.isError && !all.length)
     return <ErrorBox onRetry={() => void list.newest.refetch()} />;
-  if (!all.length)
+  if (!all.length && !current)
     return (
       <div className="surface grid place-items-center gap-3 p-10 text-center shadow-marketplace">
         <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
-          <MessagesSquare aria-hidden className="size-6" />
+          <ShoppingIcon name="chat" />
         </span>
         <p className="text-sm text-muted-foreground">{t("chat.no_conversations")}</p>
       </div>
@@ -780,7 +847,8 @@ function Inbox({
     unread,
   });
   const unreadCount = all.filter((row) => !(row.id in flags.archived) && unread(row)).length;
-  const when = (value: string) => relativeDay(value) === "today" ? shortTime(value, lang) : fullDate(value, lang);
+  const when = (value: string) =>
+    relativeDay(value) === "today" ? shortTime(value, lang) : fullDate(value, lang);
 
   const attempt = async (work: () => Promise<void>) => {
     try {
@@ -870,6 +938,13 @@ function Inbox({
               {t(archived ? "chat.unarchive" : "chat.archive")}
             </DropdownMenuItem>
           )}
+          <ConversationActions
+            id={row.id}
+            staff={!!staff}
+            close={() => {
+              if (current?.id === row.id) setSelected(null);
+            }}
+          />
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -959,7 +1034,11 @@ function Inbox({
                     aria-current={selectedId === row.id || undefined}
                     className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
-                    {market ? <ShopAvatar path={row.shops?.logo_url ?? null} /> : <Avatar name={title(row)} className="size-11" />}
+                    {market ? (
+                      <ShopAvatar path={row.shops?.logo_url ?? null} />
+                    ) : (
+                      <Avatar name={title(row)} className="size-11" />
+                    )}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 text-sm">
                         {row.id in flags.pinned && view !== "archived" && (
@@ -1044,7 +1123,11 @@ function Inbox({
             >
               <ChevronLeft />
             </Button>
-            {market ? <ShopAvatar path={current.shops?.logo_url ?? null} /> : <Avatar name={title(current)} />}
+            {market ? (
+              <ShopAvatar path={current.shops?.logo_url ?? null} />
+            ) : (
+              <Avatar name={title(current)} />
+            )}
             <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate font-semibold">
               {scope.side === "customer" && current.shops?.slug ? (
                 <Link
@@ -1061,6 +1144,9 @@ function Inbox({
             {menu(current)}
           </div>
           <ChatThread
+            {...(entry?.row.id === current.id
+              ? { product: entry.product, draft: entry.draft }
+              : {})}
             conversationId={current.id}
             side={scope.side}
             staff={staff}
@@ -1071,7 +1157,7 @@ function Inbox({
       ) : (
         <div className="m-auto grid place-items-center gap-3 p-6 text-center">
           <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
-            <MessagesSquare aria-hidden className="size-6" />
+            <ShoppingIcon name="chat" />
           </span>
           <p className="text-sm text-muted-foreground">{t("chat.pick")}</p>
         </div>
@@ -1099,7 +1185,9 @@ export function InboxScreen({
       data-open={selectedId ? "true" : undefined}
       className={cn(
         "surface grid h-[74dvh] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden shadow-marketplace",
-        market ? "desk:grid-cols-[minmax(0,3fr)_minmax(0,7fr)]" : "md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]",
+        market
+          ? "desk:grid-cols-[minmax(0,3fr)_minmax(0,7fr)]"
+          : "md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]",
         market && "market-chat",
       )}
     >
@@ -1112,7 +1200,12 @@ export function InboxScreen({
       >
         {list}{" "}
       </div>
-      <div className={cn("min-h-0 min-w-0 flex-col", selectedId ? "flex" : market ? "hidden desk:flex" : "hidden md:flex")}>
+      <div
+        className={cn(
+          "min-h-0 min-w-0 flex-col",
+          selectedId ? "flex" : market ? "hidden desk:flex" : "hidden md:flex",
+        )}
+      >
         {children}{" "}
       </div>
     </div>

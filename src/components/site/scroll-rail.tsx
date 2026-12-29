@@ -24,13 +24,13 @@ export function ScrollRail({
         previous: track.scrollLeft > 1,
         next: track.scrollLeft + track.clientWidth < track.scrollWidth - 1,
       });
-    const observer = new ResizeObserver(update);
-    observer.observe(track);
-    for (const child of track.children) observer.observe(child);
+    const observer = typeof ResizeObserver==="undefined" ? null : new ResizeObserver(update);
+    observer?.observe(track);
+    for (const child of track.children) observer?.observe(child);
     update();
     track.addEventListener("scroll", update, { passive: true });
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       track.removeEventListener("scroll", update);
     };
   }, [children]);

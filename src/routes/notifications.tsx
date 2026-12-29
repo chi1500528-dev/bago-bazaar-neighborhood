@@ -158,7 +158,7 @@ function Notifications() {
                 })
               }
               className={cn(
-                "relative h-8 rounded-full border px-3.5 text-xs font-bold after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-ring",
+                "relative min-h-11 rounded-full border px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-ring",
                 kind === value
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-hairline bg-card text-foreground",
@@ -218,7 +218,7 @@ function Notifications() {
                               : t(`status.${item.status}` as "status.confirmed")
                             : item.title}
                         </span>
-                        <span className="block break-words text-xs leading-relaxed text-muted-foreground">
+                        <span className="block wrap-anywhere text-sm leading-relaxed text-muted-foreground">
                           {item.kind === "orders"
                             ? t("notif.order_line", { no: item.orderNo, shop: item.shop })
                             : item.text}

@@ -30,7 +30,7 @@ function Failure({ retry }: { retry?: () => void }) {
   }, []);
   return (
     <main className="grid min-h-[60vh] place-items-center px-4 text-center">
-      <div className="space-y-4">
+      <div className="surface max-w-md space-y-4 p-5 wrap-anywhere">
         <h1 className="text-xl font-bold">
           {retry
             ? en

@@ -212,6 +212,12 @@ export async function deliverMessage(
   return { status: "unconfirmed" };
 }
 
+export async function customerThread(account:string, id:string, token:string) {
+ const {data,error}=await supabase.from("conversations").select(CONVERSATION_FIELDS).eq("customer_id",account).eq("id",id).single().setHeader("Authorization","Bearer "+token);
+ if(error)throw error;
+ return data;
+}
+
 export async function getOrCreateConversation(
   scope: ChatScope,
   token: string,

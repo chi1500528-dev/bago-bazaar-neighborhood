@@ -1,3 +1,5 @@
+import { availablePage } from "@/lib/domain/pos-availability";
+import { ListFilter } from "@/components/site/list-filter";
 import { fullDate, fullDateTime, shortTime } from "@/lib/domain/dates";
 import { DateChoice } from "@/components/ui/date-choice";
 import { staffDay, staffCatalog, staffCheckout, type StaffScope } from "@/lib/staff-workspace";
@@ -202,6 +204,7 @@ function PosSellSession({
     queryKey: ["pos-day", shopId],
     queryFn: () => (staff ? staffDay(staff, yangonDay()) : pos.day(shopId)),
   });
+  const [availability,setAvailability]=useState("");
   const [q, setQ] = useState("");
   const [lines, setLines] = useState<PosSaleLine[]>([]);
   const [method, setMethod] = useState<PayMethod>("cash");
@@ -339,13 +342,27 @@ function PosSellSession({
     return () => clearTimeout(id);
   }, [needle]);
   const search = useQuery({
-    queryKey: ["pos-products", shopId, "search", accountId ?? "", term],
-    enabled: !!term,
+    queryKey: ["pos-products", shopId, "search", accountId ?? "", term, availability, staff?.shop.membership],
+    enabled: !!term || !!availability,
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const like = `%${term.replace(/[%_,()*\\]/g, " ")}%`;
+      if (availability) {
+        return availablePage(async (offset, limit) => {
+          if (staff) return (await staffCatalog(staff, { q: term, offset, limit })).data;
+          let query = supabase.from("products")
+            .select("id,name,sku,barcode,price,sale_price,stock,images")
+            .eq("shop_id", shopId);
+          if (term) query = query.or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`);
+          query = availability === "stock" ? query.gt("stock", 0) : query.lte("stock", 0);
+          const { data, error } = await query.order("name").order("id")
+            .range(offset, offset + limit - 1).abortSignal(signal);
+          if (error) throw error;
+          return data;
+        }, availability, signal, term ? POS_SEARCH_LIMIT + 1 : Infinity);
+      }
       const { data, error } = staff
-        ? await staffCatalog(staff, { q: term, limit: POS_SEARCH_LIMIT })
+        ? await staffCatalog(staff, { q: term, limit: POS_SEARCH_LIMIT + 1 })
         : await supabase
             .from("products")
             .select("id,name,sku,barcode,price,sale_price,stock,images")
@@ -353,16 +370,17 @@ function PosSellSession({
             .or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`)
             .order("name")
             .order("id")
-            .limit(POS_SEARCH_LIMIT)
+            .limit(POS_SEARCH_LIMIT + 1)
             .abortSignal(signal);
       if (error) throw error;
       return data;
     },
   });
-  const settled = !!needle && needle === term && !search.isFetching;
+  const narrowed = !!needle || !!availability;
+  const settled = narrowed && needle === term && !search.isFetching;
   const matches = useMemo(
-    () => (needle && needle === term ? (search.data ?? []) : []),
-    [needle, term, search.data],
+    () => (narrowed && needle === term ? (search.data ?? []) : []),
+    [narrowed, needle, term, search.data],
   );
 
   type P = {
@@ -858,7 +876,7 @@ function PosSellSession({
       </div>
     </div>
   );
-  const displayedProducts = needle ? matches : (products.data ?? []);
+  const displayedProducts = needle ? matches.slice(0, POS_SEARCH_LIMIT) : availability ? matches : (products.data ?? []);
   return (
     <SaleScreen
       {...{ cartOpen, setCartOpen, itemCount, total, uncertain, checkoutPanel }}
@@ -868,7 +886,7 @@ function PosSellSession({
           <div
             className={`sticky-controls grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] ${full ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto_auto]"}`}
           >
-            <Input
+            <div className="flex min-w-0 items-center"><Input
               ref={searchRef}
               aria-label={t("pos.search")}
               disabled={locked}
@@ -882,7 +900,7 @@ function PosSellSession({
                   onEnter();
                 }
               }}
-            />
+            /><ListFilter disabled={locked} value={availability} options={[["stock",t("filter.in_stock")],["out",t("inv.out")]]} apply={setAvailability}/></div>
             <Button
               type="button"
               variant="outline"
@@ -913,7 +931,7 @@ function PosSellSession({
             onClose={() => setCamera(false)}
             onRead={(code) => scan(code, true)}
           />
-          {needle && !settled && (
+          {narrowed && !settled && (
             <p className="text-xs text-muted-foreground" role="status">
               {t("pos.searching")}
             </p>
@@ -926,10 +944,11 @@ function PosSellSession({
               </button>
             </p>
           )}
-          {settled && !search.isError && matches.length === 0 && (
+          {settled && !search.isError && displayedProducts.length > 0 && (!needle || matches.length <= POS_SEARCH_LIMIT) && <p role="status" className="text-sm text-muted-foreground">{t("feed.products_n",{n:displayedProducts.length})}</p>}
+          {settled && !search.isError && displayedProducts.length === 0 && (
             <p className="text-sm text-muted-foreground">{t("pos.no_results")}</p>
           )}
-          {needle && matches.length >= POS_SEARCH_LIMIT && (
+          {needle && matches.length > POS_SEARCH_LIMIT && (
             <p className="text-xs text-muted-foreground">{t("pos.search_limit")}</p>
           )}
         </>

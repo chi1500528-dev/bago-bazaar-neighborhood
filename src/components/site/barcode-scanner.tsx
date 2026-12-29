@@ -32,6 +32,8 @@ export function BarcodeScanner({
   const gate = useRef<ScanGate>("armed");
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const [status, setStatus] = useState<Status>("starting");
   const [slow, setSlow] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -74,9 +76,22 @@ export function BarcodeScanner({
       live = false;
       clearTimeout(timer);
       stream?.getTracks().forEach((track) => track.stop());
+      const video = videoRef.current;
+      if (video && video.srcObject === stream) video.srcObject = null;
       stream = null;
     };
+    const background = () => {
+      if (!live) return;
+      stop();
+      closeRef.current();
+    };
+    const visibility = () => {
+      if (document.hidden) background();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", background);
     (async () => {
+      if (document.hidden) return background();
       if (!navigator.mediaDevices?.getUserMedia) {
         setStatus("unsupported");
         return;
@@ -97,7 +112,8 @@ export function BarcodeScanner({
       try {
         await video.play();
       } catch {
-        /* autoplay is allowed for muted inline video; a failure shows as a black frame */
+        if (live) setStatus("error");
+        return stop();
       }
       let read;
       try {
@@ -116,6 +132,7 @@ export function BarcodeScanner({
           if (!live) return;
           if (code) {
             await deliverRef.current(code);
+            if (!live) return;
             quietSince = Date.now();
           } else if (Date.now() - quietSince > SLOW_AFTER_MS) setSlow(true);
         } else quietSince = Date.now();
@@ -123,7 +140,11 @@ export function BarcodeScanner({
       };
       tick();
     })();
-    return stop;
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", background);
+      stop();
+    };
   }, [open, attempt]);
 
   const problem = status !== "starting" && status !== "scanning" ? status : null;

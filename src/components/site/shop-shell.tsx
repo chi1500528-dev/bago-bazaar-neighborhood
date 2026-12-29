@@ -41,14 +41,14 @@ export function ShopShell<K extends string>({
                   key={x.id}
                   id={x.id}
                   aria-current={on ? "page" : undefined}
-                  className={`flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium transition ${
+                  className={`flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium transition ${
                     on
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
                   <x.icon className="size-4 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">{x.label}</span>
+                  <span className="min-w-0 flex-1 wrap-anywhere leading-relaxed">{x.label}</span>
                   {x.n > 0 && (
                     <span className="grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold tabular-nums text-gold-foreground">
                       {x.n}
@@ -77,7 +77,7 @@ export function ShopShell<K extends string>({
                     key={x.id}
                     id={x.id}
                     aria-current={on ? "page" : undefined}
-                    className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-center text-xs font-medium leading-snug transition ${
+                    className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-center text-xs font-medium leading-relaxed transition ${
                       on
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"

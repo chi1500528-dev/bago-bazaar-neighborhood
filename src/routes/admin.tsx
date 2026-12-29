@@ -1,4 +1,4 @@
-import { Choice } from "@/components/ui/choice";
+import { ListFilter } from "@/components/site/list-filter";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -284,7 +284,7 @@ function ListFilters({
   const [draft, setDraft] = useState(term);
   return (
     <form
-      className="mb-3 flex flex-wrap gap-2"
+      role="search" className="mb-3 flex min-w-0 items-center gap-1.5"
       onSubmit={(event) => {
         event.preventDefault();
         void navigate({
@@ -295,29 +295,19 @@ function ListFilters({
       <Input
         aria-label={t(label)}
         placeholder={t(label)}
-        className="min-w-0 flex-1"
+        type="search" className="h-11 min-w-0 flex-1 text-base"
         value={draft}
         maxLength={100}
         onChange={(event) => setDraft(event.target.value)}
       />
-      <Button type="submit" variant="outline">
+      <Button type="submit" className="min-h-11 shrink-0 px-2 sm:px-4" variant="outline">
         {t("common.search")}
       </Button>
-      <Choice
-        className="field-select"
-        aria-label={t("admin.filter")}
-        value={filter}
-        onValueChange={(v) => {
-          const value = v;
-          void navigate({ search: (current) => ({ ...current, filter: value, page: undefined }) });
-        }}
-      >
-        {options.map(([value, key]) => (
-          <option key={value} value={value}>
-            {t(key)}
-          </option>
-        ))}
-      </Choice>
+      <ListFilter label={t("admin.filter")}
+        value={filter === "all" ? "" : filter}
+        options={options.filter(([v]) => v !== "all").map(([v,key])=>[v,t(key)])}
+        apply={(value)=>void navigate({search:current=>({...current,filter:value||"all",q:draft.trim()||undefined,page:undefined}),replace:true})}
+      />
     </form>
   );
 }

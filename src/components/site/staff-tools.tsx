@@ -33,7 +33,7 @@ export function StaffTools({ shop, account }: { shop: Assignment; account: strin
     gcTime: 0,
     retry: false,
   });
-  if (!selected) return <p>{t("staff.none")}</p>;
+  if (!selected) return <p role="status" className="surface mx-auto my-4 max-w-md p-4 text-center">{t("staff.none")}</p>;
   const tiles = shopTabs(t, {
     newOrders: 0,
     shopMessages: canChat && unread.isSuccess ? unread.data : 0,

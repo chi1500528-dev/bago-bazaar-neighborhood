@@ -36,7 +36,6 @@ export function ProductBrowser({
   appliedShopSearch,
   onShopSearchChange,
   emptyAction,
-  onProductOpen,
 }: CatalogScope & {
   shopCategories?: { id: string; name: string }[];
   appliedFilters?: CatalogFilters;
@@ -50,7 +49,6 @@ export function ProductBrowser({
   onShopSearchChange?: (q: string) => void;
   emptyAction?: ReactNode;
   /** Shop pages open a tapped product in Quick View instead of leaving the page. */
-  onProductOpen?: (p: Product) => void;
 }) {
   const { t, pick } = useApp();
   const { add } = useAddToCart();
@@ -294,7 +292,6 @@ export function ProductBrowser({
                   p={p}
                   onAdd={add}
                   hideShop={shopView}
-                  {...(onProductOpen ? { onOpen: onProductOpen } : {})}
                 />
               ))}
             </div>

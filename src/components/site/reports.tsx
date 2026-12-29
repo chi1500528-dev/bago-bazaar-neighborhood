@@ -524,7 +524,7 @@ export function ReportDates({
             key={p}
             aria-pressed={preset === p}
             className={
-              "min-h-11 min-w-0 rounded-xl px-0.5 text-[11px] font-medium leading-relaxed wrap-anywhere sm:text-sm " +
+              "min-h-11 min-w-0 rounded-xl px-0.5 text-xs font-medium leading-relaxed wrap-anywhere sm:text-sm " +
               (preset === p
                 ? "bg-primary text-primary-foreground"
                 : "text-foreground hover:bg-muted")

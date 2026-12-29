@@ -3,9 +3,11 @@
 @import "tw-animate-css";
 /* Fonts ship inside the app (SIL OFL 1.1) so Burmese renders with no network. */
 @import "@fontsource/noto-sans-myanmar/myanmar-400.css";
+@import "@fontsource/noto-sans-myanmar/myanmar-500.css";
 @import "@fontsource/noto-sans-myanmar/myanmar-600.css";
 @import "@fontsource/noto-sans-myanmar/myanmar-700.css";
 @import "@fontsource/figtree/latin-400.css";
+@import "@fontsource/figtree/latin-500.css";
 @import "@fontsource/figtree/latin-600.css";
 @import "@fontsource/figtree/latin-700.css";
 @import "@fontsource/fraunces/latin-700.css";
@@ -28,6 +30,10 @@
 }
 
 @theme inline {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.55;
+  --text-sm: 0.9rem;
+  --text-sm--line-height: 1.55;
   --font-sans:
     "Figtree", "Noto Sans Myanmar", "Padauk", "Pyidaungsu", "Myanmar Text", system-ui, sans-serif;
   --font-display: var(--font-sans);
@@ -97,7 +103,7 @@
   --page-canvas: #f3f7f2;
   --ivory: var(--background);
   --sage: var(--primary-soft);
-  --shadow-marketplace-v: 0 3px 14px color-mix(in oklab, var(--primary) 9%, transparent);
+  --shadow-marketplace-v: 0 2px 6px color-mix(in oklab, var(--primary) 5%, transparent);
   --hero-wash: linear-gradient(
     90deg,
     color-mix(in oklab, var(--surface) 75%, transparent),
@@ -109,7 +115,7 @@
   --foreground: #182019;
   --surface: #ffffff;
   --brand-surface: #f5faf4;
-  --hairline: #e2ebe1;
+  --hairline: #d7e4d9;
   --scrim: oklch(0.16 0.01 155);
   --overlay: oklch(0.16 0.01 155 / 0.45);
   --card: var(--surface);
@@ -169,7 +175,7 @@
   :lang(my) {
     line-height: 1.8;
   }
-  /* Noto Sans Myanmar ships a real 400 weight; keep stacked marks from colliding. */
+  /* Leave space for stacked marks even on compact rows. */
   html:lang(my) body {
     font-weight: 400;
     font-size: 15px;
@@ -185,10 +191,15 @@
     font-weight: 700;
   }
   html:lang(my) body {
-    font-family: "Noto Sans Myanmar", "Padauk", "Pyidaungsu", "Myanmar Text", sans-serif;
+    font-family: "Noto Sans Myanmar", "Figtree", "Padauk", "Pyidaungsu", "Myanmar Text", sans-serif;
   }
-  html:lang(my) .text-xs {
-    font-size: 0.8rem;
+  html:lang(my) {
+    --text-xs--line-height: 1.8;
+    --text-sm--line-height: 1.75;
+    --text-base--line-height: 1.75;
+  }
+  :where(p, h1, h2, h3, h4, label, td, th) {
+    overflow-wrap: anywhere;
   }
   input::placeholder,
   textarea::placeholder {
@@ -560,7 +571,7 @@ select {
   --primary-foreground: var(--background);
   --primary-soft: #294536;
   --forest: #173b28;
-  --hairline: #35483c;
+  --hairline: #405447;
   --input: #667f6e;
   --muted: #23332a;
   --muted-foreground: #a8b8ac;
@@ -577,7 +588,7 @@ select {
   --success: var(--primary);
   --warning: var(--gold);
   --overlay: rgb(0 0 0 / 65%);
-  --shadow-marketplace-v: 0 3px 14px rgb(0 0 0 / 25%);
+  --shadow-marketplace-v: 0 2px 6px rgb(0 0 0 / 14%);
   --shadow-soft-v: 0 1px 3px rgb(0 0 0 / 24%);
   --shadow-lift-v: 0 8px 26px rgb(0 0 0 / 38%);
   --sidebar: var(--surface);
@@ -728,10 +739,18 @@ html:lang(en) .homepage-hero-copy h1 {
 }
 /* One product grid for every full customer product list. Fixed minimum tracks keep one or two
    results at the normal card size, aligned from the left, and follow the space the grid has. */
+@layer components {
+  :where(article, section, aside, form, li, [data-slot="card"], div).bg-card:where(.rounded-xl,.rounded-2xl,.rounded-lg,.rounded-3xl):not(:where(.border-0, .shadow-none, [role="dialog"], [role="menu"])) {
+    border: 1px solid var(--hairline);
+  }
+  :where(p, label, h1, h2, h3, li, button, a):lang(my) {
+    line-height: 1.7;
+  }
+}
 .product-grid {
   display: grid;
   gap: 0.5rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
 }
 @media (width >= 40rem) {
   .product-grid {

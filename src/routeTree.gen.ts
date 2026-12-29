@@ -30,6 +30,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as AdminAccountRouteImport } from './routes/admin_.account'
+import { Route as ApiChatMediaRouteImport } from './routes/api/chat-media'
 import { Route as ApiGuestOrderRouteImport } from './routes/api/guest-order'
 import { Route as CSlugRouteImport } from './routes/c.$slug'
 import { Route as MerchantAccountRouteImport } from './routes/merchant_.account'
@@ -147,6 +148,11 @@ const AdminAccountRoute = AdminAccountRouteImport.update({
   path: '/admin/account',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChatMediaRoute = ApiChatMediaRouteImport.update({
+  id: '/api/chat-media',
+  path: '/api/chat-media',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGuestOrderRoute = ApiGuestOrderRouteImport.update({
   id: '/api/guest-order',
   path: '/api/guest-order',
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/admin/account': typeof AdminAccountRoute
+  '/api/chat-media': typeof ApiChatMediaRoute
   '/api/guest-order': typeof ApiGuestOrderRoute
   '/c/$slug': typeof CSlugRoute
   '/merchant/account': typeof MerchantAccountRoute
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/admin/account': typeof AdminAccountRoute
+  '/api/chat-media': typeof ApiChatMediaRoute
   '/api/guest-order': typeof ApiGuestOrderRoute
   '/c/$slug': typeof CSlugRoute
   '/merchant/account': typeof MerchantAccountRoute
@@ -294,6 +302,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/admin_/account': typeof AdminAccountRoute
+  '/api/chat-media': typeof ApiChatMediaRoute
   '/api/guest-order': typeof ApiGuestOrderRoute
   '/c/$slug': typeof CSlugRoute
   '/merchant_/account': typeof MerchantAccountRoute
@@ -330,6 +339,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/admin/account'
+    | '/api/chat-media'
     | '/api/guest-order'
     | '/c/$slug'
     | '/merchant/account'
@@ -364,6 +374,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/admin/account'
+    | '/api/chat-media'
     | '/api/guest-order'
     | '/c/$slug'
     | '/merchant/account'
@@ -398,6 +409,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/admin_/account'
+    | '/api/chat-media'
     | '/api/guest-order'
     | '/c/$slug'
     | '/merchant_/account'
@@ -433,6 +445,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   WishlistRoute: typeof WishlistRoute
   AdminAccountRoute: typeof AdminAccountRoute
+  ApiChatMediaRoute: typeof ApiChatMediaRoute
   ApiGuestOrderRoute: typeof ApiGuestOrderRoute
   CSlugRoute: typeof CSlugRoute
   MerchantAccountRoute: typeof MerchantAccountRoute
@@ -595,6 +608,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/chat-media': {
+      id: '/api/chat-media'
+      path: '/api/chat-media'
+      fullPath: '/api/chat-media'
+      preLoaderRoute: typeof ApiChatMediaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/guest-order': {
       id: '/api/guest-order'
       path: '/api/guest-order'
@@ -697,6 +717,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   WishlistRoute: WishlistRoute,
   AdminAccountRoute: AdminAccountRoute,
+  ApiChatMediaRoute: ApiChatMediaRoute,
   ApiGuestOrderRoute: ApiGuestOrderRoute,
   CSlugRoute: CSlugRoute,
   MerchantAccountRoute: MerchantAccountRoute,

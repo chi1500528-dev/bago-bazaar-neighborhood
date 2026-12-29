@@ -20,10 +20,11 @@ import type { OrderIntent } from "@/lib/domain/checkout";
 import { guestContactErrors, type guestStatusView } from "@/lib/domain/guest-checkout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ShoppingIcon } from "./shopping-icon";
 import { ErrorBox } from "./bits";
 
 type Status = ReturnType<typeof guestStatusView>;
-const panel = "surface mx-auto my-5 max-w-lg space-y-4 p-4 md:p-6";
+const panel = "surface mx-auto my-3 max-w-lg space-y-3 p-4 wrap-anywhere md:p-5";
 async function send<T>(payload: unknown): Promise<T | { error: string }> {
   try {
     const r = await fetch("/api/guest-order", {
@@ -103,6 +104,7 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
           {en ? "Tracking code" : "ခြေရာခံကုဒ်"}
           <Input
             className="mt-2 h-11"
+            placeholder={t("guest.private_placeholder")}
             autoCapitalize="none"
             spellCheck={false}
             disabled={busy}
@@ -120,7 +122,7 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
         </Button>
       </form>
       {error && (
-        <p role="alert">
+        <p role="alert" className="text-sm leading-relaxed text-destructive">
           {error === "invalid"
             ? en
               ? "Check the private code, not the order number."
@@ -133,21 +135,21 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
         </p>
       )}
       {view && (
-        <div className="space-y-3">
-          <h2 className="font-bold">{view.shopName}</h2>
+        <div role="status" className="space-y-3 border-t border-hairline pt-3">
+          <h2 className="text-lg font-bold">{view.shopName}</h2>
           <p className="rounded-xl bg-primary-soft p-3 font-semibold">
             {t(`status.${view.status}`)} ·{" "}
             {t(view.method === "delivery" ? "shop.delivery" : "shop.pickup")}
           </p>
           {view.items.map((i, k) => (
-            <p key={k} className="flex justify-between gap-2">
+            <p key={k} className="flex flex-wrap justify-between gap-2 border-b border-hairline pb-2">
               <span>
                 {i.name} × {i.quantity}
               </span>
-              <span>{formatMMK(i.lineTotal, lang)}</span>
+              <span className="ml-auto font-medium tabular-nums">{formatMMK(i.lineTotal, lang)}</span>
             </p>
           ))}
-          <strong className="block text-price">{formatMMK(view.total, lang)}</strong>
+          <strong className="block text-end text-lg tabular-nums text-price">{formatMMK(view.total, lang)}</strong>
           {view.method === "delivery" && <p>{t("cart.delivery_fee_note")}</p>}
           {view.shopSlug && (
             <Link
@@ -211,7 +213,8 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
     return (
       <>
         <section className={panel}>
-          <h1 className="text-xl font-bold">
+          <h1 role="status" className="flex flex-wrap items-center gap-2 text-xl font-bold">
+            <ShoppingIcon name="orders" className="size-5 text-primary" />
             {en ? "Order" : "အော်ဒါ"} #{number}
           </h1>
           <p>
@@ -219,9 +222,9 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
               ? "Save this private Tracking code. Share only the order number with the shop."
               : "ဤခြေရာခံကုဒ်ကို သီးသန့်သိမ်းထားပါ။ ဆိုင်ကို အော်ဒါနံပါတ်သာ ပေးပါ။"}
           </p>
-          <code className="block break-all rounded-xl bg-primary-soft p-3">{code}</code>
+          <code dir="ltr" className="block select-all break-all rounded-xl bg-primary-soft p-3 text-sm leading-relaxed text-heading">{code}</code>
           <Button
-            variant="outline"
+            className="min-h-11 w-full" variant="outline"
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(code);
@@ -233,14 +236,14 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
           >
             {en ? "Copy" : "ကူးရန်"}
           </Button>
-          <Button className="w-full" onClick={() => setTracking(true)}>
+          <Button className="h-auto min-h-11 w-full whitespace-normal" onClick={() => setTracking(true)}>
             {en ? "View order status" : "အော်ဒါအခြေအနေကြည့်ရန်"}
           </Button>
         </section>
         {tracking && <GuestOrders initial={code} />}
       </>
     );
-  if (shop.isPending) return <p>{t("common.loading")}</p>;
+  if (shop.isPending) return <p role="status" className={panel}>{t("common.loading")}</p>;
   if (shop.isError) return <ErrorBox onRetry={() => shop.refetch()} />;
   const s = shop.data;
   if (!s || !lines.length || (!s.offers_delivery && !s.offers_pickup))

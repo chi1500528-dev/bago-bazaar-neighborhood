@@ -2,12 +2,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { ChatInbox, ChatThread } from "@/components/site/chat";
+import { ChatInbox, ChatThread, ChatWithShop } from "@/components/site/chat";
 import { translate } from "@/lib/i18n/dict";
 
 type Row = Record<string, string | number | null>;
 const api = vi.hoisted(() => ({
   user: "customer",
+  navigate: vi.fn(),
   fetch: vi.fn(),
   update: vi.fn(),
   insert: vi.fn(),
@@ -21,10 +22,16 @@ vi.mock("@/lib/app-state", () => ({
   }),
 }));
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => api.navigate,
+  useRouterState: () => "/shops/shop-a",
   Link: ({ children }: { children: ReactNode }) => <a href="/fixture">{children}</a>,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: async (_: string, args: { op: string }) => ({
+      data: args.op === "state" ? { items: {}, blocked: false } : {},
+      error: null,
+    }),
     from: (table: string) => {
       const filters: [string, string, string | null][] = [];
       const orders: [string, boolean][] = [];
@@ -375,3 +382,27 @@ it("shows a thread request error separately from an empty conversation", async (
   expect(await screen.findByText("Ask the shop anything about their products.")).toBeVisible();
   expect(api.update).not.toHaveBeenCalled();
 });
+
+it.each(["shop", "product", "order"])(
+  "opens the existing customer conversation from %s",
+  async (source) => {
+    api.navigate.mockClear();
+    api.insert.mockClear();
+    const context =
+      source === "order"
+        ? { orderNumber: 42 }
+        : source === "product"
+          ? { product: { id: id(32), name: "Tea" } }
+          : {};
+    show(<ChatWithShop shopId="shop-a" shopName="A" {...context} />);
+    fireEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(api.navigate).toHaveBeenCalledTimes(1));
+    const dest = api.navigate.mock.calls[0]![0];
+    expect(dest.to).toBe("/messages");
+    expect(dest.state.entry.row.id).toBe(id(1));
+    expect(dest.state.entry.product?.id).toBe(source === "product" ? id(32) : undefined);
+    if (source === "order") expect(dest.state.entry.draft).toContain("42");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.insert).not.toHaveBeenCalled();
+  },
+);

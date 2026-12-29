@@ -515,7 +515,7 @@ function CheckoutForAccount({
   const blocked = busy || !method || !paymentAvailable(pay);
   const place = (className: string) => (
     <Button className={className} disabled={blocked} onClick={submit}>
-      <span className="truncate">{busy ? t("checkout.placing") : placeLabel}</span>
+      <span className="min-w-0 whitespace-normal wrap-anywhere leading-relaxed">{busy ? t("checkout.placing") : placeLabel}</span>
     </Button>
   );
   const items = (
@@ -624,7 +624,7 @@ function CheckoutForAccount({
                   )}
                 </div>
                 {addrId === "" || !(addrs.data ?? []).length ? (
-                  <label className="flex min-h-9 items-center gap-2 text-sm sm:col-span-2">
+                  <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
                     <input
                       type="checkbox"
                       className="size-4 accent-primary"
@@ -684,7 +684,7 @@ function CheckoutForAccount({
       </aside>
       <StickyActionBar>
         <PayableTotal total={totals.total} />
-        {place("h-11 min-w-0 max-w-[58%] shrink rounded-full px-5 text-sm font-bold")}
+        {place("h-auto min-h-11 min-w-0 max-w-[58%] shrink rounded-2xl px-3 text-sm font-bold")}
       </StickyActionBar>
     </div>
   );

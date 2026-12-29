@@ -31,13 +31,13 @@ export function InfoPage(
         ? props.my
         : props.en;
   return (
-    <article className="surface mx-auto my-6 max-w-2xl space-y-4 p-5 shadow-marketplace md:my-8 md:p-8">
+    <article className="surface mx-auto my-3 max-w-2xl space-y-4 p-4 wrap-anywhere md:my-5 md:p-6">
       <div className="flex min-w-0 items-center gap-1">
         <BackArrow to="/account" history />
         <h1 className="min-w-0 text-2xl font-bold text-heading">{c.title}</h1>
       </div>
       {c.body.map((p, i) => (
-        <p key={i} className="leading-relaxed text-muted-foreground">
+        <p key={i} className="text-[15px] leading-relaxed text-foreground">
           {p}
         </p>
       ))}
@@ -57,7 +57,7 @@ export function LegalPage({
   const { lang, t } = useApp();
   const c = copy[lang === "my" ? "my" : "en"];
   return (
-    <article className="surface mx-auto my-6 max-w-2xl space-y-5 p-5 shadow-marketplace md:my-8 md:p-8">
+    <article className="surface mx-auto my-3 max-w-2xl space-y-4 p-4 wrap-anywhere md:my-5 md:p-6">
       <div className="flex min-w-0 items-center gap-1">
         <BackArrow to="/account" history />
         <h1 className="min-w-0 text-2xl font-bold text-heading">{c.title}</h1>
@@ -74,7 +74,7 @@ export function LegalPage({
         <section key={section.heading} id={section.id} className="scroll-mt-24 space-y-2">
           <h2 className="text-lg font-bold leading-relaxed text-heading">{section.heading}</h2>
           {section.body.map((p, i) => (
-            <p key={i} className="leading-relaxed text-muted-foreground">
+            <p key={i} className="text-[15px] leading-relaxed text-foreground">
               {p}
             </p>
           ))}

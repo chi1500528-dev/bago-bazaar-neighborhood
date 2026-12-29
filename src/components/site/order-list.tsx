@@ -1,5 +1,6 @@
+import { ShopGlyph } from "@/components/site/shopping-icon";
 import { orderTime } from "@/lib/order-events";
-import { ArrowLeft, ArrowRight, ChevronRight, Store, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Truck } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import { formatMMK, HISTORY_STATUSES, type HistoryStatus, customerStatus, customerProgress } from "@/lib/domain/rules";
 import { Button } from "@/components/ui/button";
@@ -109,7 +110,7 @@ export function OrderCardBody({
   total: number;
 }) {
   const { t, lang } = useApp();
-  const Icon = delivery ? Truck : Store;
+  const Icon = delivery ? Truck : ShopGlyph;
   return (
     <>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
@@ -128,7 +129,7 @@ export function OrderCardBody({
         </span>
         <span className="tabular-nums">{orderTime(createdAt, lang)}</span>
       </div>
-      {customer && !expanded && status !== "completed" && status !== "cancelled" && <ol aria-label={t("orders.steps")} className="grid grid-cols-3 gap-1 text-[10px] leading-relaxed">{(["placed", "accepted", "fulfil"] as const).map((step, i) => <li key={step} aria-current={customerProgress(status) === i ? "step" : undefined} className={`border-t-2 pt-1 ${customerProgress(status) >= i ? "border-primary text-primary" : "border-hairline text-muted-foreground"}`}>{t(`orders.step_${step}`)}</li>)}</ol>}
+      {customer && !expanded && status !== "completed" && status !== "cancelled" && <ol aria-label={t("orders.steps")} className="grid grid-cols-3 gap-1 text-xs leading-relaxed wrap-anywhere">{(["placed", "accepted", "fulfil"] as const).map((step, i) => <li key={step} aria-current={customerProgress(status) === i ? "step" : undefined} className={`border-t-2 pt-1 ${customerProgress(status) >= i ? "border-primary text-primary" : "border-hairline text-muted-foreground"}`}>{t(`orders.step_${step}`)}</li>)}</ol>}
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-2">
         <span className="text-base font-semibold tabular-nums text-price">
           {formatMMK(total, lang)}

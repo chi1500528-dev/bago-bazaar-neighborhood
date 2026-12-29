@@ -24,7 +24,6 @@ import { PRODUCT_FIELDS, type Product } from "@/lib/queries";
 import { EmptyState } from "@/components/site/bits";
 import { ProductCard, useAddToCart } from "@/components/site/cards";
 export function WishlistContent({
-  onOpen,
   words = "",
   inStockOnly = false,
   onInStockOnly,
@@ -32,7 +31,6 @@ export function WishlistContent({
   /** The Saved page's own filter: hides saved products that are out of stock. */
   inStockOnly?: boolean;
   onInStockOnly?: (on: boolean) => void;
-  onOpen?: (p: Product) => void;
   /** The Saved page's own search: narrows this account's saved products by product or shop name. */
   words?: string;
 }) {
@@ -93,7 +91,7 @@ export function WishlistContent({
           {t("wish.heading")}
           {q.data && (
             <span className="ml-1.5 text-sm font-medium tabular-nums text-muted-foreground">
-              ({saved.length})
+              ({shown.length}{shown.length!==saved.length && ' / '+saved.length})
             </span>
           )}
         </h1>
@@ -171,7 +169,7 @@ export function WishlistContent({
       ) : (
         <div className="product-grid items-stretch">
           {shown.map((p) => (
-            <ProductCard key={p.id} p={p} onAdd={add} {...(onOpen ? { onOpen } : {})} />
+            <ProductCard key={p.id} p={p} onAdd={add} />
           ))}
         </div>
       )}

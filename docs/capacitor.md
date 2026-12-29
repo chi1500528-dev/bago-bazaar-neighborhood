@@ -18,11 +18,24 @@ the apps immediately — no store update needed. The no-VPN relay keeps working.
 npm install
 npx cap add android
 npx cap sync android
-cp android-custom/MainActivity.java android/app/src/main/java/com/bagomarket/app/MainActivity.java
+python3 android-custom/apply.py
 npx cap open android   # Build → Generate Signed Bundle (AAB) for Play Store
 ```
 
-## Native Android overscroll
+## Native Android camera, microphone and overscroll
+
+Run `python3 android-custom/apply.py` after each sync, before Gradle. It copies the
+activity and permission gate, adds CAMERA, RECORD_AUDIO and MODIFY_AUDIO_SETTINGS
+and declares camera, camera.any, autofocus and microphone hardware optional.
+The workflows check the packaged debug manifest. Existing APKs without these
+permissions need a new build. Keep release signing separate until approval.
+
+Both the requesting origin and the current page must be HTTPS bagomarket.shop.
+Allow one resource at a time. Camera uses VIDEO_CAPTURE and voice uses AUDIO_CAPTURE.
+Reject unknown and mixed requests. Cancel pending requests on stop, discard late
+results and recheck the foreground page and Android permission before granting.
+Capacitor still handles file picking. Manual barcode entry and text remain available
+after denial. For the offline camera and microphone APK see messaging-review-ci.md.
 
 `android-custom/MainActivity.java` is tracked source for package `com.bagomarket.app`.
 After `BridgeActivity.onCreate` initializes Capacitor, it sets only the bridge's
@@ -30,9 +43,9 @@ WebView to `View.OVER_SCROLL_NEVER`. It does not modify parent views, consume to
 events, or change the website's scrolling CSS.
 
 The Android workflow copies this source **after `npx cap sync android` and before
-Gradle** on every clean build, and checks that the generated activity matches it.
+Gradle** on every clean build.
 Changes under `android-custom/**` trigger the workflow on `main`. For local builds,
-repeat the copy command above after generating/syncing Android, then run
+repeat the Python command above after generating/syncing Android, then run
 `cd android && ./gradlew assembleDebug --no-daemon`.
 
 An APK build is not device verification. Test top and bottom pulls on Home, empty

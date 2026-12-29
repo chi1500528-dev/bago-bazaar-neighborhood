@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Button } from "@/components/ui/button";
+import { ErrorBox } from "@/components/site/bits";
 import { RequireAuth, WorkspaceHeader } from "./shell";
 import { useApp } from "@/lib/app-state";
 import { StaffTools } from "./staff-tools";
@@ -24,9 +24,9 @@ export function StaffPage({ slug }: { slug: string }) {
       <main className="min-h-screen bg-page-canvas">
         <div className="container-page">
           {shops.isPending || (shops.isFetching && !shops.isFetchedAfterMount) ? (
-            <p>{t("common.loading")}</p>
+            <p role="status" className="py-6 text-center text-muted-foreground">{t("common.loading")}</p>
           ) : shops.isError ? (
-            <Button onClick={() => void shops.refetch()}>{t("common.retry")}</Button>
+            <ErrorBox onRetry={() => void shops.refetch()} />
           ) : selected ? (
             <StaffTools
               key={JSON.stringify([session?.user.id, selected.membership, slug])}
@@ -34,7 +34,7 @@ export function StaffPage({ slug }: { slug: string }) {
               account={session?.user.id ?? ""}
             />
           ) : (
-            <p>{t("staff.noAccess")}</p>
+            <p role="status" className="surface mx-auto my-4 max-w-md p-4 text-center">{t("staff.noAccess")}</p>
           )}
         </div>
       </main>
