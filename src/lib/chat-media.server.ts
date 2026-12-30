@@ -6,7 +6,29 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
   "Cross-Origin-Resource-Policy": "same-origin",
 };
-const reject = (status: number) => new Response(null, { status, headers });
+class Failure extends Error {
+  constructor(
+    readonly status: number,
+    readonly reason: string,
+  ) {
+    super(reason);
+  }
+}
+const reject = (status: number, reason = "unavailable") =>
+  new Response(null, { status, headers: { ...headers, "X-Media-Error": reason } });
+async function within<T>(work: PromiseLike<T>, ms = 12000) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, fail) => {
+        timer = setTimeout(() => fail(new Failure(504, "timeout")), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 const formats: Record<string, string> = {
   "image/jpeg": "jpeg_pipe",
   "image/png": "png_pipe",
@@ -42,26 +64,35 @@ let busy = false;
 const attempts = new Map<string, number>();
 async function bounded(req: Request) {
   const reader = req.body?.getReader();
-  if (!reader) throw Error();
-  const data: Buffer[] = [];
-  let n = 0;
-  for (;;) {
-    const r = await reader.read();
-    if (r.done) break;
-    n += r.value.length;
-    if (n > max) {
-      await reader.cancel();
-      throw Error();
+  if (!reader) throw new Failure(400, "format");
+  const until = Date.now() + 210000;
+  try {
+    const data: Buffer[] = [];
+    let n = 0;
+    for (;;) {
+      const r = await within(reader.read(), Math.min(30000, until - Date.now()));
+      if (r.done) break;
+      n += r.value.length;
+      if (n > max) {
+        throw new Failure(413, "size");
+      }
+      data.push(Buffer.from(r.value));
     }
-    data.push(Buffer.from(r.value));
+    return Buffer.concat(data);
+  } catch (e) {
+    void reader.cancel().catch(() => {});
+    throw e;
   }
-  return Buffer.concat(data);
 }
 // Only a server-configured executable, fixed demuxers and pipes. No URLs or user filenames.
-async function normalize(bytes: Buffer, mime: string) {
+async function normalize(bytes: Buffer, mime: string, signal: AbortSignal) {
   const ff = process.env["CHAT_FFMPEG"];
-  if (!ff || !process.getBuiltinModule || !validInput(mime, bytes)) throw Error();
+  if (!ff || !process.getBuiltinModule) throw new Failure(503, "paused");
+  if (!validInput(mime, bytes)) throw new Failure(400, "format");
   const { spawn } = process.getBuiltinModule("node:child_process");
+  // A phone MP4 may put moov after mdat. FFmpeg’s temporary seek cache
+  // is limited to the validated 8 MiB pipe; no URL or local file protocol.
+  const seekable = mime.endsWith("/mp4");
   const photo = mime.startsWith("image/"),
     voice = mime.startsWith("audio/");
   const kind = photo ? "image/jpeg" : voice ? "audio/mp4" : "video/mp4";
@@ -72,7 +103,7 @@ async function normalize(bytes: Buffer, mime: string) {
         "-frames:v",
         "1",
         "-vf",
-        "scale=1280:1280:force_original_aspect_ratio=decrease",
+        "scale='min(1440,iw)':'min(1440,ih)':force_original_aspect_ratio=decrease",
         "-c:v",
         "mjpeg",
         "-q:v",
@@ -82,16 +113,16 @@ async function normalize(bytes: Buffer, mime: string) {
       ]
     : [
         ...(voice
-          ? ["-map", "0:a:0", "-vn", "-ac", "1", "-t", "60"]
+          ? ["-map", "0:a:0", "-vn", "-ac", "1", "-t", "60.5"]
           : [
               "-map",
               "0:v:0",
               "-map",
               "0:a:0?",
               "-t",
-              "20",
+              "20.5",
               "-vf",
-              "scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=24",
+              "scale='min(640,iw)':'min(640,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=24",
               "-c:v",
               "libx264",
               "-pix_fmt",
@@ -106,7 +137,9 @@ async function normalize(bytes: Buffer, mime: string) {
         "-b:a",
         "48k",
         "-movflags",
-        "frag_keyframe+empty_moov",
+        "frag_keyframe+empty_moov+default_base_moof",
+        "-frag_duration",
+        "1000000",
         "-f",
         "mp4",
       ];
@@ -117,17 +150,19 @@ async function normalize(bytes: Buffer, mime: string) {
         "-v",
         "error",
         "-nostdin",
+        "-progress",
+        "pipe:2",
         "-xerror",
         "-max_alloc",
         "67108864",
         "-threads",
         "1",
         "-protocol_whitelist",
-        "pipe",
+        ...(seekable ? ["cache,pipe", "-read_ahead_limit", "-1"] : ["pipe"]),
         "-f",
         formats[mime]!,
         "-i",
-        "pipe:0",
+        seekable ? "cache:pipe:0" : "pipe:0",
         "-map_metadata",
         "-1",
         "-threads",
@@ -139,22 +174,46 @@ async function normalize(bytes: Buffer, mime: string) {
         // The encoder needs only its pipes and a fixed locale, never the app's credentials.
         env: { LANG: "C" },
         windowsHide: true,
-        stdio: ["pipe", "pipe", "ignore"],
+        stdio: ["pipe", "pipe", "pipe"],
       },
     );
     const chunks: Buffer[] = [];
     let n = 0;
-    const timer = setTimeout(() => child.kill("SIGKILL"), 20000);
+    let timeout = false,
+      duration = 0,
+      partial = "";
+    const cancel = () => {
+      child.kill("SIGKILL");
+    };
+    signal.addEventListener("abort", cancel, { once: true });
+    const timer = setTimeout(() => {
+      timeout = true;
+      cancel();
+    }, 20000);
+    child.stderr.on("data", (buf: Buffer) => {
+      const rows = (partial + buf.toString()).split("\n");
+      partial = rows.pop()!.slice(-80);
+      for (const line of rows)
+        if (line.startsWith("out_time_us="))
+          duration = Math.max(duration, Number(line.slice(12)) || 0);
+    });
     child.stdout.on("data", (b: Buffer) => {
       n += b.length;
       if (n > 2097152) child.kill("SIGKILL");
       else chunks.push(b);
     });
-    child.on("error", () => reject(Error()));
+    child.on("error", () => reject(new Failure(503, "processing")));
     child.stdin.on("error", () => {});
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (code !== 0 || !n || n > 2097152) reject(Error());
+      signal.removeEventListener("abort", cancel);
+      if (signal.aborted) reject(new Failure(409, "cancelled"));
+      else if (timeout) reject(new Failure(504, "processing"));
+      else if (n > 2097152) reject(new Failure(413, "size"));
+      // Allow a single codec frame of padding, never silently truncate a long recording.
+      else if (!photo && duration > (voice ? 60 : 20) * 1000000 + 100000)
+        reject(new Failure(422, "duration"));
+      else if (code !== 0 || !n || (!photo && !duration)) reject(new Failure(422, "format"));
       else resolve(Buffer.concat(chunks));
     });
     child.stdin.end(bytes);
@@ -176,7 +235,7 @@ async function compensate(call: Call, token: string) {
   if (status === "committed") return true;
   if (status === "absent") await call("released", { token });
   if (status === "cleanup") {
-    const { error } = await bucket().remove(["v1/" + token]);
+    const { error } = await within(bucket().remove(["v1/" + token]));
     if (!error) await call("released", { token });
   }
   return false;
@@ -195,77 +254,158 @@ async function storeMedia(
     byte_count: content.length,
     sha: await hash(content),
   })) as { limited?: boolean; committed?: boolean; ticket?: string };
-  if (result.limited) return reject(507);
+  if (result.limited) {
+    const check = (await call("check", { byte_count: content.length })) as { reason?: string };
+    return reject(507, check.reason ?? "capacity");
+  }
   if (!result.committed) {
     const token = z.string().uuid().parse(result.ticket);
     try {
       if (signal.aborted) throw Error();
-      const { error } = await bucket().upload("v1/" + token, new Uint8Array(content), {
-        contentType: kind,
-        cacheControl: "0",
-        upsert: false,
-        metadata: { attempt: token },
-      });
+      const { error } = await within(
+        bucket().upload("v1/" + token, new Uint8Array(content), {
+          contentType: kind,
+          cacheControl: "0",
+          upsert: false,
+          metadata: { attempt: token },
+        }),
+        25000,
+      );
       if (error || signal.aborted) throw Error();
       if ((await call("commit", { token })) !== true) throw Error();
-    } catch {
-      if (!(await compensate(call, token))) return reject(503);
+    } catch (e) {
+      if (!(await compensate(call, token))) {
+        if (e instanceof Failure) throw e;
+        return reject(503, "storage");
+      }
     }
   }
   return new Response(null, { status: 201, headers });
+}
+
+// Only verified, immutable bytes. Never cache an authorization decision.
+// Share the initial Storage read with seeks for 45s. At most 4 x 2 MiB.
+type FileInfo = { type: string; key: string; size: number; sha: string };
+const reads = new Map<string, Promise<Uint8Array>>();
+async function download(file: FileInfo) {
+  const stored = await within(bucket().download(file.key), 20000);
+  if (stored.error || stored.data.size !== file.size) throw new Failure(503, "storage");
+  const bytes = Buffer.from(await stored.data.arrayBuffer());
+  if ((await hash(bytes)) !== file.sha) throw new Failure(503, "storage");
+  return new Uint8Array(bytes);
+}
+async function deliver(file: FileInfo, range: string | null) {
+  const total = file.size;
+  if (!Number.isInteger(total) || total < 1 || total > 2097152) throw new Failure(503, "storage");
+  let start = 0,
+    end = total - 1;
+  const h = new Headers({ ...headers, "Content-Type": file.type, "Accept-Ranges": "bytes" });
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (match?.[1]) {
+      start = Number(match[1]);
+      if (match[2]) end = Math.min(end, Number(match[2]));
+    } else if (match?.[2]) start = Math.max(0, total - Number(match[2]));
+    else start = total;
+    if (start > end) {
+      h.set("Content-Range", "bytes */" + total);
+      return new Response(null, { status: 416, headers: h });
+    }
+    h.set("Content-Range", `bytes ${start}-${end}/${total}`);
+  }
+  const key = file.key + ":" + file.sha;
+  let job = reads.get(key);
+  if (!job) {
+    job = download(file);
+    if (reads.size < 4) {
+      reads.set(key, job);
+      const expire = () => {
+        if (reads.get(key) === job) reads.delete(key);
+      };
+      void job.then(() => setTimeout(expire, 45000), expire);
+    }
+  }
+  const bytes = await job;
+  h.set("Content-Length", String(end - start + 1));
+  return new Response(bytes.slice(start, end + 1), { status: range ? 206 : 200, headers: h });
 }
 export async function mediaRequest(req: Request) {
   const auth = req.headers.get("authorization");
   const id = z.string().uuid();
   const c = req.headers.get("x-thread"),
-    m = req.headers.get("x-message");
-  if (!auth?.startsWith("Bearer ") || !id.safeParse(c).success || !id.safeParse(m).success)
-    return reject(401);
+    m = req.headers.get("x-message"),
+    target = req.headers.get("x-reply");
+  if (
+    !auth?.startsWith("Bearer ") ||
+    !id.safeParse(c).success ||
+    !id.safeParse(m).success ||
+    (target !== null && !id.safeParse(target).success)
+  )
+    return reject(401, "session");
   try {
     const {
       data: { user },
       error,
-    } = await supabaseAdmin.auth.getUser(auth.slice(7));
-    if (error || !user) return reject(401);
+    } = await within(supabaseAdmin.auth.getUser(auth.slice(7)));
+    if (error || !user)
+      return error && (!error.status || error.status >= 500)
+        ? reject(503, "network")
+        : reject(401, "session");
     async function call(op: string, extra = {}) {
-      const r = (await supabaseAdmin.rpc(
-        "chat_media_v1" as never,
-        { actor_id: user!.id, c, m, op, ...extra } as never,
-      )) as unknown as { data: unknown; error: unknown };
-      if (r.error || !r.data) throw Error();
+      const transfer = op === "check" || op === "commit";
+      const r = (await within(
+        supabaseAdmin.rpc(
+          (transfer ? "chat_transfer_v1" : "chat_media_v1") as never,
+          { actor_id: user!.id, c, m, op, ...(transfer ? { target } : {}), ...extra } as never,
+        ),
+      )) as unknown as { data: unknown; error: { code?: string } | null };
+      if (r.error) {
+        if (["P0001", "P0002", "42501"].includes(r.error.code ?? ""))
+          throw new Failure(403, "access");
+        throw new Failure(503, "storage");
+      }
+      if (!r.data) throw new Failure(403, "access");
       return r.data;
     }
-    if (req.method === "GET") {
-      const file = (await call("read")) as { type: string; key: string; size: number; sha: string };
-      const stored = await bucket().download(file.key);
-      if (stored.error || stored.data.size !== file.size) return reject(503);
-      const bytes = Buffer.from(await stored.data.arrayBuffer());
-      if ((await hash(bytes)) !== file.sha) return reject(503);
-      return new Response(new Uint8Array(bytes), {
-        headers: { ...headers, "Content-Type": file.type },
-      });
-    }
+    const probe = req.method === "GET" && req.headers.get("x-media-check") === "1";
+    if (req.method === "GET" && !probe)
+      return await deliver((await call("read")) as FileInfo, req.headers.get("range"));
     const mime = req.headers.get("content-type")?.split(";")[0] ?? "";
-    if (!Object.hasOwn(formats, mime) || Number(req.headers.get("content-length")) > max)
-      return reject(415);
-    await call("check");
-    if (!process.env["CHAT_FFMPEG"]) return reject(503);
+    if (!probe && !Object.hasOwn(formats, mime)) return reject(415, "format");
+    if (Number(req.headers.get("content-length")) > max) return reject(413, "size");
+    const estimate = Number(req.headers.get("x-media-estimate") ?? 1);
+    if (!Number.isInteger(estimate) || estimate < 1 || estimate > 2097152)
+      return reject(413, "size");
+    const check = (await call("check", { byte_count: estimate })) as {
+      committed?: boolean;
+      reason?: string;
+      available?: boolean;
+    };
+    if (check.committed && probe)
+      return new Response(null, { status: 200, headers: { ...headers, "X-Media-Committed": "1" } });
+    if (check.reason) return reject(check.reason === "busy" ? 429 : 507, check.reason);
+    if (!process.env["CHAT_FFMPEG"] || !process.getBuiltinModule) return reject(503, "paused");
+    if (!check.available && !check.committed) return reject(503, "paused");
+
     const now = Date.now();
     for (const [k, v] of attempts) if (v < now) attempts.delete(k);
-    if (attempts.has(user.id) || busy) return reject(429);
+    if (attempts.has(user.id) || busy) return reject(429, "busy");
+    if (probe) return new Response(null, { status: 204, headers });
     attempts.set(user.id, now + 3500);
     const data = await bounded(req);
-    if (busy) return reject(429);
+    if (req.signal.aborted) return reject(409, "cancelled");
+    if (busy) return reject(429, "busy");
     busy = true;
+    let file;
     try {
-      const digest = await hash(data);
-      const file = await normalize(data, mime);
-      if (req.signal.aborted) return reject(409);
-      return await storeMedia(call, file, digest, req.signal);
+      file = await normalize(data, mime, req.signal);
     } finally {
       busy = false;
     }
-  } catch {
-    return reject(400);
+    if (req.signal.aborted) return reject(409, "cancelled");
+    return await storeMedia(call, file, await hash(data), req.signal);
+  } catch (e) {
+    if (e instanceof Failure) return reject(e.status, e.reason);
+    return reject(503, "network");
   }
 }
