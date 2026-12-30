@@ -1,12 +1,22 @@
-import { Attachment, useMediaComposer } from "./chat-media";
-import { useChanges, useClears, ConversationActions, MessageActions } from "./chat-actions";
+import { Attachment } from "./chat-player";
+import { useMediaComposer } from "./chat-media";
+import { QuoteBar, ConversationActions, MessageActions } from "./chat-actions";
+import { useAction, rpc, useChanges, useClears } from "@/lib/use-chat-context";
 import { bagoDay, fullDate, shortTime, relativeDay } from "@/lib/domain/dates";
 import { useDeskLayout } from "@/hooks/use-media-query";
 import { ShopAvatar } from "./shop-identity";
 import { staffUnreadKey, workspace, type StaffScope } from "@/lib/staff-workspace";
 import { ShopBubble } from "./shop-parts";
 import { ShoppingIcon } from "./shopping-icon";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { shopChatReturn } from "@/lib/domain/auth-return";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -132,7 +142,13 @@ function getIntent(key: string): MessageIntent | null {
       typeof saved.body === "string" &&
       typeof saved.draft === "string" &&
       (saved.productId === null || typeof saved.productId === "string")
-      ? { id: saved.id, body: saved.body, draft: saved.draft, productId: saved.productId }
+      ? {
+          id: saved.id,
+          body: saved.body,
+          draft: saved.draft,
+          productId: saved.productId,
+          replyTo: typeof saved.replyTo === "string" ? saved.replyTo : undefined,
+        }
       : null;
   } catch {
     return null;
@@ -176,6 +192,8 @@ function Thread({
   const key = threadKey(scope, conversationId);
   const storageKey = `bm.chat.send:${JSON.stringify(key)}`;
   const [pending, setPending] = useState(() => getIntent(storageKey));
+  const [replyTo, quote] = useState<string | undefined>(pending?.replyTo);
+  const act = useAction(conversationId);
   const [text, setText] = useState(() => pending?.draft ?? draft ?? "");
   const [attach, setAttach] = useState(product ?? null);
   const [delivery, setDelivery] = useState<
@@ -202,7 +220,9 @@ function Thread({
   );
   const loaded = mergeChatRows(messageCursor, confirmed, history.records);
   const changes = useChanges(scope.account, conversationId, loaded);
-  const rows = (changes.data ? loaded : confirmed).filter(
+  const rows = (
+    changes.isError || (staff && history.newest.isError) ? [] : changes.data ? loaded : confirmed
+  ).filter(
     (x) =>
       (!changes.isPlaceholderData ||
         changes.data?.checked.has(x.id) ||
@@ -244,7 +264,15 @@ function Thread({
       box.scrollTop = box.scrollHeight;
     }
     measure();
-  }, [lastId, oldestId, history.hasOlder, delivery, changes.isPlaceholderData, rows.length]);
+  }, [
+    lastId,
+    oldestId,
+    history.hasOlder,
+    delivery,
+    changes.isPlaceholderData,
+    rows.length,
+    replyTo,
+  ]);
 
   useEffect(() => {
     if (
@@ -287,29 +315,97 @@ function Thread({
     onRead,
   ]);
 
-  const loadOlder = () =>
-    void history.loadOlder(() => {
-      const box = scrollBox.current;
-      if (!box) return;
-      const top = box.getBoundingClientRect().top;
-      const first = [...box.querySelectorAll<HTMLElement>("[data-chat-message]")].find(
-        (node) => node.getBoundingClientRect().bottom > top,
-      );
-      const id = first?.dataset["chatMessage"];
-      if (id && first) anchor.current = { id, top: first.getBoundingClientRect().top };
-    });
+  const requestOlder = history.loadOlder;
+  const loadOlder = useCallback(
+    () =>
+      void requestOlder(() => {
+        const box = scrollBox.current;
+        if (!box) return;
+        const top = box.getBoundingClientRect().top;
+        const first = [...box.querySelectorAll<HTMLElement>("[data-chat-message]")].find(
+          (node) => node.getBoundingClientRect().bottom > top,
+        );
+        const id = first?.dataset["chatMessage"];
+        if (id && first) anchor.current = { id, top: first.getBoundingClientRect().top };
+      }),
+    [requestOlder],
+  );
 
+  const [jumpId, jump] = useState<string>();
+  const pagesLeft = useRef(0);
+  function locate(id: string) {
+    pagesLeft.current = 30;
+    jump(id);
+  }
+  useEffect(() => {
+    if (!jumpId || history.loadingOlder || changes.isPlaceholderData) return;
+    const node = [
+      ...(scrollBox.current?.querySelectorAll<HTMLElement>("[data-chat-message]") ?? []),
+    ].find((x) => x.dataset["chatMessage"] === jumpId);
+    if (node) {
+      follow.current = false;
+      const box = scrollBox.current!;
+      box.scrollTop +=
+        node.getBoundingClientRect().top -
+        box.getBoundingClientRect().top -
+        (box.clientHeight - node.offsetHeight) / 2;
+      node.tabIndex = -1;
+      node.focus({ preventScroll: true });
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+        node.animate?.([{ opacity: 0.55 }, { opacity: 1 }], { duration: 500 });
+      jump(undefined);
+    } else if (
+      history.hasOlder &&
+      !history.olderError &&
+      pagesLeft.current-- > 0 &&
+      !changes.isError
+    ) {
+      loadOlder();
+    } else {
+      jump(undefined);
+      toast.error(t("chat.media.missing"));
+    }
+  }, [
+    jumpId,
+    history.loadingOlder,
+    history.hasOlder,
+    history.olderError,
+    changes.isPlaceholderData,
+    changes.isError,
+    loadOlder,
+    t,
+  ]);
+  const original = rows.find((r) => r.id === replyTo);
+  const originalChange = original && changes.data?.items[original.id];
+  const preview =
+    original && !originalChange?.removed && !changes.isError
+      ? {
+          id: original.id,
+          text: originalChange?.body ?? original.body,
+          mime: originalChange?.mime ?? null,
+        }
+      : null;
+  const pinned = changes.isError || (staff && history.newest.isError) ? null : changes.data?.pin;
   const attachmentPrefix = attach ? `[${attach.name}]\n` : "";
-  const media = useMediaComposer(conversationId, token, !!pending || !!attach, () => {
-    follow.current = true;
-    for (const queryKey of [
-      key,
-      inboxKey(scope),
-      staff ? staffUnreadKey(staff) : ["notify-feed", scope.account],
-    ])
-      void qc.invalidateQueries({ queryKey });
-  });
+  const media = useMediaComposer(
+    conversationId,
+    token,
+    !!pending || !!attach,
+    () => {
+      quote(undefined);
+      setDelivery("idle");
+      follow.current = true;
+      for (const queryKey of [
+        key,
+        inboxKey(scope),
+        staff ? staffUnreadKey(staff) : ["notify-feed", scope.account],
+      ])
+        void qc.invalidateQueries({ queryKey });
+    },
+    replyTo,
+  );
   const send = async () => {
+    if (media.busy) return;
     if (media.item) {
       media.send();
       return;
@@ -318,6 +414,7 @@ function Thread({
     if (sending.current || (!pending && !text.trim())) return;
     const intent = pending ?? {
       id: crypto.randomUUID(),
+      replyTo,
       body: attachmentPrefix + text.trim(),
       productId: attach?.id ?? null,
       draft: text,
@@ -327,15 +424,32 @@ function Thread({
     keepIntent(storageKey, intent);
     setDelivery("sending");
     try {
-      const result = staff
-        ? await workspace<Message>(staff, "send", {
-            id: conversationId,
-            body: intent.body,
-            key: intent.id,
+      const result = intent.replyTo
+        ? await rpc<Message>("reply", {
+            c: conversationId,
+            m: intent.id,
+            target: intent.replyTo,
+            txt: intent.body,
+            product: intent.productId,
+            member_id: staff?.shop.membership,
+            slug: staff?.shop.slug,
           })
             .then((message) => ({ status: "sent" as const, message }))
-            .catch(() => ({ status: "unconfirmed" as const }))
-        : await deliverMessage(scope, token, conversationId, intent);
+            .catch((e) => ({
+              status:
+                e instanceof Error && e.message === "rejected"
+                  ? ("rejected" as const)
+                  : ("unconfirmed" as const),
+            }))
+        : staff
+          ? await workspace<Message>(staff, "send", {
+              id: conversationId,
+              body: intent.body,
+              key: intent.id,
+            })
+              .then((message) => ({ status: "sent" as const, message }))
+              .catch(() => ({ status: "unconfirmed" as const }))
+          : await deliverMessage(scope, token, conversationId, intent);
       setDelivery(result.status);
       if (result.status === "unconfirmed") return;
       keepIntent(storageKey, null);
@@ -344,6 +458,7 @@ function Thread({
         follow.current = true;
         setConfirmed((sent) => [...sent, result.message]);
         setText("");
+        quote(undefined);
         setAttach(null);
         void qc.invalidateQueries({ queryKey: key, exact: true });
         void qc.invalidateQueries({ queryKey: inboxKey(scope), exact: true });
@@ -368,6 +483,14 @@ function Thread({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {pinned && (
+        <QuoteBar
+          mode="pin"
+          quote={pinned}
+          jump={locate}
+          close={() => void act("unpin", pinned.id)}
+        />
+      )}
       <div
         ref={scrollBox}
         onScroll={measure}
@@ -383,9 +506,11 @@ function Thread({
         )}
         {history.newest.isError && <ErrorBox onRetry={() => void history.newest.refetch()} />}
         {changes.isError && <ErrorBox onRetry={() => void changes.refetch()} />}
-        {history.newest.isSuccess && (!loaded.length || !!changes.data) && !rows.length && (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t("chat.empty")}</p>
-        )}
+        {history.newest.isSuccess &&
+          (!loaded.length || (!!changes.data && !changes.isError)) &&
+          !rows.length && (
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("chat.empty")}</p>
+          )}
         {history.hasOlder && (
           <div className="text-center">
             {history.olderError && (
@@ -428,6 +553,18 @@ function Thread({
                   message={message}
                   mine={mine}
                   change={changes.data?.items[message.id]}
+                  quote={changes.isError ? undefined : changes.data?.quotes[message.id]}
+                  pinned={pinned?.id === message.id}
+                  jump={locate}
+                  reply={
+                    pending || media.busy || media.item || media.recording
+                      ? undefined
+                      : (id) => {
+                          quote(id);
+                          setDelivery("idle");
+                          requestAnimationFrame(() => field.current?.focus());
+                        }
+                  }
                 >
                   {changes.data?.items[message.id]?.mime && (
                     <Attachment
@@ -445,12 +582,20 @@ function Thread({
         })}
       </div>
       <form
-        className="shrink-0 border-t border-hairline bg-card px-3 pb-3 pt-2.5"
+        className="max-h-[55dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-hairline bg-card px-3 pb-3 pt-2.5"
         onSubmit={(event) => {
           event.preventDefault();
           void send();
         }}
       >
+        {replyTo && (
+          <QuoteBar
+            mode="reply"
+            quote={preview}
+            jump={locate}
+            {...(!pending && !media.busy && !media.item ? { close: () => quote(undefined) } : {})}
+          />
+        )}
         {attach && !pending && (
           <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-primary-soft px-3 py-1.5 text-xs">
             <ProductInquiry id={attach.id} />
@@ -464,7 +609,7 @@ function Thread({
             </button>
           </div>
         )}
-        {delivery !== "idle" && (
+        {delivery !== "idle" && !media.item && !media.busy && !media.recording && !media.failed && (
           <p
             role="status"
             className={cn(
@@ -908,7 +1053,10 @@ function Inbox({
             <MoreVertical />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-52">
+        <DropdownMenuContent
+          align="end"
+          className="min-w-52 max-w-[92vw] [&_[role=menuitem]]:gap-2 [&_[role=menuitem]]:min-h-11 [&_svg]:size-4"
+        >
           <DropdownMenuItem
             className="min-h-11 gap-2"
             onSelect={() => void (isNew ? markRead(row) : markUnread(row))}

@@ -24,6 +24,10 @@ const request = () => fireEvent.click(screen.getByRole("button", { name: "chat.u
 
 beforeEach(() => {
   vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 204 })),
+  );
+  vi.stubGlobal(
     "navigator",
     Object.create(navigator, { mediaDevices: { value: { getUserMedia: capture } } }),
   );
@@ -66,9 +70,13 @@ it("stops to a local voice preview and releases it without sending", async () =>
   request();
   fireEvent.click(await screen.findByRole("button", { name: "chat.ui_stop" }));
   expect(release).toHaveBeenCalled();
-  const audio = view.container.querySelector("audio");
+  const audio = await waitFor(() => {
+    const el = view.container.querySelector("audio");
+    expect(el).toBeTruthy();
+    return el;
+  });
   expect(audio).toHaveAttribute("src", "blob:fixture");
-  expect(audio).toHaveAttribute("controls");
+  expect(audio).not.toHaveAttribute("controls");
   expect(audio).not.toHaveAttribute("autoplay");
   fireEvent.click(screen.getByRole("button", { name: "chat.remove_attachment" }));
   expect(revoke).toHaveBeenCalledWith("blob:fixture");
@@ -87,9 +95,9 @@ it("requests audio only on tap, handles denial and permits a fresh attempt", asy
   );
   expect(start).not.toHaveBeenCalled();
   request();
-  await screen.findByRole("status");
+  await screen.findByRole("button", { name: "chat.ui_stop" });
   expect(capture).toHaveBeenLastCalledWith({ audio: true });
-  fireEvent.click(screen.getByRole("button", { name: "chat.remove_attachment" }));
+  fireEvent.click(screen.getByRole("button", { name: "common.cancel" }));
   expect(release).toHaveBeenCalled();
   expect(screen.queryByRole("status")).toBeNull();
 });
@@ -106,7 +114,7 @@ it.each(["unmount", "switch", "background"])(
     const view = render(<Mic />);
     request();
     request();
-    expect(capture).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(capture).toHaveBeenCalledTimes(1));
     if (action === "unmount") view.unmount();
     else if (action === "background") fireEvent(window, new Event("pagehide"));
     else view.rerender(<Mic thread="second" />);
@@ -122,7 +130,7 @@ it.each(["switch", "background"])(
     capture.mockResolvedValue(stream);
     const view = render(<Mic />);
     request();
-    await screen.findByRole("status");
+    await screen.findByRole("button", { name: "chat.ui_stop" });
     if (action === "background") fireEvent(window, new Event("pagehide"));
     else view.rerender(<Mic thread="second" />);
     expect(release).toHaveBeenCalled();
@@ -136,4 +144,16 @@ it("shows the existing fallback if the WebView has no recorder", async () => {
   request();
   expect(capture).not.toHaveBeenCalled();
   expect(toast.error).toHaveBeenCalledWith("chat.ui_recording_unavailable_check_microphone");
+});
+
+it("keeps capture closed on a paused platform and gives one clear reason", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 507, headers: { "X-Media-Error": "paused" } })),
+  );
+  render(<Mic />);
+  request();
+  expect(await screen.findByRole("alert")).toHaveTextContent("chat.media.paused");
+  expect(capture).not.toHaveBeenCalled();
+  expect(toast.error).not.toHaveBeenCalled();
 });

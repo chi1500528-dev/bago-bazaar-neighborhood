@@ -65,7 +65,7 @@ export function ShopBubble({
     <div data-chat-message={id} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
       <div
         className={cn(
-          "max-w-[82%] whitespace-pre-line break-words rounded-[1.25rem] px-4 py-2.5 text-sm leading-relaxed md:max-w-[70%]",
+          "max-w-[88%] whitespace-pre-line break-words rounded-2xl px-3 py-2 text-[15px] leading-relaxed md:max-w-[72%]",
           mine
             ? "rounded-br-md bg-primary text-primary-foreground"
             : "rounded-bl-md border border-hairline bg-card text-foreground shadow-soft",

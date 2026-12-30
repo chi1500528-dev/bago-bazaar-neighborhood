@@ -165,7 +165,13 @@ export async function advanceChatRead(
   if (error) throw error;
 }
 
-export type MessageIntent = { id: string; body: string; productId: string | null; draft: string };
+export type MessageIntent = {
+  replyTo?: string | undefined;
+  id: string;
+  body: string;
+  productId: string | null;
+  draft: string;
+};
 type DeliveryResult = { status: "sent"; message: Message } | { status: "rejected" | "unconfirmed" };
 
 export async function deliverMessage(
