@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { brandingAssets } from "@/lib/branding-assets";
 import { AppProvider } from "../lib/app-state";
 import { PageShell } from "../components/site/shell";
+import { useStartupHome } from "@/hooks/use-startup-home";
 import { Toaster } from "../components/ui/sonner";
 import { Notifier } from "../lib/notify";
 import { ThemeProvider, themeBootstrapScript } from "../lib/theme";
@@ -137,6 +138,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const staff = useRouterState({ select: (s) => s.location.pathname.startsWith("/staff/") });
+  const startupHome = useStartupHome();
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -147,7 +149,7 @@ function RootComponent() {
             <Outlet />
           ) : (
             <>
-              <PageShell>
+              <PageShell startupHome={startupHome}>
                 <Outlet />
               </PageShell>
               <Notifier />
