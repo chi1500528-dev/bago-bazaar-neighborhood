@@ -77,7 +77,28 @@ insert into staff_access.members(account_id,shop_id,owner_id) values(${q(3)},${q
 
     sql(`insert into conversations(id,shop_id,customer_id) values(${q(20)},${q(10)},${q(1)}),(${q(21)},${q(11)},${q(5)});
 insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},${q(20)},'hello')`);
+
+    // Exercise the real Staff send and audit path without unrelated POS tables.
+    const access = fs.readFileSync("supabase/pending/staff-access.sql", "utf8");
+    const workspace = fs.readFileSync("supabase/pending/staff-workspace.sql", "utf8");
+    sql(`alter table staff_access.members add column id uuid default ${q(60)}, add column view_orders boolean default false;
+        alter table shops add column slug text default 'fixture';
+        create table orders(id uuid);create type public.order_status as enum ('pending');
+        ${access.slice(access.indexOf("create table staff_access.events"), access.indexOf("alter table staff_access.events"))}
+        ${access.slice(access.indexOf("create function staff_access.operate"), access.indexOf("end $func$;", access.indexOf("create function staff_access.operate")) + 11)}
+        ${workspace.slice(workspace.indexOf("create function public.staff_workspace_v1"), workspace.indexOf("revoke all on function public.staff_workspace_v1"))}`);
     sql(fs.readFileSync("supabase/pending/chat-controls.sql", "utf8"));
+    sql(fs.readFileSync("supabase/pending/chat-interactions.sql", "utf8"));
+    const context = (a, op, m = 30, target = 30, thread = 20) =>
+      JSON.parse(
+        sql(
+          `set role authenticated;set test.uid='${i(a)}';select chat_context_v1('${op}',${q(thread)},${q(m)},array[${q(m)}::uuid],${q(target)},'quoted');`,
+        ),
+      );
+    const gate = (a, m = 99) =>
+      JSON.parse(
+        sql(`set role service_role;select chat_transfer_v1(${q(a)},${q(20)},${q(m)},'check');`),
+      );
     const act = (a, op, m = 30, c = 20) =>
       sql(
         `set role authenticated;set test.uid='${i(a)}';select chat_action_v1('${op}',${q(c)},${q(m)},'updated',array[${q(m)}::uuid]);`,
@@ -99,8 +120,35 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     deny(() => act(2, "edit"));
     deny(() => act(3, "unsend"));
     deny(() => act(3, "state", 30, 21));
+
+    const staffReply = () =>
+      JSON.parse(
+        sql(
+          `set role authenticated;set test.uid='${i(3)}';select chat_context_v1('reply',${q(20)},${q(61)},target=>${q(30)},txt=>'Shop reply',member_id=>${q(60)},slug=>'fixture');`,
+        ),
+      );
+    const first = staffReply();
+    check.equal(first.id, staffReply().id);
+    check.equal(first.sender_id, i(3));
+    check.equal(sql("select count(*) from staff_access.events"), "1");
+    check.equal(gate(1).reason, "paused");
+    deny(() => gate(4));
+    context(3, "pin");
+    check.equal(context(1, "state").pin.text, "updated");
+    deny(() => context(4, "pin"));
+    deny(() => context(5, "pin", 30, 30, 21));
+    deny(() => context(5, "reply", 52, 30, 21));
+    check.equal(context(2, "reply", 51).id, i(51));
+    check.equal(context(2, "reply", 51).id, i(51));
+    check.equal(context(3, "state", 51).quotes[i(51)].text, "updated");
+    context(1, "unpin");
+    check.equal(context(3, "state").pin, null);
+    context(1, "pin");
     act(2, "report");
     act(2, "hide");
+    check.equal(context(2, "state", 51).quotes[i(51)], null);
+    check.equal(context(2, "state").pin, null);
+    act(2, "hide", 51);
     check.ok(JSON.parse(act(2, "clears")).masked[i(20)]);
     check.equal(JSON.parse(act(2, "state")).items[i(30)].hidden, true);
     check.equal(JSON.parse(act(1, "state")).items[i(30)].hidden, false);
@@ -135,6 +183,8 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     sql(
       `insert into messages(id,sender_id,conversation_id,body) values(${q(77)},${q(1)},${q(20)},'text at capacity')`,
     );
+    check.equal(gate(1).reason, "capacity");
+    check.equal(context(1, "reply", 78).id, i(78));
     const release = (a, m, t, c = 20) =>
       sql(`set role service_role;
     select chat_media_v1(${q(a)},${q(c)},${q(m)},'abort',token=>'${t}');
@@ -158,6 +208,7 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     ]) {
       const tokens = Array.from({ length: max }, (_, k) => reserve(1, 100 + k, size).ticket);
       check.ok(tokens.every(Boolean));
+      check.equal(gate(1).reason, "daily");
       check.equal(reserve(1, 200, 1).limited, true);
       tokens.forEach((t, k) => release(1, 100 + k, t));
     }
@@ -172,12 +223,20 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
       sql(
         `insert into storage.objects values('chat-private','v1/${ticket}','{"size":200,"mimetype":"image/jpeg"}','{"attempt":"${ticket}"}')`,
       );
-      check.equal(commit(a, m, ticket), "true");
+      check.equal(
+        sql(
+          `set role service_role;select chat_transfer_v1(${q(a)},${q(20)},${q(m)},'commit',token=>'${ticket}',target=>${q(77)})`,
+        ),
+        "true",
+      );
+      check.equal(context(1, "state", m).quotes[i(m)].id, i(77));
       check.ok(reserve(a, m).committed);
       check.equal(JSON.parse(media(a, "abort", m, "service_role", ticket)), "committed");
       check.equal(JSON.parse(media(a, "read", m)).key, "v1/" + ticket);
     };
+    check.ok(gate(3).available);
     fixture(3, 31);
+    check.ok(gate(3, 31).committed);
     check.equal(sql("set role authenticated;select count(*) from storage.objects"), "1");
     deny(() =>
       sql("set role authenticated;insert into storage.objects values('chat-private','bad','{}')"),
@@ -189,7 +248,13 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     release(3, 99, pending);
     deny(() => media(3, "read"));
     deny(() => act(3, "state"));
+    deny(() => context(3, "pin"));
+    deny(() => gate(3));
+    deny(staffReply);
+    deny(() => context(3, "state"));
     act(1, "unsend");
+    check.equal(context(1, "state", 51).quotes[i(51)], null);
+    check.equal(context(1, "state").pin, null);
     check.equal(sql("select body from messages where id=" + q(30)), "[Removed]");
     sql("update messages set created_at=now()-interval '16 min' where id=" + q(31));
     sql("update staff_access.members set active=true");
@@ -212,6 +277,11 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     check.ok(!JSON.parse(act(2, "clears")).before[i(20)]);
     check.equal(media(1, "read", 32), "");
     check.ok(media(2, "read", 32));
+    sql(fs.readFileSync("supabase/pending/chat-interactions.rollback.sql", "utf8"));
+    deny(() => gate(1));
+    deny(() => context(2, "state"));
+    check.ok(Number(sql("select count(*) from bm_chat.replies")) >= 2);
+    console.log("PASS attachment preflight, Reply, Pin, hidden/unsent, independent rollback");
     sql(fs.readFileSync("supabase/pending/chat-controls.rollback.sql", "utf8"));
     deny(() => act(2, "state"));
     deny(() => media(2, "read", 32));

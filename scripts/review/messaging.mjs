@@ -152,6 +152,7 @@ async function main() {
 
   await success(admin.storage.createBucket("chat-private", options));
   apply("pending/chat-controls.sql");
+  apply("pending/chat-interactions.sql");
   sql("update bm_chat.capacity set budget=134217728,reviewed_at=now()");
   stage = "RLS and Staff";
   const act = (person, op, m = null, thread = c) =>
@@ -181,6 +182,32 @@ async function main() {
   assert.equal(await success(mediaRpc(admin)), true);
   console.log("PASS RLS, Staff reply, shop isolation and service-only RPC");
 
+  const context = (person, op, m = legacy, extra = {}) =>
+    person.db.rpc("chat_context_v1", { op, c, m, ids: [m], ...extra });
+  await reload(() => context(customer, "state"));
+  await denied(context(other, "pin"), "P0001");
+  await success(context(staff, "pin"));
+  assert.equal((await success(context(customer, "state"))).pin.id, legacy);
+  const staffKey = randomUUID();
+  const quote = () =>
+    context(staff, "reply", staffKey, {
+      target: legacy,
+      txt: "Test quote",
+      member_id: member,
+      slug: "fixture-a",
+    });
+  const quoted = await success(quote());
+  assert.equal((await success(quote())).id, quoted.id);
+  assert.equal(
+    (await success(context(owner, "state", quoted.id))).quotes[quoted.id].text,
+    "Legacy",
+  );
+  await success(context(owner, "unpin"));
+  await denied(
+    customer.db.rpc("chat_transfer_v1", { actor_id: customer.id, c, m: legacy, op: "check" }),
+    "42501",
+    "PGRST202",
+  );
   stage = "message controls";
   const id = (await success(send(owner, "Reply"))).id;
   await denied(act(customer, "edit", id), "P0001");
@@ -280,9 +307,9 @@ async function main() {
       ).trim(),
       codec,
     );
-    assert.equal((await media(other, m)).status, 400);
+    assert.equal((await media(other, m)).status, 403);
     if (index === 0) {
-      assert.equal((await media(other, randomUUID(), type, bytes)).status, 400);
+      assert.equal((await media(other, randomUUID(), type, bytes)).status, 403);
       await sleep(3600);
       assert.equal((await media(from, m, type, bytes)).status, 201);
       assert.equal(sql("select count(*) from bm_chat.media"), "1");
@@ -294,9 +321,9 @@ async function main() {
   sql(`update staff_access.members set tools='{}' where id='${member}'`);
   assert.equal(await success(workspace("messages")), null);
   await denied(act(staff, "state"), "P0001");
-  assert.equal((await media(staff, photo)).status, 400);
+  assert.equal((await media(staff, photo)).status, 403);
   await success(act(owner, "hide", photo));
-  assert.equal((await media(owner, photo)).status, 400);
+  assert.equal((await media(owner, photo)).status, 403);
   assert.equal((await media(customer, photo)).status, 200);
   await success(act(customer, "report", video));
   await success(act(owner, "unsend", video));
@@ -306,13 +333,14 @@ async function main() {
     [client().storage, customer.db.storage, owner.db.storage, other.db.storage],
     sql,
   );
-  assert.equal((await media(customer, video)).status, 400);
+  assert.equal((await media(customer, video)).status, 403);
   await success(act(customer, "clear"));
   assert.ok((await success(act(customer, "clears"))).before[c]);
   assert.ok(!(await success(act(owner, "clears"))).before[c]);
-  assert.equal((await media(customer, voice)).status, 400);
+  assert.equal((await media(customer, voice)).status, 403);
   assert.equal((await media(owner, voice)).status, 200);
   console.log("PASS retry, revocation, personal hide/clear and media unsend");
+  apply("pending/chat-interactions.rollback.sql");
   apply("pending/chat-controls.rollback.sql");
   stage = "rollback";
   await denied(act(owner, "state"), "42501", "PGRST202");

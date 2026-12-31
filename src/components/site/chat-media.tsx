@@ -8,114 +8,32 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogTrigger, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { available, prepare, transfer, issue, type MediaIssue } from "@/lib/chat-transfer";
+import { Preview } from "./chat-player";
 
-function Player({ url, type }: { url: string; type: string }) {
-  const { t } = useApp();
-  const [seconds, duration] = useState(0);
-  if (type.startsWith("image"))
-    return (
-      <Dialog>
-        <DialogTrigger asChild>
-          <button type="button" aria-label={t("chat.ui_view_photo")}>
-            <img
-              className="max-h-44 max-w-full rounded-xl object-contain"
-              alt={t("chat.ui_photo")}
-              src={url}
-            />
-          </button>
-        </DialogTrigger>
-        <DialogContent aria-describedby={undefined} className="max-w-[94vw] sm:max-w-3xl">
-          <DialogTitle className="sr-only">{t("chat.ui_photo")}</DialogTitle>
-          <img src={url} alt={t("chat.ui_photo")} className="w-full max-h-[80dvh] object-contain" />
-        </DialogContent>
-      </Dialog>
-    );
-  const Tag = type.startsWith("audio") ? "audio" : "video";
-  return (
-    <>
-      <Tag
-        src={url}
-        controls
-        preload="metadata"
-        className="max-h-44 w-full min-w-0 max-w-full"
-        onLoadedMetadata={(e) => duration(e.currentTarget.duration)}
-      />
-      {Number.isFinite(seconds) && seconds > 0 && (
-        <small>
-          {Math.floor(seconds / 60)}:{String(Math.floor(seconds % 60)).padStart(2, "0")}
-        </small>
-      )}
-    </>
-  );
-}
-function Preview({ blob }: { blob: Blob }) {
-  const [url, set] = useState("");
-  useEffect(() => {
-    const u = URL.createObjectURL(blob);
-    set(u);
-    return () => URL.revokeObjectURL(u);
-  }, [blob]);
-  return url ? <Player url={url} type={blob.type} /> : null;
-}
-export function Attachment({
-  c,
-  id,
-  mime,
-  token,
-}: {
-  c: string;
-  id: string;
-  mime: string;
-  token: string;
-}) {
-  const { t } = useApp();
-  const [blob, set] = useState<Blob>(),
-    [busy, loading] = useState(false);
-  async function load() {
-    loading(true);
-    try {
-      const r = await fetch("/api/chat-media", {
-        cache: "no-store",
-        headers: { Authorization: "Bearer " + token, "X-Thread": c, "X-Message": id },
-      });
-      if (!r.ok || r.headers.get("content-type") !== mime) throw Error();
-      set(await r.blob());
-    } catch {
-      toast.error(t("common.error"));
-    } finally {
-      loading(false);
-    }
-  }
-  return blob ? (
-    <Preview blob={blob} />
-  ) : (
-    <button type="button" disabled={busy} className="block min-h-11 underline" onClick={load}>
-      {busy
-        ? t("common.loading")
-        : mime.startsWith("image")
-          ? t("chat.ui_view_photo")
-          : mime.startsWith("audio")
-            ? t("chat.ui_load_voice_message")
-            : t("chat.ui_load_video")}
-    </button>
-  );
-}
-export function useMediaComposer(c: string, token: string, disabled: boolean, refresh: () => void) {
+export function useMediaComposer(
+  c: string,
+  token: string,
+  disabled: boolean,
+  refresh: () => void,
+  reply?: string,
+) {
   const { t } = useApp();
   const [item, set] = useState<{ blob: Blob; id: string }>(),
-    [progress, setProgress] = useState<number>(),
     [elapsed, tick] = useState<number>(),
-    [failed, fail] = useState(false);
+    [progress, setProgress] = useState<number>(),
+    [phase, stage] = useState<"check" | "prepare" | "send">(),
+    [failed, fail] = useState<MediaIssue>(),
+    [menuOpen, openMenu] = useState(false),
+    [ready, allow] = useState(false);
+  const active = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null),
     rec = useRef<MediaRecorder | null>(null),
-    xhr = useRef<XMLHttpRequest | null>(null),
-    clock = useRef<number>(0),
-    micRequest = useRef<symbol | null>(null),
-    alive = useRef(true);
+    clock = useRef(0),
+    micRequest = useRef<symbol | null>(null);
   const recording = elapsed !== undefined,
-    busy = progress !== undefined;
+    busy = !!phase;
   const stop = useCallback(() => {
     clearInterval(clock.current);
     const r = rec.current;
@@ -126,31 +44,26 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
     if (rec.current) rec.current.onstop = null;
     stop();
     rec.current = null;
-    if (xhr.current) {
-      xhr.current.onloadend = null;
-      xhr.current.abort();
-      xhr.current = null;
-    }
+
+    active.current?.abort();
+    active.current = null;
+    micRequest.current = null;
     tick(undefined);
     set(undefined);
-    fail(false);
+    fail(undefined);
+    stage(undefined);
+    allow(false);
     setProgress(undefined);
   }, [stop]);
   useEffect(() => {
-    alive.current = true;
+    cancel();
     return () => {
-      alive.current = false;
+      active.current?.abort();
       micRequest.current = null;
       if (rec.current) rec.current.onstop = null;
       stop();
-      xhr.current?.abort();
     };
-  }, [stop]);
-  // Android can return the permission result after the user changes conversations.
-  useEffect(() => {
-    micRequest.current = null;
-    if (rec.current) cancel();
-  }, [c, cancel]);
+  }, [c, cancel, stop]);
   useEffect(() => {
     const release = () => {
       micRequest.current = null;
@@ -167,21 +80,53 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
       window.removeEventListener("pagehide", release);
     };
   }, [cancel]);
-  const add = (blob: Blob) => {
-    if (!blob.size || blob.size > 8 * 1024 * 1024) {
-      toast.error(t("chat.ui_choose_a_file_up"));
-      return;
+
+  const work = async (
+    kind: NonNullable<typeof phase>,
+    fn: (signal: AbortSignal) => Promise<void>,
+  ) => {
+    if (active.current || disabled) return;
+    const controller = new AbortController();
+    active.current = controller;
+    stage(kind);
+    fail(undefined);
+    try {
+      await fn(controller.signal);
+    } catch (e) {
+      if (!controller.signal.aborted) fail(issue(e));
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        stage(undefined);
+        setProgress(undefined);
+      }
     }
-    set({ blob, id: crypto.randomUUID() });
-    fail(false);
   };
+  const probe = (signal: AbortSignal) =>
+    available({ c, token, id: crypto.randomUUID(), reply }, signal);
+  const add = (file: Blob) =>
+    work("prepare", async (signal) => {
+      await probe(signal);
+      const blob = await prepare(file, signal);
+      if (!signal.aborted) set({ id: crypto.randomUUID(), blob });
+    });
   const record = async () => {
+    if (active.current || disabled) return;
     if (micRequest.current || rec.current) return;
     const request = Symbol();
     micRequest.current = request;
     let stream: MediaStream | undefined;
     try {
       if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) throw Error();
+      await work("check", async (signal) => {
+        try {
+          await probe(signal);
+        } catch (e) {
+          micRequest.current = null;
+          throw e;
+        }
+      });
+      if (micRequest.current !== request) return;
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (micRequest.current !== request) {
         stream.getTracks().forEach((t) => t.stop());
@@ -196,7 +141,7 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
         r.stream.getTracks().forEach((t) => t.stop());
         rec.current = null;
         tick(undefined);
-        add(new Blob(parts, { type: r.mimeType }));
+        void add(new Blob(parts, { type: r.mimeType }));
       };
       r.start();
       tick(0);
@@ -214,35 +159,16 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
       if (micRequest.current === request) micRequest.current = null;
     }
   };
+
   const send = () => {
-    if (!item || xhr.current || disabled) return;
-    const x = new XMLHttpRequest();
-    xhr.current = x;
-    setProgress(0);
-    fail(false);
-    x.open("POST", "/api/chat-media");
-    x.setRequestHeader("Content-Type", item.blob.type.split(";")[0] || "application/octet-stream");
-    x.setRequestHeader("Authorization", "Bearer " + token);
-    x.setRequestHeader("X-Thread", c);
-    x.setRequestHeader("X-Message", item.id);
-    x.timeout = 90000;
-    x.upload.onprogress = (e) => {
-      if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100));
-    };
-    x.onloadend = () => {
-      xhr.current = null;
-      if (!alive.current) return;
-      setProgress(undefined);
-      if (x.status === 201) {
-        set(undefined);
-        refresh();
-        toast.success(t("chat.sent"));
-      } else {
-        if (x.status === 507) toast.error(t("chat.mediaLimit"));
-        fail(true);
-      }
-    };
-    x.send(item.blob);
+    if (!item) return;
+    void work("send", async (signal) => {
+      await transfer({ c, token, id: item.id, reply }, item.blob, signal, setProgress);
+      if (signal.aborted) return;
+      set(undefined);
+      refresh();
+      toast.success(t("chat.sent"));
+    });
   };
   const choose = (types: string) => {
     const el = input.current;
@@ -257,28 +183,55 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
     item,
     recording,
     busy,
-    preview: (item || recording) && (
-      <div className="flex min-w-0 items-center gap-1 pb-2">
-        <div className="min-w-0 flex-1">
+    failed,
+    preview: !menuOpen && (item || recording || busy || failed) && (
+      <div className="flex min-w-0 items-start gap-1 pb-2">
+        <div className="min-w-0 flex-1 space-y-1">
           {item && <Preview blob={item.blob} />}
           {recording && (
-            <span role="status" className="text-destructive">
-              {t("chat.ui_recording")} {elapsed}s
+            <span role="status" className="inline-flex min-h-10 items-center gap-2 text-sm">
+              <Mic className="size-4 text-destructive" />
+              {t("chat.ui_recording")} · {elapsed}s
             </span>
           )}
-          {busy && <progress className="block w-full" max={100} value={progress} />}
+          {busy && (
+            <div role="status" className="text-xs leading-relaxed text-muted-foreground">
+              {phase === "prepare"
+                ? t("chat.media.preparing")
+                : progress === undefined
+                  ? t("chat.media.checking")
+                  : progress === 100
+                    ? t("chat.media.processing")
+                    : t("chat.media.uploading") + " " + progress + "%"}
+              <progress
+                aria-label={t("chat.media.uploading")}
+                className="block h-1.5 w-full accent-primary"
+                max={100}
+                value={progress === 100 ? undefined : progress}
+              />
+            </div>
+          )}
           {failed && (
-            <span role="alert" className="text-sm text-destructive">
-              {t("chat.send_unconfirmed")}
-            </span>
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-x-2 text-sm leading-relaxed"
+            >
+              <span className="min-w-0 text-destructive">{t(failed)}</span>
+              {item && (
+                <Button variant="outline" size="sm" type="button" onClick={send}>
+                  {t("common.retry")}
+                </Button>
+              )}
+            </div>
           )}
         </div>
         <Button
           type="button"
           variant="ghost"
           size="icon"
+          className="shrink-0"
           onClick={cancel}
-          aria-label={t("chat.remove_attachment")}
+          aria-label={t(busy || recording || !item ? "common.cancel" : "chat.remove_attachment")}
         >
           <X />
         </Button>
@@ -292,27 +245,43 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
           type="file"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) add(file);
+            if (file) void add(file);
           }}
         />
-        <DropdownMenu>
+        <DropdownMenu
+          onOpenChange={(open) => {
+            openMenu(open);
+            allow(false);
+            if (open)
+              void work("check", async (signal) => {
+                await probe(signal);
+                if (!signal.aborted) allow(true);
+              });
+          }}
+        >
           <DropdownMenuTrigger
             type="button"
-            disabled={disabled || !!item || recording}
+            disabled={disabled || !!item || recording || (busy && phase !== "check")}
             className="grid size-11 shrink-0 place-items-center rounded-full text-primary"
             aria-label={t("chat.ui_attach")}
           >
             <Plus />
           </DropdownMenuTrigger>
-          <DropdownMenuContent>
+          <DropdownMenuContent className="max-w-[min(19rem,86vw)]">
+            {!ready && <p className="p-2 text-sm">{t(failed ?? "chat.media.checking")}</p>}
             <DropdownMenuItem
+              disabled={!ready}
               className="min-h-11"
               onSelect={() => choose("image/jpeg,image/png,image/webp")}
             >
               <Image />
               {t("chat.ui_photo")}
             </DropdownMenuItem>
-            <DropdownMenuItem className="min-h-11" onSelect={() => choose("video/mp4,video/webm")}>
+            <DropdownMenuItem
+              disabled={!ready}
+              className="min-h-11"
+              onSelect={() => choose("video/mp4,video/webm")}
+            >
               <Video />
               {t("chat.ui_video")} · 20s
             </DropdownMenuItem>
@@ -325,7 +294,7 @@ export function useMediaComposer(c: string, token: string, disabled: boolean, re
         type="button"
         className="grid size-11 shrink-0 place-items-center rounded-full text-primary"
         aria-label={recording ? t("chat.ui_stop") : t("chat.ui_record_voice")}
-        disabled={disabled || !!item}
+        disabled={disabled || !!item || busy}
         onClick={recording ? stop : record}
       >
         {recording ? <Square /> : <Mic />}

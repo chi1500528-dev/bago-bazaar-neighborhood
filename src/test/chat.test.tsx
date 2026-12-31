@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   fetch: vi.fn(),
   update: vi.fn(),
   insert: vi.fn(),
+  context: vi.fn(),
 }));
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({
@@ -28,9 +29,11 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: async (_: string, args: { op: string }) => ({
-      data: args.op === "state" ? { items: {}, blocked: false } : {},
-      error: null,
+    rpc: (_: string, args: { op: string }) => ({
+      abortSignal: async () => ({
+        data: api.context(args) ?? (args.op === "state" ? { items: {}, blocked: false } : {}),
+        error: null,
+      }),
     }),
     from: (table: string) => {
       const filters: [string, string, string | null][] = [];
@@ -406,3 +409,63 @@ it.each(["shop", "product", "order"])(
     expect(api.insert).not.toHaveBeenCalled();
   },
 );
+
+it("keeps a shared pin separate from inbox ordering and hides inaccessible quotes", async () => {
+  const original = { id: id(499), text: "Message 499", mime: null };
+  api.context.mockImplementation(({ op }) =>
+    op === "state"
+      ? { items: {}, pin: original, quotes: { [id(501)]: null, [id(500)]: original } }
+      : true,
+  );
+  const view = show(<ChatThread conversationId={id(101)} side="customer" shopId="shop-a" />);
+  expect(await screen.findByText("Original message unavailable")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Pinned Message 499/ }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      view.container.querySelector('[data-chat-message="' + id(499) + '"]'),
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Unpin message" }));
+  await waitFor(() =>
+    expect(api.context).toHaveBeenCalledWith(
+      expect.objectContaining({ op: "unpin", m: id(499), c: id(101) }),
+    ),
+  );
+  expect(api.update).not.toHaveBeenCalledWith("conversation_states", expect.anything());
+});
+it("cancels the quote or sends one scoped reply without duplicating the text path", async () => {
+  api.context.mockImplementation(({ op, txt, m }) =>
+    op === "reply"
+      ? {
+          id: m,
+          sender_id: "customer",
+          body: txt,
+          created_at: new Date().toISOString(),
+          product_id: null,
+        }
+      : undefined,
+  );
+  show(<ChatThread conversationId={id(101)} side="customer" shopId="shop-a" />);
+  await screen.findByText("Message 501");
+  const start = async () => {
+    const button = screen.getAllByRole("button", { name: "Message actions" }).at(-1)!;
+    fireEvent.keyDown(button, { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Pin message" })).toBeVisible();
+    expect(screen.queryByText("Forward")).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Reply" }));
+    expect(await screen.findByText("Replying to")).toBeVisible();
+  };
+  await start();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByText("Replying to")).toBeNull();
+  await start();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Sample reply" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() =>
+    expect(api.context).toHaveBeenCalledWith(
+      expect.objectContaining({ op: "reply", c: id(101), target: id(501), txt: "Sample reply" }),
+    ),
+  );
+  expect(api.insert).not.toHaveBeenCalled();
+  expect(await screen.findByText("Sample reply")).toBeVisible();
+});

@@ -1,6 +1,7 @@
 import { useState, useRef, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useAction, rpc, type Quote, type Change, type State } from "@/lib/use-chat-context";
+import { useQuery } from "@tanstack/react-query";
+
 import { useApp } from "@/lib/app-state";
 import {
   DropdownMenu,
@@ -8,73 +9,22 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal } from "lucide-react";
+import {
+  MoreHorizontal,
+  Pin,
+  PinOff,
+  Reply,
+  Trash2,
+  Copy,
+  Pencil,
+  Undo2,
+  Flag,
+  Ban,
+  Check,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { Message } from "@/lib/chat-data";
-type Change = {
-  edited: string | null;
-  removed: string | null;
-  hidden: boolean;
-  body: string | null;
-  mime: string | null;
-};
-type State = { blocked: boolean; cleared: string | null; items: Record<string, Change> };
-async function rpc<T>(op: string, args: Record<string, unknown>) {
-  const { data, error } = await supabase.rpc("chat_action_v1" as never, { op, ...args } as never);
-  if (error || !data) throw Error("Unavailable");
-  return data as T;
-}
-export function useChanges(account: string, c: string, rows: Message[]) {
-  const ids = rows.map((m) => m.id);
-  return useQuery({
-    queryKey: ["chat-controls", account, c, ids],
-    enabled: !!ids.length,
-    placeholderData: (previous, query) =>
-      query?.queryKey[1] === account && query.queryKey[2] === c ? previous : undefined,
-    retry: false,
-    refetchInterval: 4000,
-    queryFn: async () => {
-      const pages: State[] = [];
-      for (let i = 0; i < ids.length; i += 500)
-        pages.push(await rpc<State>("state", { c, ids: ids.slice(i, i + 500) }));
-      return {
-        ...pages[0]!,
-        checked: new Set(ids),
-        items: Object.assign({} as Record<string, Change>, ...pages.map((x) => x.items)) as Record<
-          string,
-          Change
-        >,
-      };
-    },
-  });
-}
-export function useClears(account: string) {
-  return useQuery({
-    queryKey: ["chat-controls", account, "clears"],
-    queryFn: () =>
-      rpc<{ before?: Record<string, string>; masked?: Record<string, string> }>("clears", {}),
-    retry: false,
-    refetchInterval: 16000,
-  });
-}
-function useAction(c: string) {
-  const qc = useQueryClient(),
-    { t } = useApp();
-  return async (op: string, m?: string, txt?: string) => {
-    try {
-      await rpc(op, { c, m, txt });
-      await Promise.all(
-        ["chat-controls", "chat-thread", "chat-inbox"].map((name) =>
-          qc.invalidateQueries({ queryKey: [name] }),
-        ),
-      );
-      return true;
-    } catch {
-      toast.error(t("chat.action_failed"));
-      return false;
-    }
-  };
-}
 export function ConversationActions({
   id,
   close,
@@ -102,6 +52,7 @@ export function ConversationActions({
               void act(blocked ? "unblock" : "block");
           }}
         >
+          {blocked ? <Check /> : <Ban />}
           {blocked ? t("chat.ui_unblock") : t("chat.ui_block")}
         </DropdownMenuItem>
       )}
@@ -113,6 +64,7 @@ export function ConversationActions({
             });
         }}
       >
+        <Trash2 />
         {t("chat.ui_delete_conversation")}
       </DropdownMenuItem>
     </>
@@ -123,12 +75,20 @@ export function MessageActions({
   message,
   mine,
   change,
+  pinned,
+  reply,
+  jump,
+  quote,
   children,
 }: {
   c: string;
   message: Message;
   mine: boolean;
   change?: Change | undefined;
+  pinned: boolean;
+  reply: ((id: string) => void) | undefined;
+  jump: (id: string) => void;
+  quote: Quote | null | undefined;
   children: ReactNode;
 }) {
   const [open, set] = useState(false),
@@ -141,9 +101,9 @@ export function MessageActions({
   const body = change?.body ?? message.body;
   return (
     <div
-      className="min-w-0"
+      className="relative min-w-0 pr-7 [overflow-wrap:anywhere]"
       onPointerDown={(e) => {
-        if (e.pointerType !== "mouse") {
+        if (e.pointerType !== "mouse" && !(e.target as Element).closest("button,a,input,video")) {
           cancel();
           timer.current = window.setTimeout(() => set(true), 550);
         }
@@ -154,12 +114,29 @@ export function MessageActions({
     >
       <DropdownMenu open={open} onOpenChange={set}>
         <DropdownMenuTrigger
-          className="float-right ml-1 inline-grid size-9 place-items-center rounded-full focus-visible:ring"
+          className="absolute -right-2 -top-1.5 grid size-9 place-items-center rounded-full focus-visible:ring"
           aria-label={t("chat.ui_message_actions")}
         >
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="max-h-[60dvh] overflow-auto [&_[role=menuitem]]:min-h-11">
+        <DropdownMenuContent
+          align="end"
+          className="min-w-48 max-h-[65dvh] overflow-auto [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:gap-2"
+        >
+          {!change?.removed && (
+            <>
+              {reply && (
+                <DropdownMenuItem onSelect={() => reply(id)}>
+                  <Reply />
+                  {t("chat.media.reply")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => void act(pinned ? "unpin" : "pin", id)}>
+                {pinned ? <PinOff /> : <Pin />}
+                {t(pinned ? "chat.media.unpinMessage" : "chat.media.pinMessage")}
+              </DropdownMenuItem>
+            </>
+          )}
           {!change?.removed && !change?.mime && (
             <DropdownMenuItem
               onSelect={() =>
@@ -168,6 +145,7 @@ export function MessageActions({
                   .catch(() => toast.error(t("chat.action_failed")))
               }
             >
+              <Copy />
               {t("chat.ui_copy")}
             </DropdownMenuItem>
           )}
@@ -178,6 +156,7 @@ export function MessageActions({
                 if (text?.trim()) void act("edit", id, text);
               }}
             >
+              <Pencil />
               {t("chat.ui_edit")}
             </DropdownMenuItem>
           )}
@@ -186,6 +165,7 @@ export function MessageActions({
               if (confirm(t("chat.ui_hide_just_for_you"))) void act("hide", id);
             }}
           >
+            <Trash2 />
             {t("chat.ui_delete_for_me")}
           </DropdownMenuItem>
           {recent && (
@@ -194,6 +174,7 @@ export function MessageActions({
                 if (confirm(t("chat.ui_remove_this_message_for"))) void act("unsend", id);
               }}
             >
+              <Undo2 />
               {t("chat.ui_unsend")}
             </DropdownMenuItem>
           )}
@@ -206,6 +187,7 @@ export function MessageActions({
                   });
               }}
             >
+              <Flag />
               {t("chat.ui_report")}
             </DropdownMenuItem>
           )}
@@ -215,10 +197,76 @@ export function MessageActions({
         t("chat.ui_message_removed")
       ) : (
         <>
+          {quote !== undefined && <QuoteBar quote={quote} jump={jump} />}
           {!change?.mime && body}
           {change?.edited && <small className="ml-2">{t("chat.ui_edited")}</small>}
           {children}
         </>
+      )}
+    </div>
+  );
+}
+
+export function QuoteBar({
+  quote,
+  jump,
+  mode,
+  close,
+}: {
+  quote: Quote | null;
+  jump: (id: string) => void;
+  mode?: "pin" | "reply";
+  close?: () => void;
+}) {
+  const { t } = useApp();
+  const label = quote?.mime
+    ? t(
+        quote.mime.startsWith("image")
+          ? "chat.ui_photo"
+          : quote.mime.startsWith("audio")
+            ? "chat.media.voice"
+            : "chat.ui_video",
+      )
+    : quote?.text;
+  return (
+    <div
+      className={
+        mode
+          ? "flex min-w-0 shrink-0 items-center gap-2 border-b border-hairline bg-primary-soft px-3 py-1 text-foreground"
+          : "mb-1 max-w-full rounded-lg border-l-2 border-current bg-foreground/10 px-2 py-1"
+      }
+    >
+      <button
+        type="button"
+        className="flex w-full min-w-0 flex-1 items-center gap-2 text-left text-sm"
+        disabled={!quote}
+        onClick={() => quote && jump(quote.id)}
+      >
+        {mode === "pin" ? (
+          <Pin className="size-4 shrink-0 text-primary" />
+        ) : (
+          <Reply className="size-4 shrink-0" />
+        )}
+        <span className="min-w-0 flex-1">
+          {mode && (
+            <strong className="block text-xs font-semibold leading-relaxed text-primary">
+              {t(mode === "pin" ? "chat.pinned" : "chat.media.replying")}
+            </strong>
+          )}
+          <span className="block truncate text-[13px] leading-relaxed">
+            {label ?? t("chat.media.missing")}
+          </span>
+        </span>
+      </button>
+      {close && (
+        <button
+          type="button"
+          className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-card"
+          onClick={close}
+          aria-label={t(mode === "pin" ? "chat.media.unpinMessage" : "common.cancel")}
+        >
+          {mode === "pin" ? <PinOff size={16} /> : <X size={16} />}
+        </button>
       )}
     </div>
   );
