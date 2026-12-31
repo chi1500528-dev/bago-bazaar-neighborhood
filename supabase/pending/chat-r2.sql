@@ -46,6 +46,10 @@ end $$;
 create table bm_chat.r2_control (
  singleton boolean primary key default true check(singleton),
  writes_enabled boolean not null default false,
+ inventory_at timestamptz,
+ scan_started timestamptz,
+ scan_id uuid,
+ scan_pages int not null default 0 check(scan_pages between 0 and 10),
  reads_enabled boolean not null default false,
  -- Estimated R2 relay usage including a conservative per-request allowance.
  relay_limit bigint not null default 0 check(relay_limit between 0 and 500000000),
@@ -75,6 +79,11 @@ begin
  select * into cfg from bm_chat.r2_control where singleton for update;
  if not found or not cfg.reads_enabled or (action='upload' and not cfg.writes_enabled)
  then return '{"reason":"paused"}'; end if;
+ -- Storage freshness is provider specific. Only a reconciled S3 listing can
+ -- refresh this time. SQL still counts reservations created during/after a scan.
+ if action='upload' and (cfg.inventory_at is null or
+    cfg.inventory_at not between clock_timestamp()-interval '24 hours' and clock_timestamp())
+ then return '{"reason":"inventory"}'; end if;
  d:=(clock_timestamp() at time zone 'UTC')::date;
  if exists(select from bm_chat.r2_usage where day>d) then raise exception 'unavailable'; end if;
  -- Each immutable PUT attempt prepays its independent verification GET.
@@ -113,7 +122,7 @@ create function public.chat_r2_v1(actor_id uuid,c uuid,m uuid,op text,
  kind text default null,digest text default null,sha text default null,parts text[] default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
- p bm_chat.uploads; f bm_chat.media; info jsonb; charge jsonb;
+ p bm_chat.uploads; f bm_chat.media; info jsonb; charge jsonb; cfg bm_chat.r2_control;
  files int; daily bigint; items int; retry boolean;
 begin
  if op in ('read','fetch') then
@@ -128,11 +137,52 @@ begin
     or byte_count not between 1 and f.bytes then raise exception 'unavailable'; end if;
   return bm_chat.r2_meter('get',byte_count,0,false);
  end if;
- if op is null or op not in ('check','reserve','commit') or byte_count is null
+ if op is null or op not in ('check','reserve','commit','inventory','listed') or byte_count is null
     or byte_count not between 1 and 2097152 then raise exception 'unavailable'; end if;
  perform pg_advisory_xact_lock(hashtextextended(m::text,433));
  perform pg_advisory_xact_lock(482516,1);
  perform public.chat_media_v1(actor_id,c,m,'check');
+ -- Short lease prevents concurrent callers exhausting LIST operations.
+ -- The service supplies the complete verified inventory, never a client total.
+ if op in ('inventory','listed') then
+  select * into cfg from bm_chat.r2_control where singleton for update;
+  if not found or not cfg.reads_enabled or not cfg.writes_enabled
+    or not exists(select from bm_chat.capacity where singleton and budget>0)
+    or exists(select from bm_chat.history where thread=c and blocked)
+  then return '{"reason":"paused"}'; end if;
+  if op='inventory' and token is null then
+   if cfg.inventory_at between clock_timestamp()-interval '24 hours' and clock_timestamp()
+    then return '{"fresh":true}'; end if;
+   if cfg.scan_started>clock_timestamp()-interval '60 seconds' then return '{"reason":"busy"}'; end if;
+   cfg.scan_id:=gen_random_uuid();
+   cfg.scan_pages:=0;
+   cfg.scan_started:=clock_timestamp();
+  elsif token is null or cfg.scan_id is distinct from token or
+    cfg.scan_started not between clock_timestamp()-interval '60 seconds' and clock_timestamp()
+   then raise exception 'unavailable'; end if;
+  if op='inventory' then
+   if cfg.scan_pages>=10 then return '{"reason":"capacity"}'; end if;
+   charge:=bm_chat.r2_meter('list',0,0,false);
+   if charge ? 'reason' then return charge; end if;
+   update bm_chat.r2_control set scan_id=cfg.scan_id,scan_started=cfg.scan_started,
+    scan_pages=cfg.scan_pages+1 where singleton;
+   return charge||jsonb_build_object('scan',cfg.scan_id);
+  end if;
+  -- A reservation can legitimately have no object yet. Every object must
+  -- have an exact immutable ticket/size pair. No unknown key can be ignored.
+  if parts is null or cardinality(parts)>8192 or cardinality(parts)<>(select count(distinct k) from unnest(parts) k)
+   or exists(
+    select unnest(parts) except
+    (select ticket::text||':'||bytes::text from bm_chat.media where provider='r2'
+     union all select ticket::text||':'||bytes::text from bm_chat.uploads where provider='r2'))
+   or exists(
+    select ticket::text||':'||bytes::text from bm_chat.media where provider='r2'
+    except select unnest(parts))
+   then return '{"reason":"paused"}'; end if;
+  update bm_chat.r2_control set inventory_at=scan_started,scan_id=null,scan_started=null,scan_pages=0
+   where singleton;
+  return '{"fresh":true}';
+ end if;
  select * into f from bm_chat.media where mid=m;
  if found then
   if f.actor<>actor_id or f.thread<>c or
@@ -152,8 +202,7 @@ begin
  retry:=found;
  if retry and (p.provider<>'r2' or p.actor<>actor_id or p.thread<>c or p.cleaning
    or p.reply_to is distinct from target) then raise exception 'unavailable'; end if;
- -- A stale external review pauses new attempts only. Never orphan a
- -- verified object merely because the operator paused during the PUT.
+ -- A pause affects new attempts. Finish binding a verified, prepaid object.
  if op='commit' then
   if not retry or token is distinct from p.ticket or p.uploaded<now()-interval '5 minutes'
   then raise exception 'unavailable'; end if;
@@ -165,8 +214,8 @@ begin
   if target is not null then insert into bm_chat.replies values(m,target); end if;
   return 'true';
  end if;
- if not exists(select from bm_chat.capacity where singleton and budget>0
-   and reviewed_at between now()-interval '7 days' and now() for share)
+ -- Keep the global emergency switch. Supabase storage age belongs to bm_chat.admit only.
+ if not exists(select from bm_chat.capacity where singleton and budget>0 for share)
  then return '{"reason":"paused"}'; end if;
  if retry then
   if op='reserve' and (p.source_hash is distinct from digest or p.mime is distinct from kind
@@ -198,4 +247,5 @@ begin
 end $$;
 revoke all on function public.chat_r2_v1 from public,anon,authenticated,service_role;
 grant execute on function public.chat_r2_v1 to service_role;
+notify pgrst,'reload schema';
 commit;

@@ -4,7 +4,7 @@ import { createServer, request as httpRequest, type RequestOptions } from "node:
 import { once } from "node:events";
 import { expect, it, vi } from "vitest";
 import { mediaRequest } from "@/lib/chat-media.server";
-import { digest, type R2File } from "@/lib/chat-r2.server";
+import { digest, parseInventory, type R2File } from "@/lib/chat-r2.server";
 
 const rpc = vi.hoisted(() => vi.fn());
 const download = vi.hoisted(() => vi.fn());
@@ -16,6 +16,35 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
+const list = (xml: string, count = 0, truncated = false) =>
+  '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>bago-chat-private</Name><KeyCount>' +
+  count +
+  "</KeyCount><IsTruncated>" +
+  truncated +
+  "</IsTruncated>" +
+  xml +
+  "</ListBucketResult>";
+it("requires an authoritative, complete inventory and rejects stale or foreign data", () => {
+  const key = "12345678-1234-4234-8123-123456789012";
+  const row =
+    "<Contents><Key>v1/" +
+    key +
+    "</Key><Size>120</Size><StorageClass>STANDARD</StorageClass></Contents>";
+  expect(parseInventory(list(row, 1)).entries).toEqual([key + ":120"]);
+  expect(
+    parseInventory(list("<NextContinuationToken>page</NextContinuationToken>", 0, true)).cursor,
+  ).toEqual("page");
+  for (const bad of [
+    list("", 0, true),
+    list(row, 2),
+    list(row.replace("STANDARD", "STANDARD_IA"), 1),
+    list(row.replace("120", ""), 1),
+    list(row.replace("v1/", "other/"), 1),
+    "<Error/>",
+    list("").slice(0, -1),
+  ])
+    expect(() => parseInventory(bad)).toThrow();
+});
 const ff = process.env["CHAT_FFMPEG"];
 it.skipIf(!ff)(
   "isolated signed transport, FFmpeg, retry, rollback, private ranges and encrypted byte recovery",
@@ -35,6 +64,18 @@ it.skipIf(!ff)(
       ignoreRange = false;
     const server = createServer(async (req, res) => {
       const path = req.url!;
+      if (
+        path.startsWith("/bago-chat-private?list-type=2&max-keys=1000") &&
+        req.headers.authorization?.includes("/auto/s3/aws4_request")
+      ) {
+        return res
+          .writeHead(200)
+          .end(
+            path.includes("continuation-token=next")
+              ? list("")
+              : list("<NextContinuationToken>next</NextContinuationToken>", 0, true),
+          );
+      }
       if (
         !req.headers.authorization?.includes("/auto/s3/aws4_request") ||
         !/^\/bago-chat-private\/v1\/[a-f0-9-]{36}$/.test(path)
@@ -78,7 +119,7 @@ it.skipIf(!ff)(
     const real = process.getBuiltinModule;
     const local = (url: URL, options: RequestOptions, cb: Parameters<typeof httpRequest>[2]) => {
       if (url.hostname !== "0".repeat(32) + ".r2.cloudflarestorage.com") throw Error("test target");
-      return httpRequest("http://127.0.0.1:" + addr.port + url.pathname, options, cb);
+      return httpRequest("http://127.0.0.1:" + addr.port + url.pathname + url.search, options, cb);
     };
     vi.spyOn(process, "getBuiltinModule").mockImplementation(((name: string) =>
       name === "node:https" ? { request: local } : real(name)) as typeof process.getBuiltinModule);
@@ -89,11 +130,22 @@ it.skipIf(!ff)(
     vi.stubEnv("CHAT_R2_SECRET_ACCESS_KEY", "synthetic");
     let tick = Date.now();
     const clock = vi.spyOn(Date, "now");
+    let fresh = false,
+      pages = 0;
     rpc.mockImplementation(
       async (name, { actor_id, op, m, parts, kind, sha, byte_count, token }) => {
         if (name !== "chat_r2_v1" || deny || !["customer", "owner", "staff"].includes(actor_id))
           return { error: { code: "P0001" } };
         if (exhausted && op !== "read") return { data: { reason: "capacity" } };
+        if (op === "inventory") {
+          pages++;
+          return { data: { available: true, scan: thread } };
+        }
+        if (op === "listed" && token === thread && parts.length === 0 && pages === 2) {
+          fresh = true;
+          return { data: { fresh: true } };
+        }
+        if (op === "check" && !fresh) return { data: { reason: "inventory" } };
         if (op === "read") return { data: ledger.get(m) };
         if (op === "fetch" && ledger.get(m)?.key === "v1/" + token)
           return { data: { available: true } };
@@ -173,6 +225,7 @@ it.skipIf(!ff)(
       }
       expect(objects.size).toBe(3);
       expect(puts).toBe(4);
+      expect(pages).toBe(2);
       const key = randomBytes(32);
       for (const [path, bytes] of objects) {
         const iv = randomBytes(12),

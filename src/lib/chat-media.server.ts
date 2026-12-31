@@ -1,5 +1,11 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { blockHashes, putVerified, readVerified, r2Ready } from "./chat-r2.server";
+import {
+  refreshInventory,
+  blockHashes,
+  putVerified,
+  readVerified,
+  r2Ready,
+} from "./chat-r2.server";
 import { z } from "zod";
 const max = 8 * 1024 * 1024;
 const headers = {
@@ -409,7 +415,11 @@ export async function mediaRequest(req: Request) {
     const writes = process.env["CHAT_MEDIA_WRITES"] ?? "supabase";
     const mixed = process.env["CHAT_R2_READS"] === "1";
     const r2 = writes === "r2";
-    async function call(op: string, extra = {}) {
+    async function call(
+      op: string,
+      extra: Record<string, unknown> = {},
+      refreshed = false,
+    ): Promise<unknown> {
       const route = op === "read" || op === "fetch" ? mixed : r2;
       const transfer = op === "check" || op === "commit";
       const r = (await within(
@@ -439,7 +449,21 @@ export async function mediaRequest(req: Request) {
           provider?: string;
         };
         if (result.warnings?.length) warnLimits(result.warnings);
-        if (result.reason) throw new Failure(result.reason === "paused" ? 503 : 507, result.reason);
+        if (result.reason === "inventory") {
+          if (refreshed || (op !== "check" && op !== "reserve")) throw new Failure(503, "paused");
+          try {
+            await refreshInventory(call, req.signal);
+          } catch (e) {
+            if (e instanceof Failure) throw e;
+            throw new Failure(503, "storage");
+          }
+          return call(op, extra, true);
+        }
+        if (result.reason)
+          throw new Failure(
+            result.reason === "busy" ? 429 : result.reason === "paused" ? 503 : 507,
+            result.reason,
+          );
         if (op === "fetch" && result.available !== true) throw new Failure(503, "storage");
         if (op === "read" && !["r2", "supabase"].includes(result.provider ?? ""))
           throw new Failure(503, "storage");

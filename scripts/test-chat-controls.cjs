@@ -337,15 +337,39 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     sql(
       "update bm_chat.r2_control set reads_enabled=true,writes_enabled=true,relay_limit=500000000,extra_bytes=4999999800",
     );
+    check.equal(status().reason, "inventory");
+    check.equal(r2(2, 410, "reserve").reason, "inventory");
+    const scan = (id, items) =>
+      JSON.parse(
+        sql(
+          "set role service_role;select chat_r2_v1(" +
+            q(2) +
+            "," +
+            q(20) +
+            "," +
+            q(410) +
+            ",'listed',token=>'" +
+            id +
+            "',parts=>array[" +
+            items.map((x) => "'" + x + "'").join(",") +
+            "]::text[])",
+        ),
+      );
+    const scanId = r2(2, 410, "inventory").scan;
+    check.equal(r2(1, 400, "inventory").reason, "busy");
+    check.equal(scan(scanId, [i(401) + ":100"]).reason, "paused");
+    check.equal(status().reason, "inventory");
+    check.equal(scan(scanId, []).fresh, true);
+    deny(() => scan(scanId, []));
     check.equal(status().available, true);
-    check.equal(usage(), "");
+    check.equal(usage(), "1|0|8192");
     const pair = await Promise.all([
       race(1, 400, 20, query(1, 400, "reserve")),
       race(5, 401, 21, query(5, 401, "reserve", 21)),
     ]);
     check.equal(pair.filter((x) => x.ticket).length, 1);
     check.equal(pair.filter((x) => x.reason === "capacity").length, 1);
-    check.equal(usage(), "1|1|16584");
+    check.equal(usage(), "2|1|24776");
     check.ok(pair.find((x) => x.ticket).warnings.includes("storage"));
     check.equal(r2(2, 410, "check").reason, "capacity");
     sql(
@@ -357,14 +381,14 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     const ticket = r2(3, 402, "reserve").ticket;
     check.ok(ticket);
     check.equal(r2(3, 402, "reserve").ticket, ticket);
-    check.equal(usage(), "3|3|49752");
+    check.equal(usage(), "4|3|57944");
     const tokenArg = ",token=>'" + ticket + "'";
     sql("update staff_access.members set active=false");
     deny(() => r2(3, 402, "commit", 20, tokenArg));
     sql("update staff_access.members set active=true");
     check.equal(r2(3, 402, "commit", 20, tokenArg), true);
     check.equal(r2(3, 402, "reserve").committed, true);
-    check.equal(usage(), "3|3|49752");
+    check.equal(usage(), "4|3|57944");
     check.equal(r2(2, 32, "read").provider, "supabase");
     for (const a of [1, 2, 3]) check.equal(r2(a, 402, "read").provider, "r2");
     deny(() => r2(4, 402, "read"));
@@ -373,7 +397,7 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     sql("update staff_access.members set tools='{}'");
     deny(() => r2(3, 402, "fetch", 20, tokenArg));
     check.equal(r2(1, 402, "fetch", 20, tokenArg).available, true);
-    check.equal(usage(), "3|4|58144");
+    check.equal(usage(), "4|4|66336");
     // A mixed-provider sender may not reset the daily allowance by switching.
     sql(`begin;update staff_access.members set tools='{chat}';insert into bm_chat.uploads(mid,actor,thread,mime,bytes,source_hash,checksum)
          select gen_random_uuid(),${q(3)},${q(20)},'image/jpeg',1,repeat('b',64),repeat('a',64)
@@ -382,8 +406,17 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     sql("update bm_chat.uploads set uploaded=now()-interval '2 days' where bytes=1");
     check.equal(r2(3, 411, "check").available, true);
     sql("update bm_chat.capacity set reviewed_at=now()-interval '8 days'");
-    check.equal(r2(2, 410, "check").reason, "paused");
-    check.equal(r2(2, 410, "reserve").reason, "paused");
+    check.equal(gate(2).reason, "paused");
+    check.equal(r2(2, 410, "check").available, true);
+    check.ok(r2(2, 410, "reserve").ticket);
+    sql("update bm_chat.r2_control set inventory_at=now()-interval '25 hours'");
+    check.equal(r2(2, 411, "reserve").reason, "inventory");
+    check.equal(r2(2, 402, "fetch", 20, tokenArg).available, true);
+    const again = r2(2, 411, "inventory").scan;
+    check.equal(scan(again, []).reason, "paused");
+    check.equal(scan(again, [ticket + ":200"]).fresh, true);
+    sql("update bm_chat.capacity set budget=0");
+    check.equal(r2(2, 412, "reserve").reason, "paused");
     sql("update bm_chat.capacity set reviewed_at=now(),budget=828");
     check.equal(gate(2).available, true);
     sql("update bm_chat.r2_usage set a=99999,b=999998");
@@ -392,7 +425,7 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
       race(5, 431, 21, query(5, 431, "reserve", 21)),
     ]);
     check.equal(last.filter((x) => x.ticket).length, 1);
-    check.equal(r2(2, 410, "check").reason, "capacity");
+    check.equal(r2(2, 412, "check").reason, "capacity");
     check.equal(sql("select bm_chat.r2_meter('list',0,0,false)->>'reason'"), "capacity");
     check.equal(sql("select bm_chat.r2_meter('head',0,0,false)->>'available'"), "true");
     check.equal(r2(1, 402, "fetch", 20, tokenArg).reason, "capacity");
