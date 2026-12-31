@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from "react";
-import { Mic, Plus, Square, X, Image, Video } from "lucide-react";
+import { Clock3, Mic, Plus, Square, X, Image, Video } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import {
   DropdownMenu,
@@ -196,6 +196,7 @@ export function useMediaComposer(
           )}
           {busy && (
             <div role="status" className="text-xs leading-relaxed text-muted-foreground">
+              {phase === "send" && <Clock3 aria-hidden className="mr-1 inline size-4" />}
               {phase === "prepare"
                 ? t("chat.media.preparing")
                 : progress === undefined

@@ -1,4 +1,11 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  refreshInventory,
+  blockHashes,
+  putVerified,
+  readVerified,
+  r2Ready,
+} from "./chat-r2.server";
 import { z } from "zod";
 const max = 8 * 1024 * 1024;
 const headers = {
@@ -246,13 +253,17 @@ async function storeMedia(
   file: Awaited<ReturnType<typeof normalize>>,
   digest: string,
   signal: AbortSignal,
+  r2: boolean,
 ) {
   const { kind, content } = file;
+  const sha = await hash(content);
+  const blocks = r2 ? blockHashes(content) : [];
   const result = (await call("reserve", {
     kind,
     digest,
     byte_count: content.length,
-    sha: await hash(content),
+    sha,
+    ...(r2 ? { parts: blocks } : {}),
   })) as { limited?: boolean; committed?: boolean; ticket?: string };
   if (result.limited) {
     const check = (await call("check", { byte_count: content.length })) as { reason?: string };
@@ -260,6 +271,23 @@ async function storeMedia(
   }
   if (!result.committed) {
     const token = z.string().uuid().parse(result.ticket);
+    if (r2) {
+      try {
+        await putVerified(
+          { key: "v1/" + token, type: kind, size: content.length, sha, blocks },
+          content,
+          signal,
+        );
+        if (signal.aborted) throw Error();
+        if ((await call("commit", { token })) !== true) throw Error();
+      } catch (e) {
+        // Never compensate a private R2 ticket through Supabase Storage.
+        // Retain the reservation for safe retry or manual reconciliation.
+        if (e instanceof Failure) throw e;
+        return storageFailure(e, signal);
+      }
+      return new Response(null, { status: 201, headers });
+    }
     try {
       if (signal.aborted) throw Error();
       const { error } = await within(
@@ -285,7 +313,19 @@ async function storeMedia(
 
 // Only verified, immutable bytes. Never cache an authorization decision.
 // Share the initial Storage read with seeks for 45s. At most 4 x 2 MiB.
-type FileInfo = { type: string; key: string; size: number; sha: string };
+type FileInfo = {
+  type: string;
+  key: string;
+  size: number;
+  sha: string;
+  provider?: "r2" | "supabase";
+  blocks?: string[];
+};
+function storageFailure(e: unknown, signal: AbortSignal) {
+  if (signal.aborted) return reject(409, "cancelled");
+  if (e instanceof Error && e.message === "timeout") return reject(504, "timeout");
+  return reject(503, "storage");
+}
 const reads = new Map<string, Promise<Uint8Array>>();
 async function download(file: FileInfo) {
   const stored = await within(bucket().download(file.key), 20000);
@@ -294,7 +334,7 @@ async function download(file: FileInfo) {
   if ((await hash(bytes)) !== file.sha) throw new Failure(503, "storage");
   return new Uint8Array(bytes);
 }
-async function deliver(file: FileInfo, range: string | null) {
+async function deliver(file: FileInfo, range: string | null, call: Call, signal: AbortSignal) {
   const total = file.size;
   if (!Number.isInteger(total) || total < 1 || total > 2097152) throw new Failure(503, "storage");
   let start = 0,
@@ -313,6 +353,19 @@ async function deliver(file: FileInfo, range: string | null) {
     }
     h.set("Content-Range", `bytes ${start}-${end}/${total}`);
   }
+  if (file.provider === "r2") {
+    if (!file.blocks || file.blocks.length !== Math.ceil(total / 65536) || !r2Ready())
+      return reject(503, "storage");
+    const token = z.string().uuid().parse(file.key.slice(3));
+    await call("fetch", { token, byte_count: end - start + 1 });
+    try {
+      const part = await readVerified({ ...file, blocks: file.blocks }, start, end, signal);
+      h.set("Content-Length", String(part.length));
+      return new Response(part, { status: range ? 206 : 200, headers: h });
+    } catch (e) {
+      return storageFailure(e, signal);
+    }
+  }
   const key = file.key + ":" + file.sha;
   let job = reads.get(key);
   if (!job) {
@@ -328,6 +381,14 @@ async function deliver(file: FileInfo, range: string | null) {
   const bytes = await job;
   h.set("Content-Length", String(end - start + 1));
   return new Response(bytes.slice(start, end + 1), { status: range ? 206 : 200, headers: h });
+}
+const lastWarning = new Map<string, number>();
+function warnLimits(warnings: string[]) {
+  for (const label of ["storage", "class-a", "class-b", "relay"]) {
+    if (!warnings.includes(label) || Date.now() - (lastWarning.get(label) ?? 0) < 3600000) continue;
+    lastWarning.set(label, Date.now());
+    console.warn("Private chat media above 80%:", label);
+  }
 }
 export async function mediaRequest(req: Request) {
   const auth = req.headers.get("authorization");
@@ -351,12 +412,27 @@ export async function mediaRequest(req: Request) {
       return error && (!error.status || error.status >= 500)
         ? reject(503, "network")
         : reject(401, "session");
-    async function call(op: string, extra = {}) {
+    const writes = process.env["CHAT_MEDIA_WRITES"] ?? "supabase";
+    const mixed = process.env["CHAT_R2_READS"] === "1";
+    const r2 = writes === "r2";
+    async function call(
+      op: string,
+      extra: Record<string, unknown> = {},
+      refreshed = false,
+    ): Promise<unknown> {
+      const route = op === "read" || op === "fetch" ? mixed : r2;
       const transfer = op === "check" || op === "commit";
       const r = (await within(
         supabaseAdmin.rpc(
-          (transfer ? "chat_transfer_v1" : "chat_media_v1") as never,
-          { actor_id: user!.id, c, m, op, ...(transfer ? { target } : {}), ...extra } as never,
+          (route ? "chat_r2_v1" : transfer ? "chat_transfer_v1" : "chat_media_v1") as never,
+          {
+            actor_id: user!.id,
+            c,
+            m,
+            op,
+            ...(transfer || (route && op === "reserve") ? { target } : {}),
+            ...extra,
+          } as never,
         ),
       )) as unknown as { data: unknown; error: { code?: string } | null };
       if (r.error) {
@@ -365,11 +441,44 @@ export async function mediaRequest(req: Request) {
         throw new Failure(503, "storage");
       }
       if (!r.data) throw new Failure(403, "access");
+      if (route) {
+        const result = r.data as {
+          reason?: string;
+          warnings?: string[];
+          available?: boolean;
+          provider?: string;
+        };
+        if (result.warnings?.length) warnLimits(result.warnings);
+        if (result.reason === "inventory") {
+          if (refreshed || (op !== "check" && op !== "reserve")) throw new Failure(503, "paused");
+          try {
+            await refreshInventory(call, req.signal);
+          } catch (e) {
+            if (e instanceof Failure) throw e;
+            throw new Failure(503, "storage");
+          }
+          return call(op, extra, true);
+        }
+        if (result.reason)
+          throw new Failure(
+            result.reason === "busy" ? 429 : result.reason === "paused" ? 503 : 507,
+            result.reason,
+          );
+        if (op === "fetch" && result.available !== true) throw new Failure(503, "storage");
+        if (op === "read" && !["r2", "supabase"].includes(result.provider ?? ""))
+          throw new Failure(503, "storage");
+      }
       return r.data;
     }
     const probe = req.method === "GET" && req.headers.get("x-media-check") === "1";
     if (req.method === "GET" && !probe)
-      return await deliver((await call("read")) as FileInfo, req.headers.get("range"));
+      return await deliver(
+        (await call("read")) as FileInfo,
+        req.headers.get("range"),
+        call,
+        req.signal,
+      );
+    if (r2 ? !mixed || !r2Ready() : writes !== "supabase") return reject(503, "paused");
     const mime = req.headers.get("content-type")?.split(";")[0] ?? "";
     if (!probe && !Object.hasOwn(formats, mime)) return reject(415, "format");
     if (Number(req.headers.get("content-length")) > max) return reject(413, "size");
@@ -403,7 +512,7 @@ export async function mediaRequest(req: Request) {
       busy = false;
     }
     if (req.signal.aborted) return reject(409, "cancelled");
-    return await storeMedia(call, file, await hash(data), req.signal);
+    return await storeMedia(call, file, await hash(data), req.signal, r2);
   } catch (e) {
     if (e instanceof Failure) return reject(e.status, e.reason);
     return reject(503, "network");

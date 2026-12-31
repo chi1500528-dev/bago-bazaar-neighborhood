@@ -1,3 +1,4 @@
+import { Check, CheckCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -54,13 +55,17 @@ export function ShopBubble({
   id,
   at,
   time,
+  read,
 }: {
   mine: boolean;
   children: ReactNode;
   id: string;
   at: string;
   time: string;
+  read?: boolean | undefined;
 }) {
+  const { t } = useApp();
+  const Tick = read ? CheckCheck : Check;
   return (
     <div data-chat-message={id} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
       <div
@@ -73,9 +78,17 @@ export function ShopBubble({
       >
         {children}
       </div>
-      <time dateTime={at} className="mt-0.5 px-1.5 text-xs text-muted-foreground">
-        {time}
-      </time>
+      <div className="mt-0.5 flex items-center gap-1 px-1.5 text-xs text-muted-foreground">
+        <time dateTime={at}>{time}</time>
+        {mine && read !== undefined && (
+          <Tick
+            role="img"
+            aria-label={t(read ? "chat.receipt_read" : "chat.receipt_sent")}
+            className={cn("size-4 shrink-0", read && "text-primary")}
+            strokeWidth={2.4}
+          />
+        )}
+      </div>
     </div>
   );
 }
