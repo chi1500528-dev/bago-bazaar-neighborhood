@@ -203,7 +203,7 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     check.equal(reserve(1, 31).limited, true);
     sql("update bm_chat.capacity set budget=200, reviewed_at=now()");
     // Independent database sessions competing for the last available slot.
-    const race = (a, m, c) =>
+    const race = (a, m, c, query = request(a, m, 200, c)) =>
       new Promise((resolve, reject) => {
         const child = cp.execFile(
           "psql.exe",
@@ -211,9 +211,7 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
           { env },
           (err, out) => (err ? reject(err) : resolve(JSON.parse(out.trim()))),
         );
-        child.stdin.end(
-          "begin;set role service_role;" + request(a, m, 200, c) + ";select pg_sleep(0.25);commit;",
-        );
+        child.stdin.end("begin;set role service_role;" + query + ";select pg_sleep(0.25);commit;");
       });
     const result = await Promise.all([race(1, 80, 20), race(5, 81, 21)]);
     check.equal(result.filter((x) => x.ticket).length, 1);
@@ -319,7 +317,7 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     act(2, "unsend", 33);
     check.equal(media(1, "read", 33), "");
     check.equal(sql("select count(*) from bm_chat.reports join bm_chat.media using(mid)"), "1");
-    const expected = 3;
+    const expected = 4;
     act(1, "clear");
     check.ok(JSON.parse(act(1, "clears")).before[i(20)]);
     check.ok(!JSON.parse(act(2, "clears")).before[i(20)]);
@@ -327,6 +325,92 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     check.ok(media(2, "read", 32));
     receipts(1, "seen", [32, 33]);
     check.deepEqual(receipts(2, "state", [32, 33]).read_ids, []);
+    sql(fs.readFileSync("supabase/pending/chat-r2.sql", "utf8"));
+    const query = (a, m, op, c = 20, extra = "") =>
+      `select chat_r2_v1(${q(a)},${q(c)},${q(m)},'${op}',kind=>'audio/mp4',byte_count=>200,digest=>repeat('a',64),sha=>repeat('b',64),parts=>array[repeat('c',64)]${extra})`;
+    const r2 = (...args) => JSON.parse(sql("set role service_role;" + query(...args)));
+    const status = () => r2(1, 400, "check");
+    const usage = () => sql("select a,b,outbound from bm_chat.r2_usage");
+    check.equal(status().reason, "paused");
+    for (const role of ["anon", "authenticated"])
+      deny(() => sql("set role " + role + ";" + query(1, 400, "check")));
+    sql(
+      "update bm_chat.r2_control set reads_enabled=true,writes_enabled=true,relay_limit=500000000,extra_bytes=4999999800",
+    );
+    check.equal(status().available, true);
+    check.equal(usage(), "");
+    const pair = await Promise.all([
+      race(1, 400, 20, query(1, 400, "reserve")),
+      race(5, 401, 21, query(5, 401, "reserve", 21)),
+    ]);
+    check.equal(pair.filter((x) => x.ticket).length, 1);
+    check.equal(pair.filter((x) => x.reason === "capacity").length, 1);
+    check.equal(usage(), "1|1|16584");
+    check.ok(pair.find((x) => x.ticket).warnings.includes("storage"));
+    check.equal(r2(2, 410, "check").reason, "capacity");
+    sql(
+      `insert into messages(id,sender_id,conversation_id,body) values(${q(420)},${q(1)},${q(20)},'text at R2 limit')`,
+    );
+    sql(
+      "update bm_chat.r2_control set extra_bytes=0;update staff_access.members set tools='{chat}'",
+    );
+    const ticket = r2(3, 402, "reserve").ticket;
+    check.ok(ticket);
+    check.equal(r2(3, 402, "reserve").ticket, ticket);
+    check.equal(usage(), "3|3|49752");
+    const tokenArg = ",token=>'" + ticket + "'";
+    sql("update staff_access.members set active=false");
+    deny(() => r2(3, 402, "commit", 20, tokenArg));
+    sql("update staff_access.members set active=true");
+    check.equal(r2(3, 402, "commit", 20, tokenArg), true);
+    check.equal(r2(3, 402, "reserve").committed, true);
+    check.equal(usage(), "3|3|49752");
+    check.equal(r2(2, 32, "read").provider, "supabase");
+    for (const a of [1, 2, 3]) check.equal(r2(a, 402, "read").provider, "r2");
+    deny(() => r2(4, 402, "read"));
+    deny(() => r2(5, 402, "read", 21));
+    deny(() => r2(3, 402, "read", 21));
+    sql("update staff_access.members set tools='{}'");
+    deny(() => r2(3, 402, "fetch", 20, tokenArg));
+    check.equal(r2(1, 402, "fetch", 20, tokenArg).available, true);
+    check.equal(usage(), "3|4|58144");
+    // A mixed-provider sender may not reset the daily allowance by switching.
+    sql(`begin;update staff_access.members set tools='{chat}';insert into bm_chat.uploads(mid,actor,thread,mime,bytes,source_hash,checksum)
+         select gen_random_uuid(),${q(3)},${q(20)},'image/jpeg',1,repeat('b',64),repeat('a',64)
+         from generate_series(1,28);commit;`);
+    check.equal(r2(3, 411, "check").reason, "daily");
+    sql("update bm_chat.uploads set uploaded=now()-interval '2 days' where bytes=1");
+    check.equal(r2(3, 411, "check").available, true);
+    sql("update bm_chat.capacity set reviewed_at=now()-interval '8 days'");
+    check.equal(r2(2, 410, "check").reason, "paused");
+    check.equal(r2(2, 410, "reserve").reason, "paused");
+    sql("update bm_chat.capacity set reviewed_at=now(),budget=828");
+    check.equal(gate(2).available, true);
+    sql("update bm_chat.r2_usage set a=99999,b=999998");
+    const last = await Promise.all([
+      race(1, 430, 20, query(1, 430, "reserve")),
+      race(5, 431, 21, query(5, 431, "reserve", 21)),
+    ]);
+    check.equal(last.filter((x) => x.ticket).length, 1);
+    check.equal(r2(2, 410, "check").reason, "capacity");
+    check.equal(sql("select bm_chat.r2_meter('list',0,0,false)->>'reason'"), "capacity");
+    check.equal(sql("select bm_chat.r2_meter('head',0,0,false)->>'available'"), "true");
+    check.equal(r2(1, 402, "fetch", 20, tokenArg).reason, "capacity");
+    sql("update bm_chat.r2_usage set day=day-31");
+    check.equal(r2(2, 410, "check").reason, "capacity");
+    sql("update bm_chat.r2_usage set day=day-1;update bm_chat.r2_control set relay_limit=199");
+    check.equal(r2(2, 410, "check").reason, "capacity");
+    sql("update bm_chat.r2_control set relay_limit=500000000");
+    check.equal(r2(2, 410, "check").available, true);
+    sql(fs.readFileSync("supabase/pending/chat-r2.rollback.sql", "utf8"));
+    check.equal(r2(2, 410, "check").reason, "paused");
+    check.equal(r2(2, 402, "fetch", 20, tokenArg).available, true);
+    check.equal(gate(2).available, true);
+    sql("delete from bm_chat.r2_control");
+    check.equal(r2(2, 402, "fetch", 20, tokenArg).reason, "paused");
+    console.log(
+      "PASS R2 default off, capacity and operation races, mixed providers, retries, stale gate, HEAD/LIST, relay, authorization, rollback and fail closed",
+    );
     sql(fs.readFileSync("supabase/pending/chat-receipts.rollback.sql", "utf8"));
     deny(() => receipts(1, "state", batch));
     check.ok(context(2, "state", 32));
