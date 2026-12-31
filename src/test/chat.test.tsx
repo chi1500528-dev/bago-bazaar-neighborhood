@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   update: vi.fn(),
   insert: vi.fn(),
   context: vi.fn(),
+  staff: vi.fn(),
+  rpcError: vi.fn(),
 }));
 vi.mock("@/lib/app-state", () => ({
   useApp: () => ({
@@ -29,12 +31,15 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: (_: string, args: { op: string }) => ({
-      abortSignal: async () => ({
-        data: api.context(args) ?? (args.op === "state" ? { items: {}, blocked: false } : {}),
-        error: null,
-      }),
-    }),
+    rpc: (name: string, args: { op: string }) =>
+      name === "staff_workspace_v1"
+        ? api.staff(args)
+        : {
+            abortSignal: async () => ({
+              data: api.context(args) ?? (args.op === "state" ? { items: {}, blocked: false } : {}),
+              error: api.rpcError(name) ?? null,
+            }),
+          },
     from: (table: string) => {
       const filters: [string, string, string | null][] = [];
       const orders: [string, boolean][] = [];
@@ -199,6 +204,108 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+});
+
+it.each(["staff", "owner"])("shows only the %s sender's own delivery states", async (actor) => {
+  api.user = actor;
+  messages.splice(0, 498);
+  messages[0]!["sender_id"] = actor;
+  messages[1]!["sender_id"] = "customer";
+  messages[2]!["sender_id"] = actor;
+  api.context.mockImplementation(({ op }) =>
+    op === "state" ? { items: {}, read_ids: [id(499)] } : undefined,
+  );
+  const recheck = vi.fn();
+  api.staff.mockImplementation(({ op }) => ({
+    data: op === "messages" ? [...messages].reverse() : true,
+    error: null,
+  }));
+  const props =
+    actor === "staff"
+      ? {
+          staff: {
+            account: actor,
+            recheck,
+            shop: {
+              shop: "shop-a",
+              slug: "my-shop",
+              name: "Fixture",
+              membership: id(200),
+              tools: ["chat" as const],
+              orders: false,
+            },
+          },
+        }
+      : {};
+  show(<ChatThread conversationId={id(101)} side="shop" shopId="shop-a" {...props} />);
+  expect(await screen.findByRole("img", { name: "Read" })).toBeVisible();
+  expect(screen.getByRole("img", { name: "Sent" })).toBeVisible();
+  expect(api.context).toHaveBeenCalledWith(expect.objectContaining({ viewer: actor, c: id(101) }));
+  expect(recheck).not.toHaveBeenCalled();
+  if (actor === "staff") {
+    expect(api.update).not.toHaveBeenCalled();
+    expect(api.staff).toHaveBeenCalledWith(
+      expect.objectContaining({ op: "flag", p_member: id(200) }),
+    );
+  }
+});
+it("falls back to existing state only when the receipt endpoint isn't installed", async () => {
+  api.rpcError.mockImplementation((name) =>
+    name === "chat_receipts_v1" ? { code: "PGRST202" } : null,
+  );
+  show(<ChatThread conversationId={id(101)} side="customer" shopId="shop-a" />);
+  expect(await screen.findByText("Message 501")).toBeVisible();
+  expect(api.rpcError).toHaveBeenCalledWith("chat_context_v1");
+});
+it("never falls back on denied access", async () => {
+  api.rpcError.mockReturnValue({ code: "42501" });
+  show(<ChatThread conversationId={id(101)} side="customer" shopId="shop-a" />);
+  await waitFor(() => expect(api.rpcError).toHaveBeenCalledWith("chat_receipts_v1"));
+  expect(api.rpcError).not.toHaveBeenCalledWith("chat_context_v1");
+  expect(screen.queryByText("Message 501")).toBeNull();
+});
+
+it("keeps receipts separate from mutable inbox markers for every type of outgoing message", async () => {
+  messages.splice(0, 496);
+  const mine = [498, 499, 500, 501];
+  for (const n of mine) messages[n - 497]!["sender_id"] = "customer";
+  const items = Object.fromEntries(
+    ["image/jpeg", "audio/mp4", "video/mp4"].map((mime, n) => [id(n + 499), { mime }]),
+  );
+  let read_ids: string[] = [];
+  api.context.mockImplementation(({ op }) => (op === "state" ? { items, read_ids } : undefined));
+  const { client, container } = show(
+    <ChatThread conversationId={id(101)} side="customer" shopId="shop-a" />,
+  );
+  await waitFor(() => expect(screen.getAllByRole("img", { name: "Sent" })).toHaveLength(4));
+  expect(screen.queryByRole("img", { name: "Read" })).toBeNull();
+  read_ids = [...mine, 497].map(id);
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ["chat-controls"] });
+  });
+  await waitFor(() => expect(screen.getAllByRole("img", { name: "Read" })).toHaveLength(4));
+  expect(
+    container.querySelector('[data-chat-message="' + id(497) + '"] [aria-label="Read"]'),
+  ).toBeNull();
+});
+
+it("shows pending before the server confirms the exact message", async () => {
+  let confirm!: (r: unknown) => void;
+  api.insert.mockImplementationOnce(
+    (_table: string, row: Row) =>
+      new Promise((resolve) => {
+        confirm = () => resolve({ data: { ...row, created_at: timestamp(502) }, error: null });
+      }),
+  );
+  show(<ChatThread conversationId={id(101)} side="customer" shopId="shop-a" />);
+  await screen.findByText("Message 501");
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Pending fixture" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("Sending…")).toBeVisible();
+  expect(screen.queryByRole("img", { name: "Sent" })).toBeNull();
+  await waitFor(() => expect(confirm).toBeDefined());
+  await act(async () => confirm(null));
+  expect(await screen.findByRole("img", { name: "Sent" })).toBeVisible();
 });
 
 it("opens an over-500-message thread at its newest page", async () => {

@@ -12,6 +12,7 @@ export type Change = {
 };
 export type Quote = { id: string; text: string; mime: string | null };
 export type State = {
+  read_ids?: string[];
   pin?: Quote | null;
   quotes?: Record<string, Quote | null>;
   blocked: boolean;
@@ -21,12 +22,21 @@ export type State = {
 export async function rpc<T>(op: string, args: Record<string, unknown>) {
   const { data, error } = await supabase
     .rpc(
-      (["state", "reply", "pin", "unpin"].includes(op)
-        ? "chat_context_v1"
-        : "chat_action_v1") as never,
+      (op === "state" || op === "seen"
+        ? "chat_receipts_v1"
+        : ["reply", "pin", "unpin"].includes(op)
+          ? "chat_context_v1"
+          : "chat_action_v1") as never,
       { op, ...args } as never,
     )
     .abortSignal(AbortSignal.timeout(12000));
+  // Older servers still authorize chat state. Never fall back on a permission failure.
+  if (op === "state" && error?.code === "PGRST202") {
+    const { data: legacy, error: legacyError } = await supabase
+      .rpc("chat_context_v1" as never, { op, c: args["c"], ids: args["ids"] } as never)
+      .abortSignal(AbortSignal.timeout(12000));
+    if (!legacyError && legacy) return legacy as T;
+  }
   if (error && ["P0001", "42501", "23503", "23505"].includes(error.code)) throw Error("rejected");
   if (error || !data) throw Error("Unavailable");
   return data as T;
@@ -43,11 +53,12 @@ export function useChanges(account: string, c: string, rows: Message[]) {
     queryFn: async () => {
       const pages: State[] = [];
       for (let i = 0; i < ids.length; i += 500)
-        pages.push(await rpc<State>("state", { c, ids: ids.slice(i, i + 500) }));
+        pages.push(await rpc<State>("state", { c, viewer: account, ids: ids.slice(i, i + 500) }));
       return {
         ...pages[0]!,
         quotes: Object.assign({}, ...pages.map((x) => x.quotes)) as Record<string, Quote | null>,
         checked: new Set(ids),
+        read: new Set(pages.flatMap((page) => page.read_ids ?? [])),
         items: Object.assign({} as Record<string, Change>, ...pages.map((x) => x.items)) as Record<
           string,
           Change

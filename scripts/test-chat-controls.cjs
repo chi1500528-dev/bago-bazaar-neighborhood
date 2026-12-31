@@ -89,6 +89,13 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
         ${workspace.slice(workspace.indexOf("create function public.staff_workspace_v1"), workspace.indexOf("revoke all on function public.staff_workspace_v1"))}`);
     sql(fs.readFileSync("supabase/pending/chat-controls.sql", "utf8"));
     sql(fs.readFileSync("supabase/pending/chat-interactions.sql", "utf8"));
+    sql(fs.readFileSync("supabase/pending/chat-receipts.sql", "utf8"));
+    const receipts = (actor, op, ids, thread = 20, viewer = actor) =>
+      JSON.parse(
+        sql(
+          `set role authenticated;set test.uid='${i(actor)}';select chat_receipts_v1('${op}',${q(thread)},array[${ids.map((id) => (typeof id === "number" ? q(id) : "'" + id + "'")).join(",")}]::uuid[],${q(viewer)});`,
+        ),
+      );
     const context = (a, op, m = 30, target = 30, thread = 20) =>
       JSON.parse(
         sql(
@@ -141,6 +148,38 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     check.equal(context(2, "reply", 51).id, i(51));
     check.equal(context(2, "reply", 51).id, i(51));
     check.equal(context(3, "state", 51).quotes[i(51)].text, "updated");
+    // A separate, immutable receipt per message. No reader identity, inbox writes or same-side acknowledgements.
+    const inbox = () =>
+      sql("select customer_last_read,shop_last_read from conversations order by id");
+    const baseline = inbox();
+    const batch = [30, 51, first.id];
+    deny(() =>
+      sql(
+        "set role anon; select chat_receipts_v1('state'," +
+          q(20) +
+          ",array[]::uuid[]," +
+          q(1) +
+          ")",
+      ),
+    );
+    deny(() => sql("set role authenticated; select * from bm_chat.seen"));
+    deny(() => receipts(3, "seen", batch, 21));
+    deny(() => receipts(1, "seen", batch, 20, 2));
+    deny(() => receipts(4, "state", batch));
+    receipts(5, "seen", batch, 21);
+    receipts(1, "seen", [30]);
+    check.deepEqual(receipts(1, "state", batch).read_ids, []);
+    receipts(3, "seen", batch);
+    receipts(3, "seen", batch);
+    check.deepEqual(receipts(1, "state", batch).read_ids, [i(30)]);
+    check.deepEqual(receipts(2, "state", batch).read_ids, []);
+    receipts(2, "seen", batch);
+    check.deepEqual(receipts(3, "state", batch).read_ids, []);
+    receipts(1, "seen", [51, first.id]);
+    check.deepEqual(receipts(2, "state", batch).read_ids, [i(51)]);
+    check.deepEqual(receipts(3, "state", batch).read_ids, [first.id]);
+    check.equal(inbox(), baseline);
+    check.equal(sql("select count(*) from bm_chat.seen"), "3");
     context(1, "unpin");
     check.equal(context(3, "state").pin, null);
     context(1, "pin");
@@ -237,6 +276,10 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     check.ok(gate(3).available);
     fixture(3, 31);
     check.ok(gate(3, 31).committed);
+    receipts(2, "seen", [31]);
+    check.deepEqual(receipts(3, "state", [31]).read_ids, []);
+    receipts(1, "seen", [31]);
+    check.deepEqual(receipts(3, "state", [31]).read_ids, [i(31)]);
     check.equal(sql("set role authenticated;select count(*) from storage.objects"), "1");
     deny(() =>
       sql("set role authenticated;insert into storage.objects values('chat-private','bad','{}')"),
@@ -244,6 +287,8 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     deny(() => media(4, "read"));
     const pending = reserve(3, 99).ticket;
     sql("update staff_access.members set active=false");
+    deny(() => receipts(3, "seen", [30]));
+    deny(() => receipts(3, "state", [31]));
     deny(() => commit(3, 99, pending));
     release(3, 99, pending);
     deny(() => media(3, "read"));
@@ -253,6 +298,7 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     deny(staffReply);
     deny(() => context(3, "state"));
     act(1, "unsend");
+    check.deepEqual(receipts(1, "state", [30]).read_ids, []);
     check.equal(context(1, "state", 51).quotes[i(51)], null);
     check.equal(context(1, "state").pin, null);
     check.equal(sql("select body from messages where id=" + q(30)), "[Removed]");
@@ -266,6 +312,8 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     fixture(2, 32);
     sql("update staff_access.members set tools='{}'");
     deny(() => media(3, "read"));
+    deny(() => receipts(3, "state", [31]));
+    deny(() => receipts(3, "seen", [30]));
     fixture(2, 33);
     act(1, "report", 33);
     act(2, "unsend", 33);
@@ -277,6 +325,15 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     check.ok(!JSON.parse(act(2, "clears")).before[i(20)]);
     check.equal(media(1, "read", 32), "");
     check.ok(media(2, "read", 32));
+    receipts(1, "seen", [32, 33]);
+    check.deepEqual(receipts(2, "state", [32, 33]).read_ids, []);
+    sql(fs.readFileSync("supabase/pending/chat-receipts.rollback.sql", "utf8"));
+    deny(() => receipts(1, "state", batch));
+    check.ok(context(2, "state", 32));
+    check.equal(sql("select count(*) from bm_chat.seen"), "4");
+    console.log(
+      "PASS receipts: Customer / owner / Staff, media, same-side denial, scope, revocation, no identity spoof, visibility, unread isolation, retry and rollback",
+    );
     sql(fs.readFileSync("supabase/pending/chat-interactions.rollback.sql", "utf8"));
     deny(() => gate(1));
     deny(() => context(2, "state"));

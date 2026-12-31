@@ -1,3 +1,4 @@
+import { useChatReceipts } from "@/lib/use-chat-receipts";
 import { Attachment } from "./chat-player";
 import { useMediaComposer } from "./chat-media";
 import { QuoteBar, ConversationActions, MessageActions } from "./chat-actions";
@@ -24,6 +25,7 @@ import {
   Archive,
   ArchiveRestore,
   ChevronLeft,
+  Clock3,
   Mail,
   MailOpen,
   MoreVertical,
@@ -229,6 +231,25 @@ function Thread({
         confirmed.some((sent) => sent.id === x.id)) &&
       !changes.data?.items[x.id]?.hidden &&
       (!changes.data?.cleared || compareTime(x.created_at, changes.data.cleared) > 0),
+  );
+  useChatReceipts(
+    scrollBox,
+    scope.account,
+    conversationId,
+    history.newest.isError ||
+      changes.isError ||
+      changes.isPlaceholderData ||
+      !changes.data?.read_ids
+      ? ""
+      : rows
+          .filter(
+            (x) =>
+              x.sender_id !== scope.account &&
+              changes.data?.checked.has(x.id) &&
+              !changes.data.items[x.id]?.removed,
+          )
+          .map((x) => x.id)
+          .join(","),
   );
   const latest = loaded[0];
   const oldestId = rows.at(-1)?.id;
@@ -547,6 +568,11 @@ function Thread({
                 mine={mine}
                 at={message.created_at}
                 time={fmt(message.created_at)}
+                read={
+                  mine && !changes.data?.items[message.id]?.removed
+                    ? (changes.data?.read.has(message.id) ?? false)
+                    : undefined
+                }
               >
                 <MessageActions
                   c={conversationId}
@@ -619,6 +645,7 @@ function Thread({
                 : "text-muted-foreground",
             )}
           >
+            {delivery === "sending" && <Clock3 aria-hidden className="mr-1 inline size-4" />}
             {t(
               delivery === "rejected"
                 ? "chat.send_error"
@@ -659,9 +686,14 @@ function Thread({
             className="h-12 min-w-0 flex-1 rounded-full border border-hairline bg-page-canvas px-4 text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
           />
           {media.mic}
-          {delivery === "unconfirmed" ? (
-            <Button type="submit" size="sm">
-              {t("chat.retry_send")}
+          {delivery === "unconfirmed" ||
+          (delivery === "rejected" && !media.item && !media.busy && !media.recording) ? (
+            <Button
+              type="submit"
+              size="sm"
+              className="max-w-[40%] whitespace-normal h-auto min-h-11 px-2 text-xs leading-relaxed"
+            >
+              {t(delivery === "rejected" ? "common.retry" : "chat.retry_send")}
             </Button>
           ) : (
             <Button
