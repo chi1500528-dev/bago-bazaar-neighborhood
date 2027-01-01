@@ -79,6 +79,33 @@ it("reports real progress, waiting for 201 after bytes finish uploading", async 
   await result;
   expect(ack).toHaveBeenCalledOnce();
 });
+it("keeps a bilingual caption in the bounded body, never the request headers", async () => {
+  vi.stubGlobal("fetch", async () => ok());
+  const headers = vi.spyOn(XMLHttpRequest.prototype, "setRequestHeader");
+  const send = vi.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(function (
+    this: XMLHttpRequest,
+  ) {
+    Object.defineProperty(this, "status", { value: 201 });
+    this.dispatchEvent(new ProgressEvent("loadend"));
+  });
+  const caption = "ဓာတ်ပုံ photo";
+  await transfer(address, blob, new AbortController().signal, vi.fn(), caption);
+  const length = new TextEncoder().encode(caption).length;
+  expect(headers).toHaveBeenCalledWith("X-Caption-Bytes", String(length));
+  expect(JSON.stringify(headers.mock.calls)).not.toContain(caption);
+  expect(send.mock.calls[0]?.[0]).toHaveProperty("size", length + blob.size);
+  await expect(
+    transfer(
+      address,
+      new Blob([new Uint8Array(8388608)]),
+      new AbortController().signal,
+      vi.fn(),
+      caption,
+    ),
+  ).rejects.toThrow("size");
+  expect(send).toHaveBeenCalledOnce();
+});
+
 it("does not append the wrong range to a private video", async () => {
   vi.stubGlobal(
     "fetch",

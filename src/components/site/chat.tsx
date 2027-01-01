@@ -425,6 +425,7 @@ function Thread({
     token,
     !!pending || !!attach,
     () => {
+      setText("");
       quote(undefined);
       setDelivery("idle");
       follow.current = true;
@@ -436,6 +437,7 @@ function Thread({
         void qc.invalidateQueries({ queryKey });
     },
     replyTo,
+    text,
   );
   const send = async () => {
     if (media.busy) return;
@@ -695,9 +697,9 @@ function Thread({
               setDelivery("idle");
             }}
             maxLength={limit}
-            aria-label={t("chat.placeholder")}
-            placeholder={t("chat.placeholder")}
-            readOnly={!!pending || !!media.item || media.recording}
+            aria-label={t(media.item ? "chat.caption" : "chat.placeholder")}
+            placeholder={t(media.item ? "chat.caption" : "chat.placeholder")}
+            readOnly={!!pending || media.busy || media.recording || (!!media.item && !!media.failed)}
             className="h-12 min-w-0 flex-1 rounded-full border border-hairline bg-page-canvas px-3 text-base outline-hidden transition-colors desk:text-sm placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
           />
           {media.mic}
@@ -715,7 +717,13 @@ function Thread({
               type="submit"
               size="icon"
               className="size-12 shrink-0 rounded-full"
-              disabled={(!text.trim() && !media.item) || media.busy || media.recording || !!pending}
+              disabled={
+                (!text.trim() && !media.item) ||
+                (!!media.failed && !!media.item) ||
+                media.busy ||
+                media.recording ||
+                !!pending
+              }
               aria-label={t("chat.send")}
             >
               <Send className="size-4" />

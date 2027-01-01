@@ -326,6 +326,7 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     receipts(1, "seen", [32, 33]);
     check.deepEqual(receipts(2, "state", [32, 33]).read_ids, []);
     sql(fs.readFileSync("supabase/pending/chat-r2.sql", "utf8"));
+    sql(fs.readFileSync("supabase/pending/chat-caption.sql", "utf8"));
     const query = (a, m, op, c = 20, extra = "") =>
       `select chat_r2_v1(${q(a)},${q(c)},${q(m)},'${op}',kind=>'audio/mp4',byte_count=>200,digest=>repeat('a',64),sha=>repeat('b',64),parts=>array[repeat('c',64)]${extra})`;
     const r2 = (...args) => JSON.parse(sql("set role service_role;" + query(...args)));
@@ -384,8 +385,17 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     check.equal(usage(), "4|3|57944");
     const tokenArg = ",token=>'" + ticket + "'";
     sql("update staff_access.members set active=false");
+    const caption = (role = "service_role") => sql(
+      `set role ${role};select chat_caption_v1(${q(3)},${q(20)},${q(402)},'commit','${ticket}',null,'Fixture caption',true)`,
+    );
+    deny(() => caption());
     deny(() => r2(3, 402, "commit", 20, tokenArg));
     sql("update staff_access.members set active=true");
+    deny(() => caption("authenticated"));
+    deny(() => caption("anon"));
+    check.equal(caption(), "true");
+    deny(() => caption());
+    check.ok(sql(`select body from public.messages where id=${q(402)}`).endsWith("Fixture caption"));
     check.equal(r2(3, 402, "commit", 20, tokenArg), true);
     check.equal(r2(3, 402, "reserve").committed, true);
     check.equal(usage(), "4|3|57944");
@@ -435,6 +445,9 @@ insert into messages(id,sender_id,conversation_id,body) values(${q(30)},${q(1)},
     check.equal(r2(2, 410, "check").reason, "capacity");
     sql("update bm_chat.r2_control set relay_limit=500000000");
     check.equal(r2(2, 410, "check").available, true);
+    sql(fs.readFileSync("supabase/pending/chat-caption.rollback.sql", "utf8"));
+    check.ok(sql(`select body from public.messages where id=${q(402)}`).endsWith("Fixture caption"));
+    console.log("PASS caption grants, revoked Staff, retry and data-preserving rollback");
     sql(fs.readFileSync("supabase/pending/chat-r2.rollback.sql", "utf8"));
     check.equal(r2(2, 410, "check").reason, "paused");
     check.equal(r2(2, 402, "fetch", 20, tokenArg).available, true);

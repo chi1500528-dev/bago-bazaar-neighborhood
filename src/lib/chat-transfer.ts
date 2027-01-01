@@ -67,6 +67,7 @@ export async function transfer(
   blob: Blob,
   signal: AbortSignal,
   progress: (value: number) => void,
+  caption = "",
 ) {
   // Resolve a lost acknowledgement using the original ID, even if quota is now exhausted.
   // Advisory projected size, never the final quota decision. Do not charge
@@ -78,6 +79,8 @@ export async function transfer(
       blob.type.startsWith("video") ? 1470000 : blob.type.startsWith("audio") ? 360000 : 300000,
     ),
   );
+  const prefix = new TextEncoder().encode(caption);
+  if (prefix.length + blob.size > 8388608) throw Error("size");
   if ((await available(address, signal, estimate)) === "committed") return;
   signal.throwIfAborted();
   return new Promise<void>((resolve, reject) => {
@@ -127,7 +130,11 @@ export async function transfer(
     signal.addEventListener("abort", abort, { once: true });
     arm(30000);
     progress(0);
-    x.send(blob);
+    // Keep text out of headers, request URLs and access logs.
+    if (caption) {
+      x.setRequestHeader("X-Caption-Bytes", String(prefix.length));
+      x.send(new Blob([prefix, blob]));
+    } else x.send(blob);
   });
 }
 
@@ -227,4 +234,28 @@ export async function readPart(
   )
     throw Error("storage");
   return { bytes, total: Number(m[3]) };
+}
+
+// Serialize automatic previews on weak links. Every display is authorized by
+// the relay, including server cache hits. Never persist bytes in browser storage.
+let queue = Promise.resolve();
+export function poster(address: Address, signal: AbortSignal) {
+  const job = queue.then(async () => {
+    signal.throwIfAborted();
+    const response = await fetch("/api/chat-media", {
+      cache: "no-store",
+      headers: { ...headers(address), "X-Media-Preview": "1" },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    });
+    if (!response.ok) throw failure(response.status, response.headers.get("X-Media-Error"));
+    if (response.headers.get("Content-Type") !== "image/jpeg") throw Error("format");
+    const blob = await response.blob();
+    if (!blob.size || blob.size > 65536) throw Error("storage");
+    return { blob, seconds: Number(response.headers.get("X-Media-Seconds")) };
+  });
+  queue = job.then(
+    () => {},
+    () => {},
+  );
+  return job;
 }

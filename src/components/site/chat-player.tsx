@@ -1,23 +1,40 @@
 import { useEffect, useState, useRef } from "react";
-import { Play, Pause, Maximize2, Image, Video, Mic } from "lucide-react";
+import { Play, Pause, Maximize2, Mic } from "lucide-react";
 import { useApp } from "@/lib/app-state";
-import { readPart, issue, type Address, type MediaIssue } from "@/lib/chat-transfer";
+import { readPart, poster, issue, type Address, type MediaIssue } from "@/lib/chat-transfer";
 import { Dialog, DialogTrigger, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 const clock = (value: number) =>
   Number.isFinite(value)
     ? Math.floor(value / 60) + ":" + String(Math.floor(value % 60)).padStart(2, "0")
     : "–:––";
-function Player({ url, type }: { url: string; type: string }) {
+function Player({
+  url,
+  type,
+  requested = false,
+  buffering = false,
+}: {
+  url: string;
+  type: string;
+  requested?: boolean;
+  buffering?: boolean;
+}) {
   const { t } = useApp();
   const [seconds, duration] = useState(0),
     [at, position] = useState(0),
     [playing, play] = useState(false),
     [broken, fail] = useState(false);
   const ref = useRef<HTMLMediaElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && requested)
+      void el.play().catch(() => {
+        /* WebView may require a second gesture. */
+      });
+  }, [requested, url]);
   if (type.startsWith("image"))
     return (
-      <Dialog>
+      <Dialog defaultOpen={requested}>
         <DialogTrigger asChild>
           <button type="button" aria-label={t("chat.ui_view_photo")}>
             <img
@@ -83,7 +100,7 @@ function Player({ url, type }: { url: string; type: string }) {
           max={seconds || 1}
           step={0.1}
           value={Math.min(at, seconds)}
-          disabled={!seconds}
+          disabled={buffering || !seconds}
           aria-label={t("chat.media.seek")}
           className="h-10 w-0 min-w-0 flex-1 accent-primary"
           onChange={(e) => {
@@ -178,7 +195,15 @@ async function startStream(
   };
 }
 
+// Bound the number of open, decoded full attachments across threads.
+const opened = new Set<() => void>();
+const thumbnails = new Set<() => void>();
 export function Attachment(props: Address & { mime: string }) {
+  // The parent thread is keyed by account, role, shop and conversation.
+  return <PrivateAttachment key={JSON.stringify([props.c, props.id, props.mime])} {...props} />;
+}
+
+function PrivateAttachment(props: Address & { mime: string }) {
   const { t } = useApp(),
     { mime } = props;
   const [url, set] = useState(""),
@@ -199,7 +224,70 @@ export function Attachment(props: Address & { mime: string }) {
   );
   const photo = mime.startsWith("image"),
     voice = mime.startsWith("audio");
+  const tile = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<{ url: string; seconds: number }>();
+  const [attempt, retry] = useState(0);
+  const { c, id, token } = props;
+  useEffect(() => {
+    if (voice || !tile.current) return;
+    setThumb(undefined);
+    const controller = new AbortController();
+    let src = "";
+    function evict() {
+      thumbnails.delete(evict);
+      URL.revokeObjectURL(src);
+      setThumb(undefined);
+      if (tile.current) observer?.observe(tile.current);
+    }
+    function loadPoster() {
+      poster({ c, id, token }, controller.signal)
+        .then(({ blob, seconds }) => {
+          if (controller.signal.aborted) return;
+          if (thumbnails.size >= 32) thumbnails.values().next().value?.();
+          thumbnails.add(evict);
+          src = URL.createObjectURL(blob);
+          setThumb({ url: src, seconds });
+        })
+        .catch((e) => {
+          if (!controller.signal.aborted) fail(issue(e));
+        });
+    }
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver((entries) => {
+            if (!entries.some((e) => e.isIntersecting)) return;
+            observer?.disconnect();
+            loadPoster();
+          })
+        : null;
+    if (observer) observer.observe(tile.current);
+    else loadPoster();
+    return () => {
+      observer?.disconnect();
+      controller.abort();
+      thumbnails.delete(evict);
+      if (src) URL.revokeObjectURL(src);
+    };
+  }, [c, id, token, voice, attempt]);
+  useEffect(() => {
+    if (!url) return;
+    const release = () => {
+      request.current?.abort();
+      clear();
+      set("");
+      loading(false);
+      opened.delete(release);
+    };
+    if (opened.size >= 3) opened.values().next().value?.();
+    opened.add(release);
+    const expiry = setTimeout(release, 300000);
+    return () => {
+      clearTimeout(expiry);
+      opened.delete(release);
+    };
+  }, [url]);
   const load = async () => {
+    if (request.current && !request.current.signal.aborted && busy) return;
     const controller = new AbortController(),
       signal = controller.signal;
     request.current = controller;
@@ -242,16 +330,71 @@ export function Attachment(props: Address & { mime: string }) {
       if (!signal.aborted) loading(false);
     }
   };
-  const Icon = photo ? Image : voice ? Mic : Video;
   return (
-    <div className="min-w-0">
-      {url && <Player key={url} url={url} type={mime} />}
+    <div ref={tile} className="min-w-0 max-w-full">
+      {url ? (
+        <Player key={url} url={url} type={mime} requested buffering={busy} />
+      ) : voice ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void load()}
+          className="flex min-h-11 w-48 max-w-full items-center gap-2 rounded-full bg-card p-1 text-primary"
+          aria-label={t("chat.media.play")}
+        >
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+            <Play size={16} fill="currentColor" />
+          </span>
+          <Mic size={16} />
+          <span className="text-sm">{t("chat.media.voice")}</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={busy || !thumb}
+          onClick={() => void load()}
+          aria-label={t(photo ? "chat.ui_view_photo" : "chat.media.play")}
+          className="relative block w-56 max-w-full overflow-hidden rounded-xl bg-muted"
+        >
+          {thumb ? (
+            <img className="max-h-48 w-full object-contain" alt="" src={thumb.url} />
+          ) : (
+            <span className="block aspect-video motion-safe:animate-pulse" />
+          )}
+          {!photo && thumb && (
+            <>
+              <span className="absolute inset-0 grid place-items-center">
+                <Play
+                  className="size-11 rounded-full bg-black/60 p-3 text-white"
+                  fill="currentColor"
+                />
+              </span>
+              {thumb.seconds > 0 && (
+                <span className="absolute bottom-1 right-1 rounded-full bg-black/70 px-2 text-xs tabular-nums text-white">
+                  {clock(Math.round(thumb.seconds))}
+                </span>
+              )}
+            </>
+          )}
+        </button>
+      )}
       {error && (
-        <div className="text-xs leading-relaxed" role="alert">
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           {t(error)}
+          <button
+            type="button"
+            className="min-h-10 underline"
+            onClick={() => {
+              fail(undefined);
+              if (voice || thumb) void load();
+              else retry((n) => n + 1);
+            }}
+          >
+            {t("common.retry")}
+          </button>
         </div>
       )}
-      {busy ? (
+      {busy && (
         <button
           type="button"
           className="min-h-10 text-sm"
@@ -264,25 +407,6 @@ export function Attachment(props: Address & { mime: string }) {
         >
           {t("common.loading")} · {t("common.cancel")}
         </button>
-      ) : (
-        !url && (
-          <button
-            type="button"
-            className="flex min-h-10 items-center gap-2 text-left"
-            onClick={() => void load()}
-          >
-            <Icon className="size-4 shrink-0" />
-            {t(
-              error
-                ? "common.retry"
-                : photo
-                  ? "chat.ui_view_photo"
-                  : voice
-                    ? "chat.ui_load_voice_message"
-                    : "chat.ui_load_video",
-            )}
-          </button>
-        )
       )}
     </div>
   );

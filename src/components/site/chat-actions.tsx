@@ -201,6 +201,9 @@ export function MessageActions({
           {!change?.mime && body}
           {change?.edited && <small className="ml-2">{t("chat.ui_edited")}</small>}
           {children}
+          {change?.mime && body.includes("\n") && (
+            <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{body.slice(body.indexOf("\n") + 1)}</p>
+          )}
         </>
       )}
     </div>
