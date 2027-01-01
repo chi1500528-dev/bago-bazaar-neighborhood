@@ -1140,8 +1140,11 @@ export function MerchantProducts({
         </>
       )}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent
+          ref={fitProductDialog}
+          className="product-dialog transition-none grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
+        >
+          <DialogHeader className="justify-center border-b border-hairline px-4 py-3.5 text-left">
             <DialogTitle>
               {editing === "new" ? t("merchant.new_product") : t("common.edit")}
             </DialogTitle>
@@ -1174,6 +1177,31 @@ export function MerchantProducts({
       </Dialog>
     </div>
   );
+}
+
+// Android may pan the visual viewport without resizing the layout viewport.
+function fitProductDialog(dialog: HTMLDivElement | null) {
+  const view = window.visualViewport;
+  if (!dialog || !view) return;
+  const fields = dialog.querySelector<HTMLElement>("[data-product-fields]");
+  const fit = () => {
+    dialog.style.setProperty("--visible-height", view.height + "px");
+    dialog.style.setProperty("--visible-top", view.offsetTop + "px");
+    const field = document.activeElement;
+    if (!fields || !(field instanceof HTMLElement) || !fields.contains(field)) return;
+    // Scroll only the inner panel. Moving the page can pan the keyboard again.
+    const bounds = fields.getBoundingClientRect();
+    const focus = field.getBoundingClientRect();
+    if (focus.bottom > bounds.bottom - 12) fields.scrollTop += focus.bottom - bounds.bottom + 12;
+    else if (focus.top < bounds.top + 12) fields.scrollTop += focus.top - bounds.top - 12;
+  };
+  fit();
+  view.addEventListener("resize", fit);
+  view.addEventListener("scroll", fit);
+  return () => {
+    view.removeEventListener("resize", fit);
+    view.removeEventListener("scroll", fit);
+  };
 }
 
 function ProductForm({
@@ -1305,7 +1333,7 @@ function ProductForm({
   const num = (k: "price" | "sale_price" | "stock") => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF({ ...f, [k]: e.target.value.replace(/\D/g, "") });
   return (
-    <div className="space-y-3">
+    <div data-product-fields className="min-h-0 space-y-3 overflow-y-auto overscroll-contain scroll-py-4 p-3 sm:p-5">
       <div className="space-y-1.5">
         <Label>{t("merchant.product_name")}</Label>
         <Input placeholder={t("ph.product")}  value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
@@ -1338,7 +1366,7 @@ function ProductForm({
                 />
               ))}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -1377,7 +1405,7 @@ function ProductForm({
           <div className="space-y-1.5">
             <Label>{t("merchant.category")}</Label>
             <Choice aria-label={t("merchant.category")}
-              className="h-9 w-full rounded-md border bg-card px-2 text-sm"
+              className="h-11 w-full rounded-xl border bg-card px-3 text-sm"
               value={f.category_id}
               onValueChange={(v) => setF({ ...f, category_id: v })}
             >
@@ -1402,7 +1430,7 @@ function ProductForm({
             <div className="space-y-1.5">
               <Label>{t("merchant.shop_category")}</Label>
               <Choice aria-label={t("merchant.shop_category")}
-                className="h-9 w-full rounded-md border bg-card px-2 text-sm"
+                className="h-11 w-full rounded-xl border bg-card px-3 text-sm"
                 value={f.shop_category_id}
                 onValueChange={(v) => setF({ ...f, shop_category_id: v })}
               >
@@ -1417,7 +1445,7 @@ function ProductForm({
           )}
         </>
       )}
-      <div className={`grid gap-2 ${product ? "grid-cols-2" : "grid-cols-3"}`}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-end gap-2">
         <div className="space-y-1.5">
           <Label className="text-xs">{t("merchant.price")}</Label>
           <Input placeholder={t("ph.price")}  inputMode="numeric" value={f.price} onChange={num("price")} />
@@ -1462,7 +1490,7 @@ function ProductForm({
       {!staff && (
         <>
           {" "}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid items-end gap-2 min-[480px]:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-xs">{t("merchant.sku")}</Label>
               <Input placeholder={t("ph.sku")}  value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} />

@@ -1,3 +1,4 @@
+import { BreakableLabel } from "./category-label";
 import type { ComponentType, ReactNode, AriaAttributes } from "react";
 import { useApp } from "@/lib/app-state";
 export type ShopItem<K extends string> = {
@@ -91,7 +92,9 @@ export function ShopShell<K extends string>({
                         </span>
                       )}
                     </span>
-                    <span className="max-w-full wrap-anywhere">{x.label}</span>
+                    <span className="max-w-full text-balance wrap-anywhere">
+                      <BreakableLabel name={x.label} />
+                    </span>
                   </Item>
                 );
               })}

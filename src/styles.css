@@ -450,6 +450,11 @@ select {
   padding: 0.5rem 0.25rem;
   background: var(--page-canvas);
 }
+/* Search rows share their width with the filter and scanner. Only truncate
+   the hint, so a typed query can still scroll to the caret. */
+.merchant-shell :is(.sticky-controls, [role="search"]) input:placeholder-shown {
+  text-overflow: ellipsis;
+}
 /* Leave room for search in the narrow tablet product column. */
 @media (768px <= width < 1024px) {
   .pos-page > :not(.pos-full) .pos-camera-label {
@@ -940,6 +945,19 @@ html:lang(en) .homepage-hero-copy h1 {
   }
 }
 
+.product-dialog {
+  --inset-top: max(0.5rem, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  --inset-bottom: max(0.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  --available: calc(var(--visible-height, 100dvh) - var(--inset-top) - var(--inset-bottom));
+  top: calc(var(--visible-top, 0px) + var(--inset-top) + var(--available) / 2);
+  max-height: min(90dvh, var(--available));
+}
+.product-dialog label:not(.flex) {
+  display: block;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
 /* Marketplace Messages on phones: the chat fills the space under the header. The inbox ends above
    the bottom tabs; an open conversation hides the tabs and ends at the keyboard or screen edge. */
 @media not all and (min-width: 64rem) and ((pointer: fine) or (hover: hover)) {
@@ -955,10 +973,6 @@ html:lang(en) .homepage-hero-copy h1 {
     border-radius: 0;
     box-shadow: none;
   }
-  .market-chat[data-open="true"] {
-    bottom: var(--chat-bottom, 0px);
-    padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-  }
   html[data-chat-open="true"] .marketplace-bottom-nav {
     display: none;
   }
@@ -971,6 +985,11 @@ html[data-native-app] .market-chat {
   height: auto; min-height: 0; border: 0; border-radius: 0;
 }
 html[data-native-app][data-chat-open="true"] .marketplace-bottom-nav { display: none; }
+
+.market-chat[data-open="true"] {
+  bottom: var(--chat-bottom, 0px);
+  padding-bottom: max(0px, calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) - var(--chat-bottom, 0px)));
+}
 @media print {
   body:has(> .shop-qr-dialog .shop-qr-paper) > :not(.shop-qr-dialog),
   .shop-qr-dialog:has(.shop-qr-paper) > :not(.shop-qr-paper) {

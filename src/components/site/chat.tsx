@@ -262,6 +262,18 @@ function Thread({
     return () => document.removeEventListener("visibilitychange", change);
   }, []);
 
+  // Keyboard and preview changes resize the scroll region without changing its
+  // messages. Follow the latest row only if the reader was already at the end.
+  useLayoutEffect(() => {
+    const box = scrollBox.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (follow.current && !anchor.current) box.scrollTop = box.scrollHeight;
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
   const measure = () => {
     const box = scrollBox.current;
     if (!box) return;
@@ -608,69 +620,71 @@ function Thread({
         })}
       </div>
       <form
-        className="max-h-[55dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-hairline bg-card px-3 pb-3 pt-2.5"
+        className="flex max-h-[max(6rem,65%)] shrink-0 flex-col border-t border-hairline bg-card px-2 pb-3 pt-2.5 sm:px-3"
         onSubmit={(event) => {
           event.preventDefault();
           void send();
         }}
       >
-        {replyTo && (
-          <QuoteBar
-            mode="reply"
-            quote={preview}
-            jump={locate}
-            {...(!pending && !media.busy && !media.item ? { close: () => quote(undefined) } : {})}
-          />
-        )}
-        {attach && !pending && (
-          <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-primary-soft px-3 py-1.5 text-xs">
-            <ProductInquiry id={attach.id} />
-            <button
-              type="button"
-              className="min-h-8 min-w-8 text-muted-foreground"
-              onClick={() => setAttach(null)}
-              aria-label={t("chat.remove_attachment")}
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          {replyTo && (
+            <QuoteBar
+              mode="reply"
+              quote={preview}
+              jump={locate}
+              {...(!pending && !media.busy && !media.item ? { close: () => quote(undefined) } : {})}
+            />
+          )}
+          {attach && !pending && (
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-primary-soft px-3 py-1.5 text-xs">
+              <ProductInquiry id={attach.id} />
+              <button
+                type="button"
+                className="min-h-8 min-w-8 text-muted-foreground"
+                onClick={() => setAttach(null)}
+                aria-label={t("chat.remove_attachment")}
+              >
+                ×
+              </button>
+            </div>
+          )}
+          {delivery !== "idle" && !media.item && !media.busy && !media.recording && !media.failed && (
+            <p
+              role="status"
+              className={cn(
+                "mb-2 text-xs",
+                delivery === "rejected" || delivery === "unconfirmed"
+                  ? "text-destructive"
+                  : "text-muted-foreground",
+              )}
             >
-              ×
-            </button>
-          </div>
-        )}
-        {delivery !== "idle" && !media.item && !media.busy && !media.recording && !media.failed && (
-          <p
-            role="status"
-            className={cn(
-              "mb-2 text-xs",
-              delivery === "rejected" || delivery === "unconfirmed"
-                ? "text-destructive"
-                : "text-muted-foreground",
-            )}
-          >
-            {delivery === "sending" && <Clock3 aria-hidden className="mr-1 inline size-4" />}
-            {t(
-              delivery === "rejected"
-                ? "chat.send_error"
-                : delivery === "unconfirmed"
-                  ? "chat.send_unconfirmed"
-                  : delivery === "sending"
-                    ? "chat.sending"
-                    : "chat.sent",
-            )}
-          </p>
-        )}
-        {!staff && scope.side === "shop" && (
-          <QuickReplies
-            shopId={scope.shopId}
-            token={token}
-            disabled={!!pending}
-            onPick={(body) => {
-              setText(body.slice(0, limit));
-              setDelivery("idle");
-              field.current?.focus();
-            }}
-          />
-        )}
-        {media.preview}
-        <div className="flex items-center gap-0.5">
+              {delivery === "sending" && <Clock3 aria-hidden className="mr-1 inline size-4" />}
+              {t(
+                delivery === "rejected"
+                  ? "chat.send_error"
+                  : delivery === "unconfirmed"
+                    ? "chat.send_unconfirmed"
+                    : delivery === "sending"
+                      ? "chat.sending"
+                      : "chat.sent",
+              )}
+            </p>
+          )}
+          {!staff && scope.side === "shop" && (
+            <QuickReplies
+              shopId={scope.shopId}
+              token={token}
+              disabled={!!pending}
+              onPick={(body) => {
+                setText(body.slice(0, limit));
+                setDelivery("idle");
+                field.current?.focus();
+              }}
+            />
+          )}
+          {media.preview}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
           {media.plus}
           <input
             ref={field}
@@ -683,7 +697,7 @@ function Thread({
             aria-label={t("chat.placeholder")}
             placeholder={t("chat.placeholder")}
             readOnly={!!pending || !!media.item || media.recording}
-            className="h-12 min-w-0 flex-1 rounded-full border border-hairline bg-page-canvas px-4 text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
+            className="h-12 min-w-0 flex-1 rounded-full border border-hairline bg-page-canvas px-3 text-base outline-hidden transition-colors desk:text-sm placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
           />
           {media.mic}
           {delivery === "unconfirmed" ||
@@ -938,10 +952,10 @@ function Inbox({
     previous.current = selectedId;
   }, [selectedId]);
 
-  // Marketplace Messages on phones: the chat fills the space between the Bago Market header and
-  // either the bottom tabs (inbox) or the keyboard/screen edge (open conversation).
+  // Keep the shop inbox in the workspace. An open thread in any role needs the
+  // whole visible space under the header, including when a keyboard pans the page.
   const market = scope.side === "customer";
-  const filled = market && (all.length > 0 || !!selectedId);
+  const filled = (market && all.length > 0) || !!selectedId;
   useEffect(() => {
     if (!market || !selectedId) return;
     const root = document.documentElement;
@@ -968,7 +982,7 @@ function Inbox({
       // The keyboard shrinks only the visible area on most phones; stop above it.
       const visibleEnd = view ? Math.min(height, view.offsetTop + view.height) : height;
       const tabsTop = selectedId || !tabs ? height : tabs.getBoundingClientRect().top - 6;
-      const top = Math.max(0, header?.getBoundingClientRect().bottom ?? 0);
+      const top = Math.max(0, view?.offsetTop ?? 0, header?.getBoundingClientRect().bottom ?? 0);
       const end = Math.min(visibleEnd, tabsTop > top ? tabsTop : height);
       box.style.setProperty("--chat-top", top + "px");
       box.style.setProperty("--chat-bottom", Math.max(0, height - end) + "px");
@@ -1152,7 +1166,7 @@ function Inbox({
                 onChange={(event) => setSearch(event.target.value)}
                 aria-label={t(market ? "chat.search_customer" : "chat.search")}
                 placeholder={t(market ? "chat.search_customer" : "chat.search")}
-                className="h-11 w-full rounded-full border border-hairline bg-page-canvas pl-10 pr-4 text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
+                className="h-11 w-full rounded-full border border-hairline bg-page-canvas pl-10 pr-4 text-base desk:text-sm outline-hidden transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
               />
             </div>
             <div className="flex gap-1.5">
@@ -1367,14 +1381,13 @@ export function InboxScreen({
         "surface grid h-[74dvh] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden shadow-marketplace",
         market
           ? "desk:grid-cols-[minmax(0,3fr)_minmax(0,7fr)]"
-          : "md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]",
-        market && "market-chat",
+          : "desk:grid-cols-[minmax(18rem,34%)_minmax(0,1fr)]",
+        (market || selectedId) && "market-chat",
       )}
     >
       <div
         className={cn(
-          "min-h-0 min-w-0 flex-col border-hairline",
-          market ? "desk:flex desk:border-r" : "md:flex md:border-r",
+          "min-h-0 min-w-0 flex-col border-hairline desk:flex desk:border-r",
           selectedId ? "hidden" : "flex",
         )}
       >
@@ -1383,7 +1396,7 @@ export function InboxScreen({
       <div
         className={cn(
           "min-h-0 min-w-0 flex-col",
-          selectedId ? "flex" : market ? "hidden desk:flex" : "hidden md:flex",
+          selectedId ? "flex" : "hidden desk:flex",
         )}
       >
         {children}{" "}

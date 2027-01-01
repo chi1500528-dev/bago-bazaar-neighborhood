@@ -1,3 +1,4 @@
+import { BreakableLabel } from "@/components/site/category-label";
 import { ListFilter } from "@/components/site/list-filter";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -114,13 +115,17 @@ function Admin() {
         value={tab}
         onValueChange={(value) => void navigate({ search: { tab: value as AdminTab } })}
       >
-        <TabsList className="grid h-auto grid-cols-3 gap-1 border border-hairline bg-surface shadow-marketplace sm:flex sm:flex-wrap sm:justify-start max-sm:[&_[role=tab]]:min-w-0 max-sm:[&_[role=tab]]:px-1.5 max-sm:[&_[role=tab]]:wrap-anywhere [&_[data-state=active]]:bg-primary-soft [&_[data-state=active]]:text-primary [&_[data-state=active]]:shadow-none">
+        <TabsList className="grid h-auto grid-cols-3 gap-1 border border-hairline bg-surface shadow-marketplace sm:flex sm:flex-wrap sm:justify-start max-sm:[&_[role=tab]]:min-w-0 max-sm:[&_[role=tab]]:px-1.5 max-sm:[&_[role=tab]]:wrap-anywhere max-sm:[&_[role=tab]]:text-balance [&_[data-state=active]]:bg-primary-soft [&_[data-state=active]]:text-primary [&_[data-state=active]]:shadow-none">
           <TabsTrigger value="overview">{t("admin.overview")}</TabsTrigger>
           <TabsTrigger value="shops">{t("admin.shops")}</TabsTrigger>
           <TabsTrigger value="products">{t("admin.products")}</TabsTrigger>
           <TabsTrigger value="orders">{t("admin.orders")}</TabsTrigger>
-          <TabsTrigger value="categories">{t("admin.categories")}</TabsTrigger>
-          <TabsTrigger value="promotions">{t("admin.promotions")}</TabsTrigger>
+          <TabsTrigger value="categories">
+            <span><BreakableLabel name={t("admin.categories")} /></span>
+          </TabsTrigger>
+          <TabsTrigger value="promotions">
+            <span><BreakableLabel name={t("admin.promotions")} /></span>
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="pt-4">
           <Overview account={account} authorization={authorization} />
@@ -586,15 +591,19 @@ function Products(scope: AdminScope) {
         {(products) => (
           <ul className="surface divide-y shadow-marketplace">
             {products.map((product) => (
-              <li key={product.id} className="flex flex-wrap items-center gap-3 p-3">
+              <li key={product.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
                 <MediaImg path={product.images[0]} alt="" className="size-12 rounded" />
                 <div className="min-w-0 flex-1">
-                  <p className="line-clamp-1 font-medium">{product.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {product.shops?.name} · {formatMMK(product.price, lang)} · {product.stock}
+                  <p className="line-clamp-2 wrap-anywhere font-medium leading-relaxed">{product.name}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground wrap-anywhere">
+                    {product.shops?.name}{" "}
+                    <span className="block tabular-nums sm:inline">
+                      <span className="hidden sm:inline">· </span>
+                      {formatMMK(product.price, lang)} · {product.stock}
+                    </span>
                   </p>
                 </div>
-                <label className="flex items-center gap-2 text-sm">
+                <label className="col-span-full flex min-h-11 items-center justify-between gap-2 text-sm sm:col-auto">
                   {t("admin.customer_visibility")}
                   <Switch
                     aria-label={t("admin.product_visibility", { name: product.name })}

@@ -1083,7 +1083,7 @@ export function SalePayment({
       <ShopTender method={method} setMethod={setMethod} setCash={setCash} locked={locked} />
       {method === "cash" && (
         <div className="space-y-2">
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-center gap-2">
             <Label htmlFor="pos-cash" className="text-sm">
               {t("pos.received")}
             </Label>
