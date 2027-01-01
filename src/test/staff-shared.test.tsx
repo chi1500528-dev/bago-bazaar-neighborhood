@@ -21,7 +21,8 @@ vi.mock("@/lib/app-state", () => ({
 }));
 vi.mock("@/components/site/shell", () => ({
   RequireAuth: ({ children }: { children: React.ReactNode }) => children,
-  WorkspaceHeader: () => null,
+  WorkspaceHeader: ({ onStaffHome, staffSlug }: { onStaffHome: () => void; staffSlug: string }) =>
+    <button onClick={onStaffHome}>Logo {staffSlug}</button>,
 }));
 vi.mock("@/components/site/bits", () => ({
   LoadingGrid: () => null,
@@ -145,6 +146,16 @@ it("renders both shared navigation bars in owner order, then removes the revoked
   expect(screen.queryByText(/6,500/)).toBeNull();
   expect(screen.queryByText("Reports")).toBeNull();
   expect(nav()[0]).toHaveAttribute("aria-current", "page");
+});
+it("the shop logo selects the first granted tab without opening POS", async () => {
+  mount({ ...full, tools: ["products", "reports"], orders: false });
+  await screen.findAllByText("Products");
+  fireEvent.click(nav()[1]!);
+  await screen.findByText("7,300 MMK");
+  fireEvent.click(screen.getByText("Logo local"));
+  expect(nav()[0]).toHaveAttribute("aria-current", "page");
+  expect(screen.queryByText(/7,300 MMK/)).toBeNull();
+  expect(rpc.mock.calls.some(([, params]) => params.op === "catalog")).toBe(false);
 });
 it("opens POS only and never queries Reports even with a report URL hint", async () => {
   window.history.replaceState(null, "", "/staff/workspace/local?tab=reports");

@@ -105,7 +105,7 @@ function ProductHome({
   });
   const items = uniqueCatalogProducts(products.data?.pages ?? []);
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-2.5 pb-2 desk:gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-2 pb-2">
       <BannerSlot desktop={desktop} />
       {cats.isError ? (
         <ErrorBox onRetry={() => cats.refetch()} />

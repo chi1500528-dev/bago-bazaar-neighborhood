@@ -620,6 +620,7 @@ function Thread({
         })}
       </div>
       <form
+        data-staff-draft={staff && (text || pending || replyTo || media.item || media.busy || media.recording) ? "" : undefined}
         className="flex max-h-[max(6rem,65%)] shrink-0 flex-col border-t border-hairline bg-card px-2 pb-3 pt-2.5 sm:px-3"
         onSubmit={(event) => {
           event.preventDefault();

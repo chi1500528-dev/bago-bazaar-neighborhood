@@ -1,5 +1,5 @@
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
   Baby,
@@ -30,15 +30,23 @@ export function Logo({
 }: {
   compact?: boolean;
   onDark?: boolean;
-  /** Inside My Shop or Admin the logo returns to that workspace's first page. */
-  home?: "/" | "/merchant" | "/admin";
+  home?: "/" | "/merchant" | "/admin" | "/staff/choose" | { slug: string; onHome: (() => void) | undefined };
 }) {
   const { t } = useApp();
   const horizontalLogoClass =
     "h-auto max-h-8 w-full max-w-[145px] object-contain object-left md:max-h-10 md:max-w-[203px]";
   return (
     <Link
-      to={home}
+      {...(typeof home === "string" ? { to: home } : {
+        to: "/staff/workspace/$slug" as const,
+        params: { slug: home.slug },
+        onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+          if (!home.onHome || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          // Stay on the current assignment without reloading its register.
+          event.preventDefault();
+          home.onHome();
+        },
+      })}
       aria-label={t("brand.name")}
       className={cn("flex min-w-0 max-w-full items-center", onDark && "w-fit")}
     >

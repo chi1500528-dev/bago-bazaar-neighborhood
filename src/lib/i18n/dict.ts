@@ -2380,6 +2380,9 @@ const en: Record<TKey, string> = {
 export const dictionaries: Record<Lang, Record<TKey, string>> = { my, en };
 
 export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>) {
+  if (lang === "en" && vars?.["n"] === 1 && (key === "feed.products_n" || key === "inv.count")) {
+    key = "feed.product_one";
+  }
   let s = dictionaries[lang][key] ?? dictionaries.my[key] ?? key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
   return s;

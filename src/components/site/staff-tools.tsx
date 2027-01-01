@@ -4,18 +4,34 @@ import { PosSell, confirmLeavePos } from "./pos";
 import { MerchantProducts, MerchantOrders } from "@/routes/merchant";
 import { ChatInbox } from "./chat";
 import { MerchantReports } from "./reports";
-import { useEffect, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { staffAccess, permittedTabs, type StaffTab, type Assignment } from "@/lib/staff-access";
 import { staffUnreadKey, workspace, type StaffScope } from "@/lib/staff-workspace";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/lib/app-state";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-export function StaffTools({ shop, account }: { shop: Assignment; account: string }) {
+export function StaffTools({ shop, account, homeRef }: {
+  shop: Assignment;
+  account: string;
+  homeRef: Ref<() => void>;
+}) {
   const { t } = useApp();
   const allowed = permittedTabs(shop);
   const [tab, set] = useState<StaffTab>();
   const selected = tab && allowed.includes(tab) ? tab : allowed[0];
+  const panel = useRef<HTMLDivElement>(null);
+  useImperativeHandle(homeRef, () => () => {
+    if (!selected) return;
+    if (selected !== allowed[0]) {
+      if (panel.current?.querySelector("[data-staff-draft]")) {
+        toast.info(t("merchant.unsaved"));
+        return;
+      }
+      set(undefined);
+    }
+    window.scrollTo(0, 0);
+  });
   const cache = useQueryClient();
   const recheck = () => void cache.invalidateQueries({ queryKey: ["staff-workspaces", account] });
   useEffect(() => {
@@ -65,7 +81,7 @@ export function StaffTools({ shop, account }: { shop: Assignment; account: strin
       identity={identity}
       header={<div className="mb-2 border-b pb-2 md:hidden">{identity}</div>}
     >
-      <div key={JSON.stringify([shop.membership, shop.orders, shop.tools])}>
+      <div ref={panel} key={JSON.stringify([shop.membership, shop.orders, shop.tools])}>
         {selected === "pos" && (
           <div className="pos-page min-w-0">
             <StaffRegister staff={staff} shopId={shopId} />
