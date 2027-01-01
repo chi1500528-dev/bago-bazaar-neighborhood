@@ -4,7 +4,7 @@ import { useMediaComposer } from "./chat-media";
 import { QuoteBar, ConversationActions, MessageActions } from "./chat-actions";
 import { useAction, rpc, useChanges, useClears } from "@/lib/use-chat-context";
 import { bagoDay, fullDate, shortTime, relativeDay } from "@/lib/domain/dates";
-import { useDeskLayout } from "@/hooks/use-media-query";
+import { DESK_QUERY } from "@/hooks/use-media-query";
 import { ShopAvatar } from "./shop-identity";
 import { staffUnreadKey, workspace, type StaffScope } from "@/lib/staff-workspace";
 import { ShopBubble } from "./shop-parts";
@@ -954,12 +954,12 @@ function Inbox({
     const box = frame.current;
     if (!filled || !box) return;
     if (typeof window.matchMedia !== "function") return;
-    const phone = window.matchMedia("(max-width: 1023.98px)");
+    const desktop = window.matchMedia(DESK_QUERY);
     const header = document.querySelector<HTMLElement>("header.site-header");
     const tabs = document.querySelector<HTMLElement>(".marketplace-bottom-nav");
     const view = window.visualViewport;
     const fit = () => {
-      if (!phone.matches && !document.documentElement.hasAttribute("data-native-app")) {
+      if (desktop.matches && !document.documentElement.hasAttribute("data-native-app")) {
         box.style.removeProperty("--chat-top");
         box.style.removeProperty("--chat-bottom");
         return;
@@ -976,13 +976,13 @@ function Inbox({
     fit();
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
     if (header) sizes?.observe(header);
-    phone.addEventListener("change", fit);
+    desktop.addEventListener("change", fit);
     window.addEventListener("resize", fit);
     view?.addEventListener("resize", fit);
     view?.addEventListener("scroll", fit);
     return () => {
       sizes?.disconnect();
-      phone.removeEventListener("change", fit);
+      desktop.removeEventListener("change", fit);
       window.removeEventListener("resize", fit);
       view?.removeEventListener("resize", fit);
       view?.removeEventListener("scroll", fit);

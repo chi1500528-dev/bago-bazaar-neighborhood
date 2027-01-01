@@ -4,6 +4,7 @@ import { useApp } from "@/lib/app-state";
 import type { MarketCategory } from "@/lib/domain/category-select";
 import { cn } from "@/lib/utils";
 import { CategoryArtwork } from "./artwork";
+import { CategoryLabel } from "./category-label";
 import { CategoryTurn } from "./category-turn";
 import { ScrollRail } from "./scroll-rail";
 import { ShoppingIcon } from "./shopping-icon";
@@ -46,7 +47,7 @@ export function HomeCategoryBar({
         aria-current={on ? "true" : undefined}
         data-on={on ? "true" : undefined}
         title={name}
-        className="group/tile flex w-[5.25rem] shrink-0 snap-start flex-col items-center gap-1 rounded-xl py-1 text-center text-[13px] font-semibold leading-relaxed text-heading focus-visible:outline-2 focus-visible:outline-ring data-[on=true]:text-primary desk:w-[6.75rem] desk:text-sm"
+        className="group/tile flex w-[5.25rem] shrink-0 snap-start flex-col items-center gap-1 rounded-xl pt-1 text-center text-[13px] font-semibold leading-relaxed text-heading focus-visible:outline-2 focus-visible:outline-ring data-[on=true]:text-primary desk:w-[6.75rem] desk:text-sm"
       >
         <span
           className={cn(
@@ -67,14 +68,14 @@ export function HomeCategoryBar({
             }
           />
         </span>
-        <span className="block w-full wrap-anywhere text-balance">{name}</span>
+        <CategoryLabel name={name} />
       </Link>
     );
   };
   return (
     <div className="grid min-w-0 gap-1.5">
       <nav aria-label={t("nav.categories")} className="min-w-0">
-        <ScrollRail restorationId="home-categories" className="scroll-px-1 gap-1 px-1 pb-1 pt-1 desk:gap-2">
+        <ScrollRail restorationId="home-categories" className="scroll-px-1 gap-1 px-1 pb-0 pt-1 desk:gap-2">
           {tile()}
           {top.map((category) => tile(category))}
         </ScrollRail>

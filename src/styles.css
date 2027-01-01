@@ -19,10 +19,9 @@
   }
 }
 
-/* Laptop and desktop browsers. The Android app marks <html data-native-app> and keeps the
-   app-style layout at every width, so width alone never selects the desktop layout. */
+/* Keep desktop eligibility in sync with DESK_QUERY. Touch tablets keep the app shell. */
 @custom-variant desk {
-  @media (width >= 64rem) {
+  @media (min-width: 64rem) and ((pointer: fine) or (hover: hover)) {
     &:is(html:not([data-native-app]) *) {
       @slot;
     }
@@ -721,7 +720,7 @@ html:lang(en) .homepage-hero-copy h1 {
   padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
-@media (width >= 64rem) {
+@media (min-width: 64rem) and ((pointer: fine) or (hover: hover)) {
   html:not([data-native-app]) .market-shell .page-main {
     padding-bottom: 2rem;
   }
@@ -943,7 +942,7 @@ html:lang(en) .homepage-hero-copy h1 {
 
 /* Marketplace Messages on phones: the chat fills the space under the header. The inbox ends above
    the bottom tabs; an open conversation hides the tabs and ends at the keyboard or screen edge. */
-@media (width < 1024px) {
+@media not all and (min-width: 64rem) and ((pointer: fine) or (hover: hover)) {
   .market-chat {
     position: fixed;
     inset-inline: 0;

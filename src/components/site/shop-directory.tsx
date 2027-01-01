@@ -7,6 +7,7 @@ import { useApp } from "@/lib/app-state";
 import { categoriesQuery } from "@/lib/queries";
 import { directoryCategories, directoryCount, directoryQuery } from "@/lib/shop-directory";
 import { feedSearch, type DirectoryTab } from "@/lib/domain/mobile-home";
+import { ScrollRail } from "./scroll-rail";
 import { ShopListCard } from "./shop-list-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorBox } from "./bits";
@@ -132,32 +133,35 @@ export function ShopDirectory() {
   );
   return (
     <div className="min-w-0 space-y-3">
-      <nav
-        aria-label={t("feed.filters")}
-        className="storefront-scroll sticky-controls flex min-w-0 gap-1.5 overflow-x-auto bg-page-canvas py-1"
-      >
-        {(["shops", "featured", "following"] as const).map((key) => (
-          <button
-            type="button"
-            key={key}
-            aria-pressed={tab === key && !s.cat}
-            onClick={() => change(key)}
-            className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-semibold ${tab === key && !s.cat ? "border-primary bg-primary text-primary-foreground" : "border-hairline bg-card text-heading"}`}
-          >
-            {t(key === "shops" ? "filter.all" : `feed.${key}`)}
-          </button>
-        ))}
-        {options.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={s.cat === c.id}
-            onClick={() => change("shops", c.id)}
-            className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-semibold ${s.cat === c.id ? "border-primary bg-primary text-primary-foreground" : "border-hairline bg-card text-heading"}`}
-          >
-            {pick(c.name_my, c.name_en)}
-          </button>
-        ))}
+      <nav aria-label={t("feed.filters")} className="sticky-controls min-w-0 bg-page-canvas">
+        <ScrollRail
+          restorationId="shop-directory-filters"
+          selectedKey={s.cat ? options.find((c) => c.id === s.cat)?.id : tab}
+          className="snap-none gap-1.5 scroll-px-7 px-0.5 py-1"
+        >
+          {(["shops", "featured", "following"] as const).map((key) => (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={tab === key && !s.cat}
+              onClick={() => change(key)}
+              className={`min-h-11 max-w-full shrink-0 rounded-full border px-3 text-xs font-semibold wrap-anywhere ${tab === key && !s.cat ? "border-primary bg-primary text-primary-foreground" : "border-hairline bg-card text-heading"}`}
+            >
+              {t(key === "shops" ? "filter.all" : `feed.${key}`)}
+            </button>
+          ))}
+          {options.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={s.cat === c.id}
+              onClick={() => change("shops", c.id)}
+              className={`min-h-11 max-w-full shrink-0 rounded-full border px-3 text-xs font-semibold wrap-anywhere ${s.cat === c.id ? "border-primary bg-primary text-primary-foreground" : "border-hairline bg-card text-heading"}`}
+            >
+              {pick(c.name_my, c.name_en)}
+            </button>
+          ))}
+        </ScrollRail>
       </nav>
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-base font-bold text-heading desk:text-xl">{t("feed.directory")}</h1>

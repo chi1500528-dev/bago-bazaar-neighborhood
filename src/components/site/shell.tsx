@@ -641,7 +641,14 @@ export function BottomNav() {
           </span>
         )}
       </span>
-      <span className="max-w-full truncate leading-relaxed">{label}</span>
+      <span className="whitespace-nowrap leading-7">
+        {icon === "categories" ? (
+          <>
+            <span className="min-[360px]:hidden">{t("nav.categories_compact")}</span>
+            <span className="hidden min-[360px]:inline">{label}</span>
+          </>
+        ) : label}
+      </span>
     </>
   );
   const current = (on: boolean) => (on ? ("page" as const) : undefined);

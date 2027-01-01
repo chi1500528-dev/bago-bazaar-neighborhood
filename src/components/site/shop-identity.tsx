@@ -54,7 +54,7 @@ export function ShopIdentity({
             {[
               c ? pick(c.name_my, c.name_en) : "",
               township,
-              count === undefined ? "" : t("feed.products_n", { n: count }),
+              count === undefined ? "" : t(count === 1 ? "feed.product_one" : "feed.products_n", { n: count }),
             ]
               .filter(Boolean)
               .join(" · ")}

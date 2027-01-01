@@ -14,9 +14,16 @@ vi.mock("@/lib/shop-directory", () => ({ shopPreviewQuery: (id:string) => ({quer
 afterEach(cleanup);
 const shop = { id:"shop-a", slug:"shop-a", name:"Shop A", logo_url:null, township_id:"bago",category_id:null,offers_delivery:true,offers_pickup:true } as Shop;
 function show(count=5) {
- const qc=new QueryClient();qc.setQueryData(["shop-preview","shop-a"], {count,products:[1,2,3].map(n => ({id:`p${n}`,shop_id:"shop-a",name:`Product ${n}`,images:[],price:1000*n,sale_price:null,stock:1}))});
+ const qc=new QueryClient();qc.setQueryData(["shop-preview","shop-a"], {count,products:[1,2,3].slice(0, count).map(n => ({id:`p${n}`,shop_id:"shop-a",name:`Product ${n}`,images:[],price:1000*n,sale_price:null,stock:1}))});
  render(<QueryClientProvider client={qc}><ShopListCard shop={shop} /></QueryClientProvider>);
 }
+it.each([[0, "0 products"], [1, "1 product"], [5, "5 products"]] as const)(
+  "shows the correct English label for %i products",
+  (count, label) => {
+    show(count);
+    expect(screen.getByText(new RegExp(label + "$"))).toHaveTextContent(label);
+  },
+);
 it("listing cards omit Follow, Chat and shop-category shortcuts", () => {show();expect(screen.queryByRole("button", {name:/follow|chat/i})).toBeNull();expect(screen.queryByRole("group",{name:"Shop categories"})).toBeNull();});
 it("all three mini previews open their own product", () => {show();for(let n=1;n<=3;n++)expect(screen.getByRole("link",{name:`Product ${n}`})).toHaveAttribute("href",`/p/p${n}`);});
 it("Visit shop and the genuine remaining-product count point at this shop", () => {show();expect(screen.getByRole("link",{name:"Visit shop"})).toHaveAttribute("href","/shops/shop-a");expect(screen.getByRole("link",{name:"+2 more"})).toHaveAttribute("href","/shops/shop-a");});
