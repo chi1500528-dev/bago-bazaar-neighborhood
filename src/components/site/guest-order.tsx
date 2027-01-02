@@ -1,12 +1,13 @@
+import {MethodPicker,type Method,PaymentPanel} from "@/components/site/manual-payments"
 import {
   CheckoutCard,
   ItemsCard,
   MethodSwitch,
   PayableTotal,
-  PaymentCards,
+
   TotalsCard,
 } from "@/components/site/checkout-section";
-import { paymentAvailable, type PaymentChoice } from "@/lib/domain/checkout";
+
 import { StickyActionBar } from "@/components/site/bits";
 import { Label } from "@/components/ui/label";
 import { Choice } from "@/components/ui/choice";
@@ -65,6 +66,7 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
   const { t, lang } = useApp(),
     en = lang === "en";
   const [code, setCode] = useState(initial),
+    [verifiedCode,verify]=useState(""),
     [view, setView] = useState<Status>(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -78,7 +80,7 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
     setBusy(true);
     const response = await send<Status>({ action: "find", code: code.trim() });
     if ("error" in response) setError(response.error);
-    else setView(response);
+    else {verify(code.trim());setView(response);}
     setBusy(false);
   }
   const opened = useRef(false);
@@ -142,6 +144,7 @@ export function GuestOrders({ initial = "" }: { initial?: string }) {
             {t(`status.${view.status}`)} ·{" "}
             {t(view.method === "delivery" ? "shop.delivery" : "shop.pickup")}
           </p>
+          <PaymentPanel key={verifiedCode} code={verifiedCode} pickup={view.method==="pickup"}/>
           {view.items.map((i, k) => (
             <p key={k} className="flex flex-wrap justify-between gap-2 border-b border-hairline pb-2">
               <span>
@@ -204,7 +207,7 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
     [number, setNumber] = useState<number>();
   const [tracking, setTracking] = useState(false);
   // Shown choice only: anything but COD blocks placing the order and nothing about it is sent.
-  const [pay, setPay] = useState<PaymentChoice>("cod");
+  const [pay, setPay] = useState<Method|null>(null);
   const request = useRef<{ code: string; intent: OrderIntent } | null>(null);
   const lines = cart.filter((l) => l.shopId === shopId);
   const mode = method ?? (shop.data?.offers_pickup ? "pickup" : "delivery");
@@ -276,7 +279,8 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
           })),
           payload: {
             p_shop_id: shopId,
-            p_items: lines.map((l) => ({
+            p_items: lines.map((l,index) => ({
+              ...(index===0&&pay?{payment:{...pay,amount:total}}:{}),
               ...itemFor(l.productId),
               quantity: l.quantity,
               expected_unit_price: l.unitPrice,
@@ -333,7 +337,7 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
     } else if (res.orderNo) {
       setReceiptCode(code);
       request.current = null;
-      setNumber(res.orderNo);
+      setNumber(res.orderNo);if(pay)setTracking(true);
       confirmPurchase(intent);
       setName("");
       setPhone("");
@@ -344,7 +348,7 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
   const total = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
   const units = lines.reduce((sum, l) => sum + l.quantity, 0);
   const locked = busy || !!request.current;
-  const blocked = busy || !paymentAvailable(pay);
+  const blocked = busy;
   const placeLabel = busy
     ? t("common.loading")
     : request.current
@@ -363,7 +367,7 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
       className="mx-auto grid max-w-5xl items-start gap-3 pt-3 desk:grid-cols-[minmax(0,1fr)_20rem] desk:gap-5 desk:pt-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (paymentAvailable(pay)) void submit();
+        void submit();
       }}
     >
       <div className="desk:hidden">{items}</div>
@@ -425,7 +429,7 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
               )}
             </div>
           </CheckoutCard>
-          <PaymentCards value={pay} onChange={setPay} pickup={mode === "pickup"} />
+          <MethodPicker shopId={shopId} method={pay} onChange={setPay} pickup={mode === "pickup"} />
         </fieldset>
         {error && (
           <p role="alert" className="rounded-xl border border-destructive/40 bg-card p-3 text-sm">

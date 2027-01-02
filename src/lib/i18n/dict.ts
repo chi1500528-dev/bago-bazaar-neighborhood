@@ -296,7 +296,7 @@ const my = {
   "checkout.pickup_info": "လာယူရမည့်နေရာ",
   "checkout.payment": "ငွေပေးချေမှု",
   "checkout.payment_cod":
-    "ပစ္စည်းရောက်မှ (သို့) လာယူချိန်တွင် ငွေချေပါ။ အွန်လိုင်းငွေပေးချေမှု မရှိသေးပါ။",
+    "ပစ္စည်းရောက်မှ သို့မဟုတ် လာယူချိန်တွင် ငွေချေပါ။ ဆိုင်က လက်ခံပါက အော်ဒါတင်ပြီးမှ ဆိုင်သို့ တိုက်ရိုက်ငွေလွှဲနိုင်ပါသည်။ ဆိုင်က ငွေဝင်မှု စစ်ဆေးပါမည်။",
   "checkout.summary": "အော်ဒါအကျဉ်း",
   "checkout.place": "အော်ဒါတင်မည်",
   "checkout.placing": "အော်ဒါတင်နေသည်…",
@@ -1510,7 +1510,7 @@ const en: Record<TKey, string> = {
   "checkout.note": "Note",
   "checkout.pickup_info": "Pickup location",
   "checkout.payment": "Payment",
-  "checkout.payment_cod": "Pay on delivery or at pickup. Online payment is not available yet.",
+  "checkout.payment_cod": "Pay on delivery or at pickup. If offered, transfer directly to the shop after placing your order. The shop verifies your transfer.",
   "checkout.summary": "Order summary",
   "checkout.place": "Place order",
   "checkout.placing": "Placing order…",

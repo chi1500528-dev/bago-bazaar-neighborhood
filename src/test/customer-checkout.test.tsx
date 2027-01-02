@@ -116,7 +116,7 @@ vi.mock("@/lib/addresses", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (name: string, payload: unknown) =>
-      request(() => mock.rpc(name, payload), mock.orderHeader),
+      name==="shop_pay_v1"? Promise.resolve({data:[{method:"KBZPay",rev:1}],error:null}):request(() => mock.rpc(name, payload), mock.orderHeader),
     from: (table: string) => {
       if (table !== "products") {
         return {
@@ -600,21 +600,19 @@ it("fills untouched fields but preserves an edited name when the saved address a
   view.clear();
 });
 
-it("shows KBZPay and WavePay but only places an order with COD", async () => {
+it("offers only enabled shop methods and preserves pickup cash", async () => {
   const qc = mount();
   await screen.findByLabelText("Recipient name");
   const place = () => screen.getAllByRole("button", { name: "Place order" })[0] as HTMLElement;
   fireEvent.click(screen.getByRole("button", { name: /I'll pick it up/ }));
   expect(place()).toBeEnabled();
-  for (const choice of ["KBZPay", "WavePay"]) {
-    fireEvent.click(screen.getByRole("radio", { name: choice }));
-    expect(screen.getByText(/Online payment is not available yet/)).toBeVisible();
-    expect(place()).toBeDisabled();
-    fireEvent.click(place());
-  }
-  expect(mock.rpc).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("radio", { name: /COD/ }));
-  expect(screen.queryByText(/Online payment is not available yet/)).toBeNull();
-  expect(place()).toBeEnabled();
+  const kbz=await screen.findByRole("button",{name:"KBZPay"})
+  expect(screen.queryByText("WavePay")).toBeNull()
+  fireEvent.click(kbz)
+  expect(screen.getByText(/Transfer directly/)).toBeVisible()
+  expect(place()).toBeEnabled()
+  expect(mock.rpc).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button",{name:/COD|Cash/i}))
+  expect(kbz).toHaveAttribute("aria-pressed","false")
   qc.clear();
 });

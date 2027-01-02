@@ -1,3 +1,4 @@
+import {PaymentPanel} from "./manual-payments"
 import { ShopAvatar } from "./shop-identity";
 import { ChatWithShop } from "./chat";
 import { Link } from "@tanstack/react-router";
@@ -239,7 +240,7 @@ export function OrderDetail({
       </div>
       <div className="min-w-0 space-y-3">
         <section className="rounded-2xl border border-hairline bg-card p-3 text-sm leading-relaxed"><h2 className="mb-2 font-bold text-heading">{t(o.delivery_method === "delivery" ? "checkout.delivery" : "checkout.pickup")}</h2><p>{o.recipient_name}</p><p>{t("orders.recipient_phone")} · {o.phone}</p>{o.delivery_method === "delivery" ? <p>{[o.address, tw(o.township_id)].filter(Boolean).join(", ")}</p> : <p>{[o.shops?.address, o.shops?.pickup_info].filter(Boolean).join(" · ")}</p>}{o.note && <p className="mt-2 whitespace-pre-line text-muted-foreground">{o.note}</p>}{o.shops?.phone && <a className="mt-2 inline-flex min-h-11 items-center text-primary underline" href={`tel:${o.shops.phone}`}>{t("orders.shop_phone")} · {o.shops.phone}</a>}</section>
-        <section className="rounded-2xl border border-hairline bg-card p-3 text-sm"><p className="mb-3 text-muted-foreground">{t("checkout.payment_cod")}</p><div className="flex justify-between border-t border-hairline pt-3 font-bold"><span>{t("cart.total").replace(/\s*\(.*\)/, "")}</span><span className="text-price">{formatMMK(o.subtotal, lang)}</span></div></section>
+        <section className="rounded-2xl border border-hairline bg-card p-3 text-sm"><PaymentPanel key={o.id+o.status} ident={o.id} pickup={o.delivery_method==="pickup"}/><div className="flex justify-between border-t border-hairline pt-3 font-bold"><span>{t("cart.total").replace(/\s*\(.*\)/, "")}</span><span className="text-price">{formatMMK(o.subtotal, lang)}</span></div></section>
         {cancelDialog}
       </div>
     </div>
@@ -301,6 +302,7 @@ export function OrderDetail({
           {nextButtons.length > 0 && <div className="flex flex-wrap gap-2">{nextButtons}</div>}
         </>
       )}
+      {!isAdmin&&(!staff||staff.shop.orders)&&<PaymentPanel key={o.id+o.status} ident={o.id} pickup={o.delivery_method==="pickup"} staff={!!staff}/>}
       {(!staff || staff.shop.orders) && (
         <>
           <div className={embedded ? "grid gap-4 2xl:grid-cols-2" : "grid gap-4 md:grid-cols-2"}>
@@ -349,7 +351,7 @@ export function OrderDetail({
                   {o.note && <p className="text-muted-foreground">“{o.note}”</p>}
                 </>
               )}
-              <p className="pt-2 text-xs text-muted-foreground">{t("checkout.payment_cod")}</p>
+
             </div>
             <div
               className={

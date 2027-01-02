@@ -39,7 +39,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       };
       return query;
     },
-    rpc: api.rpc,
+    rpc:(name:string,args:unknown)=>name==="order_pay_v1"?Promise.resolve({data:null,error:null}):api.rpc(name,args),
   },
 }));
 

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { useApp } from "@/lib/app-state";
 import { formatMMK, type DeliveryMethod } from "@/lib/domain/rules";
-import { paymentAvailable, PAYMENT_CHOICES, type PaymentChoice } from "@/lib/domain/checkout";
 import { cn } from "@/lib/utils";
 import { ShoppingIcon } from "./shopping-icon";
 
@@ -64,60 +63,6 @@ export function MethodSwitch({
         ))}
       </div>
     </section>
-  );
-}
-
-/**
- * COD, KBZPay and WavePay as radio cards. Only COD can place an order: the other two explain
- * that online payment is not available yet, and the choice is never sent anywhere.
- */
-export function PaymentCards({
-  value,
-  onChange,
-  pickup,
-}: {
-  value: PaymentChoice;
-  onChange: (choice: PaymentChoice) => void;
-  pickup: boolean;
-}) {
-  const { t } = useApp();
-  const label = (choice: PaymentChoice) =>
-    t(choice === "cod" && pickup ? "checkout.pay_cod_pickup" : `checkout.pay_${choice}`);
-  return (
-    <CheckoutCard title={t("checkout.payment")}>
-      <div
-        role="radiogroup"
-        aria-label={t("checkout.payment")}
-        className="grid gap-2 desk:grid-cols-3"
-      >
-        {PAYMENT_CHOICES.map((choice) => (
-          <label
-            key={choice}
-            className={cn(
-              "flex min-h-11 min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-sm has-focus-visible:outline-2 has-focus-visible:outline-ring",
-              value === choice
-                ? "border-primary bg-primary-soft font-bold text-heading"
-                : "border-hairline bg-card",
-            )}
-          >
-            <span className="min-w-0 truncate">{label(choice)}</span>
-            <input
-              type="radio"
-              name="payment-choice"
-              value={choice}
-              checked={value === choice}
-              onChange={() => onChange(choice)}
-              className="size-4 shrink-0 accent-primary"
-            />
-          </label>
-        ))}
-      </div>
-      {!paymentAvailable(value) && (
-        <p role="status" className="mt-2 rounded-xl bg-gold/15 px-3 py-2 text-xs leading-relaxed">
-          {t("checkout.pay_unavailable")}
-        </p>
-      )}
-    </CheckoutCard>
   );
 }
 

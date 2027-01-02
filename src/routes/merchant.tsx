@@ -1,3 +1,4 @@
+import {PaymentSettings} from "@/components/site/manual-payments"
 import { ListFilter } from "@/components/site/list-filter";
 import { Choice } from "@/components/ui/choice";
 import { workspace, staffWrite, type StaffScope } from "@/lib/staff-workspace";
@@ -460,6 +461,7 @@ function Dash({
       {active === "shop" && (
         <div className="mx-auto max-w-[62rem] space-y-6">
           <ShopForm shop={s} onDraftState={setShopDraft} />
+          <PaymentSettings key={s.id} id={s.id}/>
           <ReceiptSettingsCard shopId={s.id} shop={s} onDraftState={setReceiptDraft} />
         </div>
       )}

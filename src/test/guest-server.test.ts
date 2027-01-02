@@ -109,3 +109,23 @@ it("passes configured lines intact to guest checkout", async () => {
     expect.objectContaining({ p_items: items }),
   );
 });
+
+it("binds guest proof to the tracking digest and never permits review by code", async () => {
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "open");
+  const payment = {
+    action: "payment",
+    op: "submit",
+    code: order.code,
+    a: { amount: 500, rev: 0, reference: "test" },
+  };
+  expect((await send({ ...payment, op: "paid" })).status).toBe(400);
+  expect(rpc).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: { state: "pending" } });
+  expect(await (await send(payment)).json()).toEqual({ payment: { state: "pending" } });
+  expect(rpc).toHaveBeenLastCalledWith("guest_pay_v1", {
+    digest_hex: expect.stringMatching(/^[a-f0-9]{64}$/),
+    op: "submit",
+    a: payment.a,
+  });
+  expect(JSON.stringify(rpc.mock.calls)).not.toContain(order.code);
+});

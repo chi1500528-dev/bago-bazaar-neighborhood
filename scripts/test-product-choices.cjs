@@ -121,6 +121,9 @@ grant usage on schema auth to anon,authenticated;` +
       "product-choices",
     ])
       pending(f);
+    pending("manual-payments");
+    pending("manual-payments.rollback");
+    pending("manual-payments");
     console.log("PASS install, empty rollback, reinstall");
     sql(`insert into auth.users(id,email) values ${[1, 2, 3, 4, 5].map((n) => "(" + q(n) + ",'user" + n + "@example.test')")};
      insert into shops(id,name,slug,owner_id,status,is_active,offers_pickup) values(${q(10)},'Shop A','shop-a',${q(1)},'approved',true,true),(${q(11)},'Shop B','shop-b',${q(4)},'approved',true,true);
@@ -342,6 +345,111 @@ grant usage on schema auth to anon,authenticated;` +
     assert.throws(() => sql(order([row(21, null, 40, 1200)], "disabled")), /PRODUCT_UNAVAILABLE/);
     console.log(
       "PASS immutable price/cost and manual modifier, discount, tax, excluded void and pending orders, disabled add-on",
+    );
+    const shopPay = (n, op, x = {}, s = 10) =>
+      JSON.parse(sql(auth(n) + "select shop_pay_v1('" + op + "'," + q(s) + "," + j(x) + ")"));
+    const method = {
+      method: "KBZPay",
+      holder: "Sample",
+      account: "1234",
+      note: "Sample only",
+      enabled: true,
+      rev: 0,
+    };
+    assert.deepEqual(shopPay(2, "list"), []);
+    assert.throws(() => shopPay(4, "save", method), /FORBIDDEN/);
+    shopPay(1, "save", method);
+    assert.deepEqual(shopPay(2, "list", {}, 11), []);
+    const payment = { ...shopPay(2, "list")[0], amount: 1000 };
+    const simple = { product_id: i(22), quantity: 1, expected_unit_price: 1000, payment };
+    const make = (k) => sql(order([simple], k));
+    const beforeTransfer=stock();
+    const configured=row(20,30,41,999)
+    configured.selection.version=2
+    configured.payment={...payment,amount:999}
+    const transferOrder=order([configured],"choice-paid")
+    const variantOrder=sql(transferOrder)
+    assert.equal(sql(transferOrder),variantOrder)
+    assert.notEqual(stock(),beforeTransfer)
+    sql(auth(1)+"select update_order_status('"+variantOrder+"','cancelled')")
+    assert.equal(stock(),beforeTransfer)
+    assert.throws(()=>sql("select bm_pay.budget(8388609)"),/MEDIA_FULL/)
+    const id = make("transfer01");
+    assert.equal(make("transfer01"), id);
+    const pay = (n, op, rev = 0, fields = {}, target = id) =>
+      JSON.parse(
+        sql(
+          auth(n) +
+            "select order_pay_v1('" +
+            target +
+            "','" +
+            op +
+            "'," +
+            j({ rev, amount: 1000, ...fields }) +
+            ")",
+        ),
+      );
+    assert.throws(() => pay(4, "read"), /FORBIDDEN/);
+    assert.throws(() => pay(2, "paid"), /FORBIDDEN/);
+    assert.throws(() => pay(2, "submit", 0, { photo: "bad" }), /IMAGE/);
+    const photo = "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==";
+    assert.throws(()=>pay(2,"submit",0,{photo:Buffer.from([255,216,255,...Array(130).fill(1),255,217]).toString("base64")}),/IMAGE/)
+    assert.equal(pay(2, "submit", 0, { reference: "sample", photo }).state, "pending");
+    assert.throws(() => pay(2, "submit"), /STALE/);
+    sql("update staff_access.members set active=true,view_orders=true");
+    assert.throws(() => pay(3, "read"), /FORBIDDEN/);
+    shopPay(1, "reviewer", { member: i(50), enabled: true });
+    assert.equal(pay(3, "read").photo, photo);
+    sql("update staff_access.members set active=false");
+    assert.throws(() => pay(3, "read"), /FORBIDDEN/);
+    sql("update staff_access.members set active=true");
+    assert.throws(() => pay(3, "read"), /FORBIDDEN/);
+    shopPay(1, "reviewer", { member: i(50), enabled: true });
+    assert.throws(() => pay(3, "paid", 1, { amount: 2 }), /STALE/);
+    assert.equal(pay(3, "resubmit", 1).state, "resubmit");
+    assert.throws(() => pay(2, "submit", 2), /LIMIT/);
+    const wait = () => sql("update bm_pay.events set stamp=now()-interval '1 minute'");
+    wait();
+    pay(2, "submit", 2);
+    pay(1, "rejected", 3);
+    wait();
+    pay(2, "submit", 4);
+    assert.equal(pay(3, "paid", 5).state, "paid");
+    assert.throws(() => pay(3, "paid", 5), /STALE/);
+    shopPay(1, "reviewer", { member: i(50), enabled: false });
+    assert.throws(() => pay(3, "read"), /FORBIDDEN/);
+    sql(auth(1) + "select update_order_status('" + id + "','cancelled')");
+    assert.equal(pay(2, "read").state, "refund_review");
+    assert.equal(pay(1, "refunded", 7).state, "refunded");
+    const unpaid = make("manual-no-transfer");
+    sql(auth(1) + "select update_order_status('" + unpaid + "','cancelled')");
+    assert.equal(pay(1, "no_transfer", 1, {}, unpaid).state, "no_transfer");
+    assert.throws(() => pay(2, "submit", 2, {}, unpaid), /FORBIDDEN/);
+    assert.equal(sql("select count(*) from bm_pay.payments where oid='" + oid + "'"), "0");
+    const place =
+      "set role service_role;select place_guest_order(" +
+      q(10) +
+      "," +
+      j([simple]) +
+      ",'pickup','Example','0999999999',null,repeat('b',64))";
+    assert.equal(sql(place), sql(place));
+    const track = (k, op) =>
+      "select guest_pay_v1(repeat('" +
+      k +
+      "',64),'" +
+      op +
+      "'," +
+      j({ amount: 1000, rev: 0 }) +
+      ")";
+    assert.throws(() => sql(auth(2) + track("b", "read")), /permission denied/);
+    assert.throws(() => sql(track("c", "read")), /no rows/);
+    assert.equal(JSON.parse(sql("set role service_role;" + track("b", "submit"))).state, "pending");
+    shopPay(1, "save", { ...method, account: "changed", rev: 1, enabled: false });
+    assert.equal(pay(2, "read").account, "1234");
+    assert.throws(() => make("disabled01"), /PRICE_CHANGED/);
+    assert.throws(() => pending("manual-payments.rollback"), /Retain financial/);
+    console.log(
+      "PASS manual transfer, scoped evidence, guest, review, revocation, cancellation and history",
     );
     assert.throws(() => pending("product-choices.rollback"), /Retain choices/);
     console.log(
