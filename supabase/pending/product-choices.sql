@@ -306,6 +306,25 @@ begin
        perform bm_choices.write_line('order',v_order,v_item,opt_line);
       else
       $insert$||substr(orig,start_at,end_at-start_at)||' end if; '||substr(orig,end_at);
+    -- The hosted signed-in checkout predates the optional replay hardening draft.
+    if sig like 'public.place_order(%' and strpos(orig,'v_existing_shop uuid;')=0 then
+      if strpos(orig,'select id into v_existing from public.orders')=0 or
+         strpos(orig,'if v_existing is not null then return v_existing; end if;')=0 or
+         strpos(orig,'update public.products set stock = stock - v_qty where id = v_prod.id;')=0 then
+        raise exception 'Checkout replay drift';
+      end if;
+      body:=replace(body,'select id into v_existing from public.orders',
+       $lock$perform pg_advisory_xact_lock(hashtextextended('online:'||v_uid::text||':'||p_idempotency_key,0));
+       select id into v_existing from public.orders$lock$);
+      body:=replace(body,'if v_existing is not null then return v_existing; end if;',
+       $retry$if v_existing is not null then
+         if not exists(select from public.orders where id=v_existing and shop_id=p_shop_id) then raise exception 'IDEMPOTENCY_MISMATCH';end if;
+         return v_existing;
+       end if;$retry$);
+      body:=replace(body,'update public.products set stock = stock - v_qty where id = v_prod.id;',
+       $price$if v_item ? 'expected_unit_price' and (v_item->>'expected_unit_price')::int is distinct from v_price then raise exception 'PRICE_CHANGED'; end if;
+       update public.products set stock = stock - v_qty where id = v_prod.id;$price$);
+    end if;
   elsif sig like 'public.staff_workspace%' then
     body:=replace(orig,'p.id,p.name,p.sku,p.barcode,p.images,p.is_active,p.created_at,',
       'p.id,p.name,p.sku,p.barcode,p.images,p.is_active,p.created_at,p.has_choices,p.has_variants,');

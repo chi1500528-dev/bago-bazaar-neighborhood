@@ -614,3 +614,14 @@ export async function mediaRequest(req: Request) {
     return reject(503, "network");
   }
 }
+
+/** Share the single encoder slot, never the chat bucket or quota. */
+export async function evidenceJpeg(input: Buffer, signal: AbortSignal) {
+  if (busy || rendering || signal.aborted) throw Error("busy");
+  busy = true;
+  try {
+    return (await normalize(input, "image/jpeg", signal)).content;
+  } finally {
+    busy = false;
+  }
+}

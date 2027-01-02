@@ -14,7 +14,7 @@ const requestSchema = z.discriminatedUnion("action", [
       .object({
         rev: z.number().int().optional(),
         amount: z.number().int().optional(),
-        photo: z.string().max(174764).optional(),
+        photo: z.string().max(36).optional(),
         reference: z.string().max(96).optional(),
       })
       .strict(),

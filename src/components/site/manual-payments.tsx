@@ -114,26 +114,122 @@ export function MethodPicker({
     </section>
   );
 }
-function Picture({ image, label }: { image: string; label: string }) {
+type Scope = {
+  shop?: string | undefined;
+  method?: string | undefined;
+  ident?: string | undefined;
+  code?: string | undefined;
+  rev?: number;
+};
+const endpoint = "/api/guest-order";
+const evidenceHeaders = { "x-payment-evidence": "1" };
+async function evidence(scope: Scope, body: { jpeg: string } | { id: string }) {
+  const session = scope.code ? null : (await supabase.auth.getSession()).data.session;
+  const result = await fetch(endpoint, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      ...evidenceHeaders,
+      "Content-Type": "application/json",
+      ...(session ? { Authorization: "Bearer " + session.access_token } : {}),
+    },
+    body: JSON.stringify({ ...scope, ...body }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!result.ok) throw Error();
+  return result;
+}
+async function storeImage(value: string, scope: Scope) {
+  if (value.length <= 36) return value;
+  try {
+    return (await (await evidence(scope, { jpeg: value })).json()).id as string;
+  } catch {
+    throw Error("MEDIA_FULL");
+  }
+}
+function Picture({
+  image,
+  label,
+  scope = {},
+}: {
+  image: string;
+  label: string;
+  scope?: Scope | undefined;
+}) {
+  const l = useText();
+  const { ident, shop, code, method } = scope;
+  const [url, set] = useState("");
+  const [show, load] = useState(false);
+  const [error, fail] = useState(false);
+  const local = image.length > 36;
+  useEffect(() => {
+    if (local || !show) return;
+    let active = true,
+      blob = "";
+    const clear = () => {
+      active = false;
+      if (blob) URL.revokeObjectURL(blob);
+      set("");
+    };
+    const sub = code
+      ? null
+      : supabase.auth.onAuthStateChange((evt) => {
+          if (evt === "SIGNED_OUT") clear();
+        });
+    void evidence({ ident, shop, code, method }, { id: image })
+      .then((r) => r.blob())
+      .then((b) => {
+        if (active) {
+          blob = URL.createObjectURL(b);
+          set(blob);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          fail(true);
+          load(false);
+        }
+      });
+    return () => {
+      clear();
+      sub?.data.subscription.unsubscribe();
+    };
+  }, [image, local, ident, shop, code, method, show]);
+  if (!local && !url)
+    return (
+      <Button type="button" variant="outline" disabled={show} onClick={() => load(true)}>
+        {show ? "…" : error ? l("Unavailable · Retry", "မရရှိပါ · ထပ်စမ်းရန်") : label}
+      </Button>
+    );
   return (
     <img
       className="mx-auto max-h-96 max-w-full rounded-lg object-contain"
-      src={"data:image/jpeg;base64," + image}
+      src={local ? "data:image/jpeg;base64," + image : url}
       alt={label}
     />
   );
 }
 function Upload({
+  scope,
   value,
   label,
   change,
 }: {
+  scope?: Scope | undefined;
   value: string;
   label: string;
   change: (s: string) => void;
 }) {
   const l = useText();
   const [busy, set] = useState(false);
+  const [open, allow] = useState(false);
+  useEffect(() => {
+    void fetch(endpoint, { headers: evidenceHeaders, cache: "no-store" })
+      .then((r) => r.json())
+      .then((x) => allow(x.open === true))
+      .catch(() => {});
+  }, []);
+  if (!open && !value) return null;
   async function encode(file: File) {
     set(true);
     try {
@@ -177,27 +273,29 @@ function Upload({
   }
   return (
     <div className="space-y-2">
-      <label className="block">
-        {label}
-        <span className="mt-1 flex min-h-11 cursor-pointer items-center rounded-xl border border-hairline px-3 focus-within:ring-2 focus-within:ring-primary">
-          {l("Choose image", "ပုံရွေးရန်")}
-          <input
-            type="file"
-            className="sr-only"
-            accept="image/jpeg,image/png,image/webp"
-            disabled={busy}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) void encode(f);
-            }}
-          />
-        </span>
-      </label>
+      {open && (
+        <label className="block">
+          {label}
+          <span className="mt-1 flex min-h-11 cursor-pointer items-center rounded-xl border border-hairline px-3 focus-within:ring-2 focus-within:ring-primary">
+            {l("Choose image", "ပုံရွေးရန်")}
+            <input
+              type="file"
+              className="sr-only"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void encode(f);
+              }}
+            />
+          </span>
+        </label>
+      )}
       {busy && <p role="status">…</p>}
       {value && (
         <>
-          <Picture label={label} image={value} />
+          <Picture scope={scope} label={label} image={value} />
           <Button type="button" variant="outline" onClick={() => change("")}>
             {l("Remove", "ဖယ်ရန်")}
           </Button>
@@ -234,10 +332,20 @@ export function PaymentSettings({ id }: { id: string }) {
   async function save() {
     lock(true);
     try {
-      await shop(id, "save", current);
+      const qr = await storeImage(current.qr, { shop: id, method: code, rev: current.rev });
+      await shop(id, "save", { ...current, qr });
       await load();
       toast.success(l("Saved", "သိမ်းပြီးပါပြီ"));
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "MEDIA_FULL") {
+        toast.error(
+          l(
+            "QR unavailable. Remove the image to save account details only.",
+            "QR ပုံဖယ်ပြီး အကောင့်အချက်အလက်သာ သိမ်းပါ။",
+          ),
+        );
+        return;
+      }
       toast.error(
         l(
           "Could not save. Check details and reload before retrying.",
@@ -306,6 +414,7 @@ export function PaymentSettings({ id }: { id: string }) {
             ))}
             <Upload
               key={code}
+              scope={{ shop: id, method: code }}
               value={current.qr}
               label={l("QR image (optional)", "QR ပုံ (မထည့်လည်းရပါသည်)")}
               change={(qr) => edit({ ...current, qr })}
@@ -443,17 +552,21 @@ export function PaymentPanel({
         await call(op, {
           rev: record.rev,
           amount: record.amount,
-          ...(op === "submit" ? { photo, reference } : {}),
+          ...(op === "submit"
+            ? { photo: await storeImage(photo, { ident, code, rev: record.rev }), reference }
+            : {}),
         }),
       );
       image("");
       type("");
     } catch (error) {
       if (error instanceof Error && error.message === "MEDIA_FULL") {
-        toast.error(l(
-          "Receipt storage is full. Remove the screenshot and submit the reference only. Do not transfer again.",
-          "ပြေစာသိမ်းရန် နေရာပြည့်နေပါသည်။ ပုံကိုဖယ်ပြီး ငွေလွှဲနံပါတ်သာ တင်ပါ။ ငွေထပ်မလွှဲပါနှင့်။",
-        ));
+        toast.error(
+          l(
+            "Receipt upload unavailable. Remove the screenshot and submit the reference only. Do not transfer again.",
+            "ပြေစာပုံ မတင်နိုင်ပါ။ ပုံကိုဖယ်ပြီး ငွေလွှဲနံပါတ်သာ တင်ပါ။ ငွေထပ်မလွှဲပါနှင့်။",
+          ),
+        );
         return;
       }
       toast.error(
@@ -503,7 +616,7 @@ export function PaymentPanel({
               "ဆိုင်သို့ တိုက်ရိုက်ငွေလွှဲပါ။ အမည်နှင့် ပမာဏစစ်ပါ။ ငွေလွှဲပြီးပါက ထပ်မလွှဲပါနှင့်။",
             )}
           </p>
-          {r.qr && <Picture image={r.qr} label="QR" />}
+          {r.qr && <Picture scope={{ ident, code }} image={r.qr} label="QR" />}
           <label className="block">
             {l("Transfer reference (optional)", "ငွေလွှဲနံပါတ် (မထည့်လည်းရပါသည်)")}
             <Input maxLength={96} value={reference} onChange={(e) => type(e.target.value)} />
@@ -526,7 +639,7 @@ export function PaymentPanel({
       {r.photo && (
         <details>
           <summary className="cursor-pointer py-2">{l("Private receipt", "သီးသန့်ပြေစာ")}</summary>
-          <Picture image={r.photo} label={l("Receipt", "ပြေစာ")} />
+          <Picture scope={{ ident, code }} image={r.photo} label={l("Receipt", "ပြေစာ")} />
         </details>
       )}
       {r.review && r.state === "pending" && (

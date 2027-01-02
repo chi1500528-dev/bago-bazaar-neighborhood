@@ -10,9 +10,7 @@ Owner grants payment review separately under Staff after View Online Orders is a
 
 ## Proof and operational limits
 
-This draft uses a separate unexposed PostgreSQL schema. No public files, new bucket or R2 credential. Browser re-encodes JPEG, WebP or PNG up to 5 MiB as JPEG up to 1280 px and 128 KiB. SQL checks encoded length, JPEG structure and dimensions, not visual authenticity. Five submissions per order, 30 seconds apart. Guest requests use the private tracking digest and existing lookup rate limiter. RPC access is checked on each request. Proof and QR data are inline and must never be logged or placed in URLs. Retain encrypted database backups and restrict operator access.
-
-The proposed 8 MiB aggregate cap counts base64 evidence, configured QR images and their order snapshots under a transaction lock. It excludes table overhead, WAL and backups. With a full store, references without images remain possible. A QR-bearing order that cannot reserve its snapshot must be retried with another method or cash. No automatic deletion. For volume growth, review a dedicated private object path, recovery, retention, quotas and access before expanding. Do not silently increase caps.
+Images are optional. Follow [the private evidence release gates](payment-evidence-review.md). The draft stores opaque references and integrity metadata only. The server retrieves private bytes on demand. The database snapshot retains the selected QR reference even after a settings change. Reference-only submission and cash remain independent of the evidence store. Five submissions per order, 30 seconds apart. Guest requests require the private tracking code and share its lookup limiter.
 
 ## Before release
 

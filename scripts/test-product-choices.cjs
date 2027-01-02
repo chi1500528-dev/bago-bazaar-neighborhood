@@ -108,6 +108,7 @@ grant usage on schema auth to anon,authenticated;` +
         .split("GRANT SELECT")[0] +
         "alter table products add column if not exists shop_category_id uuid;",
     );
+    sql(mig("20261213194426"));
     pending("reporting");
     sql(mig("20261119070810"));
     sql(`create schema storage;
@@ -118,7 +119,6 @@ grant usage on schema auth to anon,authenticated;` +
     for (const f of [
       "staff-reports",
       "staff-workspace",
-      "checkout-price-and-replay",
       "merchandise-only",
       "guest-checkout",
       "chat-controls",
@@ -386,18 +386,15 @@ grant usage on schema auth to anon,authenticated;` +
     assert.notEqual(stock(), beforeTransfer);
     sql(auth(1) + "select update_order_status('" + variantOrder + "','cancelled')");
     assert.equal(stock(), beforeTransfer);
-    assert.throws(() => sql("select bm_pay.budget(8388609)"), /MEDIA_FULL/);
-    const beforeFull = sql("select stock from products where id=" + q(22));
     assert.throws(
-      () =>
-        sql(
-          "begin;update bm_pay.methods set details=details||jsonb_build_object('qr',repeat('x',8388608));" +
-            order([simple], "capacity01"),
-        ),
-      /MEDIA_FULL/,
+      () => sql(order([{ ...simple, expected_unit_price: 1 }], "changed01")),
+      /PRICE_CHANGED/,
     );
-    assert.equal(sql("select stock from products where id=" + q(22)), beforeFull);
-    assert.equal(sql("select count(*) from orders where idempotency_key='capacity01'"), "0");
+    const replay = order([simple], "transfer01");
+    const startUnits = Number(sql("select stock from products where id=" + q(22)));
+    assert.deepEqual(await Promise.all([race(replay), race(replay)]), ["sold", "sold"]);
+    assert.equal(Number(sql("select stock from products where id=" + q(22))), startUnits - 1);
+    assert.throws(() => sql(replay.replace(q(10), q(11))), /IDEMPOTENCY_MISMATCH/);
     const id = make("transfer01");
     assert.equal(make("transfer01"), id);
     const pay = (n, op, rev = 0, fields = {}, target = id) =>
@@ -416,22 +413,74 @@ grant usage on schema auth to anon,authenticated;` +
     assert.throws(() => pay(4, "read"), /FORBIDDEN/);
     assert.throws(() => pay(2, "paid"), /FORBIDDEN/);
     assert.throws(() => pay(2, "submit", 0, { photo: "bad" }), /IMAGE/);
-    const photo =
-      "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==";
+    const ev = (n, op, a, key = "b") =>
+      JSON.parse(
+        sql(
+          "set role service_role;select evidence_v1(" +
+            (n ? q(n) + ",null" : "null,repeat('" + key + "',64)") +
+            ",'" +
+            op +
+            "'," +
+            j(a) +
+            ")",
+        ),
+      );
+    const args = { ident: id, rev: 0, fingerprint: "d".repeat(64) };
     assert.throws(
-      () =>
-        pay(2, "submit", 0, {
-          photo: Buffer.from([255, 216, 255, ...Array(130).fill(1), 255, 217]).toString("base64"),
-        }),
-      /IMAGE/,
+      () => sql(auth(2) + "select evidence_v1(null,null,'reap','{}')"),
+      /permission denied/,
     );
+    assert.throws(() => ev(2, "reserve", args), /PAUSED/);
+    sql("update bm_pay.capacity set paused=false,writes=true,reviewed=now()");
+    for (const n of [1, 4]) assert.throws(() => ev(n, "reserve", args), /FORBIDDEN/);
+    sql(
+      "insert into bm_pay.objects(shop,principal,method,revision,fingerprint) select " +
+        q(10) +
+        "," +
+        q(1) +
+        ",'test',1,'f' from generate_series(1,127)",
+    );
+    const reserve =
+      "set role service_role;select evidence_v1(" + q(2) + ",null,'reserve'," + j(args) + ")";
+    const results = await Promise.all([race(reserve), race(reserve)]);
+    assert.equal(results.filter((x) => x === "sold").length, 1);
+    assert.equal(results.filter((x) => x.includes("MEDIA_FULL")).length, 1);
+    sql("delete from bm_pay.objects where method='test' or state='pending'");
+    sql(
+      "insert into bm_pay.operations(principal,shop,kind,bytes) select " +
+        q(2) +
+        "," +
+        q(10) +
+        ",'put',0 from generate_series(1,6)",
+    );
+    assert.throws(() => ev(2, "reserve", args), /MEDIA_FULL/);
+    sql("delete from bm_pay.operations where bytes=0");
+    const abandoned = ev(2, "reserve", args);
+    sql("update bm_pay.objects set created=now()-interval '2 days'");
+    assert.equal(ev(1, "reap", {}).id, abandoned.id);
+    assert.throws(() => pay(2, "submit", 0, { photo: abandoned.id }), /IMAGE/);
+    ev(1, "deleted", abandoned);
+    sql("insert into bm_pay.operations(kind,bytes) values('get',67108864)");
+    assert.throws(() => ev(2, "reserve", args), /MEDIA_FULL/);
+    sql("delete from bm_pay.operations where bytes=67108864");
+    const finish = (n, a) => {
+      const { id } = ev(n, "reserve", a);
+      return ev(n, "finish", { ...a, id, bytes: 2048, sha: "e".repeat(64) }).id;
+    };
+    const photo = finish(2, args);
+    const view = { ident: id, id: photo };
+    assert.equal(ev(2, "reserve", args).reuse, true);
+    assert.throws(() => ev(2, "read", view), /FORBIDDEN/);
     assert.equal(pay(2, "submit", 0, { reference: "sample", photo }).state, "pending");
     assert.throws(() => pay(2, "submit"), /STALE/);
     sql("update staff_access.members set active=true,view_orders=true");
     assert.throws(() => pay(3, "read"), /FORBIDDEN/);
     shopPay(1, "reviewer", { member: i(50), enabled: true });
+    for (const n of [1, 2, 3]) assert.equal(ev(n, "read", view).bytes, 2048);
+    assert.throws(() => ev(4, "read", view), /FORBIDDEN/);
     assert.equal(pay(3, "read").photo, photo);
     sql("update staff_access.members set active=false");
+    assert.throws(() => ev(3, "read", view), /FORBIDDEN/);
     assert.throws(() => pay(3, "read"), /FORBIDDEN/);
     sql("update staff_access.members set active=true");
     assert.throws(() => pay(3, "read"), /FORBIDDEN/);
@@ -464,18 +513,29 @@ grant usage on schema auth to anon,authenticated;` +
       j([simple]) +
       ",'pickup','Example','0999999999',null,repeat('b',64))";
     assert.equal(sql(place), sql(place));
+    assert.throws(() => ev(null, "read", view), /FORBIDDEN/);
+    assert.throws(() => ev(null, "reserve", args, "c"), /no rows/);
+    const guestPic = finish(null, args);
     const track = (k, op) =>
       "select guest_pay_v1(repeat('" +
       k +
       "',64),'" +
       op +
       "'," +
-      j({ amount: 1000, rev: 0 }) +
+      j({ amount: 1000, rev: 0, photo: guestPic }) +
       ")";
     assert.throws(() => sql(auth(2) + track("b", "read")), /permission denied/);
     assert.throws(() => sql(track("c", "read")), /no rows/);
     assert.equal(JSON.parse(sql("set role service_role;" + track("b", "submit"))).state, "pending");
-    shopPay(1, "save", { ...method, account: "changed", rev: 1, enabled: false });
+    assert.equal(ev(null, "read", { id: guestPic }).id, guestPic);
+    const qa = { shop: i(10), method: method.method, rev: 1, fingerprint: "a".repeat(64) };
+    assert.throws(() => finish(4, qa), /FORBIDDEN/);
+    const qr = finish(1, qa);
+    shopPay(1, "save", { ...method, rev: 1, qr });
+    const snap = sql(order([{ ...simple, payment: { ...payment, rev: 2 } }], "snapshot01"));
+    shopPay(1, "save", { ...method, account: "changed", rev: 2, enabled: false });
+    assert.equal(ev(2, "read", { ident: snap, id: qr }).id, qr);
+    assert.equal(sql("select count(*) from bm_pay.objects where state='linked'"), "3");
     assert.equal(pay(2, "read").account, "1234");
     assert.throws(() => make("disabled01"), /PRICE_CHANGED/);
     assert.throws(() => pending("manual-payments.rollback"), /Retain financial/);
