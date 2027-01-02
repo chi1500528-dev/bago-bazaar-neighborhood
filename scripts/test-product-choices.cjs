@@ -110,19 +110,32 @@ grant usage on schema auth to anon,authenticated;` +
     );
     pending("reporting");
     sql(mig("20261119070810"));
+    sql(`create schema storage;
+      create table storage.buckets(id text primary key, public boolean, file_size_limit bigint);
+      create table storage.objects(bucket_id text, name text, metadata jsonb, user_metadata jsonb);
+      insert into storage.buckets values('chat-private',false,2097152);
+      alter table storage.objects enable row level security;`);
     for (const f of [
       "staff-reports",
       "staff-workspace",
       "checkout-price-and-replay",
       "merchandise-only",
       "guest-checkout",
-      "product-choices",
-      "product-choices.rollback",
+      "chat-controls",
+      "chat-interactions",
+      "chat-receipts",
+      "chat-r2",
+      "chat-caption",
       "product-choices",
     ])
       pending(f);
     pending("manual-payments");
     pending("manual-payments.rollback");
+    pending("product-choices.rollback");
+    pending("chat-caption.rollback");
+    assert.equal(sql("select count(*) from bm_chat.r2_control"), "1");
+    pending("chat-caption");
+    pending("product-choices");
     pending("manual-payments");
     console.log("PASS install, empty rollback, reinstall");
     sql(`insert into auth.users(id,email) values ${[1, 2, 3, 4, 5].map((n) => "(" + q(n) + ",'user" + n + "@example.test')")};
@@ -363,17 +376,28 @@ grant usage on schema auth to anon,authenticated;` +
     const payment = { ...shopPay(2, "list")[0], amount: 1000 };
     const simple = { product_id: i(22), quantity: 1, expected_unit_price: 1000, payment };
     const make = (k) => sql(order([simple], k));
-    const beforeTransfer=stock();
-    const configured=row(20,30,41,999)
-    configured.selection.version=2
-    configured.payment={...payment,amount:999}
-    const transferOrder=order([configured],"choice-paid")
-    const variantOrder=sql(transferOrder)
-    assert.equal(sql(transferOrder),variantOrder)
-    assert.notEqual(stock(),beforeTransfer)
-    sql(auth(1)+"select update_order_status('"+variantOrder+"','cancelled')")
-    assert.equal(stock(),beforeTransfer)
-    assert.throws(()=>sql("select bm_pay.budget(8388609)"),/MEDIA_FULL/)
+    const beforeTransfer = stock();
+    const configured = row(20, 30, 41, 999);
+    configured.selection.version = 2;
+    configured.payment = { ...payment, amount: 999 };
+    const transferOrder = order([configured], "choice-paid");
+    const variantOrder = sql(transferOrder);
+    assert.equal(sql(transferOrder), variantOrder);
+    assert.notEqual(stock(), beforeTransfer);
+    sql(auth(1) + "select update_order_status('" + variantOrder + "','cancelled')");
+    assert.equal(stock(), beforeTransfer);
+    assert.throws(() => sql("select bm_pay.budget(8388609)"), /MEDIA_FULL/);
+    const beforeFull = sql("select stock from products where id=" + q(22));
+    assert.throws(
+      () =>
+        sql(
+          "begin;update bm_pay.methods set details=details||jsonb_build_object('qr',repeat('x',8388608));" +
+            order([simple], "capacity01"),
+        ),
+      /MEDIA_FULL/,
+    );
+    assert.equal(sql("select stock from products where id=" + q(22)), beforeFull);
+    assert.equal(sql("select count(*) from orders where idempotency_key='capacity01'"), "0");
     const id = make("transfer01");
     assert.equal(make("transfer01"), id);
     const pay = (n, op, rev = 0, fields = {}, target = id) =>
@@ -392,8 +416,15 @@ grant usage on schema auth to anon,authenticated;` +
     assert.throws(() => pay(4, "read"), /FORBIDDEN/);
     assert.throws(() => pay(2, "paid"), /FORBIDDEN/);
     assert.throws(() => pay(2, "submit", 0, { photo: "bad" }), /IMAGE/);
-    const photo = "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==";
-    assert.throws(()=>pay(2,"submit",0,{photo:Buffer.from([255,216,255,...Array(130).fill(1),255,217]).toString("base64")}),/IMAGE/)
+    const photo =
+      "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==";
+    assert.throws(
+      () =>
+        pay(2, "submit", 0, {
+          photo: Buffer.from([255, 216, 255, ...Array(130).fill(1), 255, 217]).toString("base64"),
+        }),
+      /IMAGE/,
+    );
     assert.equal(pay(2, "submit", 0, { reference: "sample", photo }).state, "pending");
     assert.throws(() => pay(2, "submit"), /STALE/);
     sql("update staff_access.members set active=true,view_orders=true");

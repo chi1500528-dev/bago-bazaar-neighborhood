@@ -314,7 +314,7 @@ function CheckoutForAccount({
           if (mounted.current) toast.error(t("err.generic"));
         }
       } else {
-        toast.error(t(errorKey(rejection)));
+        toast.error(t(rejection === "MEDIA_FULL" ? "checkout.transfer_full" : errorKey(rejection)));
       }
       return;
     }

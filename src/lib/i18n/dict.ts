@@ -2,6 +2,7 @@
 export type Lang = "my" | "en";
 
 const my = {
+  "checkout.transfer_full": "ဤငွေပေးချေနည်းကို လောလောဆယ် အသုံးမပြုနိုင်ပါ။ အော်ဒါ မတင်ရသေးပါ။ အခြားနည်းလမ်း ရွေးပါ။",
   "choice.title": "ရွေးချယ်စရာနှင့် ထပ်ဆောင်းပစ္စည်းများ",
   "choice.select": "ရွေးချယ်ရန်",
   "choice.add": "အရောင်းစာရင်းသို့ ထည့်ရန်",
@@ -1221,6 +1222,7 @@ const my = {
 export type TKey = keyof typeof my;
 
 const en: Record<TKey, string> = {
+  "checkout.transfer_full": "This transfer method is temporarily unavailable. No order was placed. Choose another payment method.",
   "choice.title": "Variants & add-ons",
   "choice.select": "Choose options",
   "choice.add": "Add to sale",

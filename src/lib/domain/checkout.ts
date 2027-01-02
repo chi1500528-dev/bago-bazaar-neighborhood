@@ -152,6 +152,7 @@ export function orderRejection(
     "PRODUCT_UNAVAILABLE",
     "OUT_OF_STOCK",
     "PRICE_CHANGED",
+    "MEDIA_FULL",
   ].includes(reason)
     ? reason
     : null;

@@ -323,7 +323,7 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
       else {
         request.current = null;
         setError(
-          res.error === "GUEST_LIMIT"
+          res.error === "MEDIA_FULL" ? t("checkout.transfer_full") : res.error === "GUEST_LIMIT"
             ? en
               ? "Two orders are still open at this shop."
               : "ဤဆိုင်တွင် မပြီးသေးသောအော်ဒါနှစ်ခု ရှိပါသည်။"

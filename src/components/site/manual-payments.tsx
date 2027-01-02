@@ -382,6 +382,7 @@ export function PaymentPanel({
       body: JSON.stringify({ action: "payment", code, op, a }),
       cache: "no-store",
     });
+    if (res.status === 409 && (await res.json()).error === "MEDIA_FULL") throw Error("MEDIA_FULL");
     if (!res.ok) throw Error();
     return (await res.json()).payment as RecordView | null;
   }
@@ -447,7 +448,14 @@ export function PaymentPanel({
       );
       image("");
       type("");
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "MEDIA_FULL") {
+        toast.error(l(
+          "Receipt storage is full. Remove the screenshot and submit the reference only. Do not transfer again.",
+          "ပြေစာသိမ်းရန် နေရာပြည့်နေပါသည်။ ပုံကိုဖယ်ပြီး ငွေလွှဲနံပါတ်သာ တင်ပါ။ ငွေထပ်မလွှဲပါနှင့်။",
+        ));
+        return;
+      }
       toast.error(
         l(
           "Not confirmed. Check status. Wait 30 seconds between submissions, up to five per order.",

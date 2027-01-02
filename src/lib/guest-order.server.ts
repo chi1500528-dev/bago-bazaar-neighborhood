@@ -74,13 +74,30 @@ export async function handleGuestOrder(request: Request) {
   )
     return respond({ error: "invalid" }, 400);
   try {
-    const raw = await request.text();
-    if (raw.length > 180000) return respond({ error: "invalid" }, 400);
+    // Content-Length can be absent on chunked requests. Bound bytes before JSON parsing.
+    const reader = request.body?.getReader();
+    if (!reader) return respond({ error: "invalid" }, 400);
+    const bytes = new Uint8Array(180000);
+    let used = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (used + value.byteLength > bytes.length) {
+          void reader.cancel().catch(() => {});
+          return respond({ error: "invalid" }, 400);
+        }
+        bytes.set(value, used);
+        used += value.byteLength;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const raw = new TextDecoder().decode(bytes.subarray(0, used));
     const parsed = requestSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return respond({ error: "invalid" }, 400);
     const body = parsed.data;
-    if (body.action !== "payment" && new TextEncoder().encode(raw).length > 16000)
-      return respond({ error: "invalid" }, 400);
+    if (body.action !== "payment" && used > 16000) return respond({ error: "invalid" }, 400);
     if (body.action === "place") {
       if (mode !== "open") return respond({ error: "off" }, 404);
       if (guestContactErrors(body).length) return respond({ error: "invalid" }, 400);
@@ -100,6 +117,7 @@ export async function handleGuestOrder(request: Request) {
         op: body.op,
         a: body.a,
       });
+      if (error?.message === "MEDIA_FULL") return respond({ error: "MEDIA_FULL" }, 409);
       return error ? respond({ error: "invalid" }, 400) : respond({ payment: data });
     }
     if (body.action === "find") {
@@ -125,6 +143,7 @@ export async function handleGuestOrder(request: Request) {
           "GUEST_LIMIT",
           "METHOD_UNAVAILABLE",
           "PRICE_CHANGED",
+          "MEDIA_FULL",
           "OUT_OF_STOCK",
           "PRODUCT_UNAVAILABLE",
           "GUEST_CHECKOUT_OFF",

@@ -1,3 +1,4 @@
+import { orderRejection } from "@/lib/domain/checkout";
 import { afterEach, it, vi, expect } from "vitest";
 import { handleGuestOrder } from "@/lib/guest-order.server";
 const rpc = vi.hoisted(() => vi.fn());
@@ -128,4 +129,43 @@ it("binds guest proof to the tracking digest and never permits review by code", 
     a: payment.a,
   });
   expect(JSON.stringify(rpc.mock.calls)).not.toContain(order.code);
+});
+
+it("releases definite payment quota rejections but preserves uncertain checkout attempts", async () => {
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "open");
+  const error = { code: "P0001", message: "MEDIA_FULL" };
+  expect(orderRejection(error, 400, true)).toBe("MEDIA_FULL");
+  expect(orderRejection(error, 503, true)).toBeNull();
+  rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ error });
+  const r = await send(order);
+  expect(r.status).toBe(409);
+  expect(await r.json()).toEqual({ error: "MEDIA_FULL" });
+});
+it("stops reading a chunked guest proof at the private payload ceiling", async () => {
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "open");
+  const cancel = vi.fn();
+  const body = new ReadableStream({
+    start(c) {
+      c.enqueue(new Uint8Array(100000));
+      c.enqueue(new Uint8Array(80001));
+    },
+    cancel,
+  });
+  const opts = {
+    method: "POST",
+    body,
+    duplex: "half",
+    headers: { "content-type": "application/json" },
+  };
+  const r = await handleGuestOrder(new Request("https://example.invalid/api/guest-order", opts));
+  expect(r.status).toBe(400);
+  expect(cancel).toHaveBeenCalled();
+  expect(rpc).not.toHaveBeenCalled();
+});
+it("distinguishes a full receipt store from an invalid guest token", async () => {
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "tracking");
+  rpc.mockResolvedValueOnce({data:true}).mockResolvedValueOnce({error:{message:"MEDIA_FULL"}});
+  const r=await send({action:"payment",code:order.code,op:"submit",a:{rev:0,amount:500,photo:"fixture"}});
+  expect(r.status).toBe(409);
+  expect(await r.json()).toEqual({error:"MEDIA_FULL"});
 });
