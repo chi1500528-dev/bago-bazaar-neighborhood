@@ -47,7 +47,7 @@ export type Open = (item: Pick<Tile, "id" | "shop_id">) => void;
 export const feedBatch = 6;
 /** Products loaded per shop card; a card shows three whole tiles and swipes to the rest. */
 export const SHOP_CARD_TILES = 6;
-const TILE_FIELDS = "id,shop_id,name,images,price,sale_price,stock,category_id,shop_category_id";
+const TILE_FIELDS = "id,shop_id,has_choices,name,images,price,sale_price,stock,category_id,shop_category_id";
 // One matching product per shop category is enough to know the chip is not empty.
 const OWN_CATEGORIES = "shop_categories(id,name,sort,products!inner(id))";
 

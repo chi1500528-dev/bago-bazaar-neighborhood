@@ -49,6 +49,9 @@ import {
 } from "@/lib/domain/pos-session";
 import type { TKey } from "@/lib/i18n/dict";
 import { MediaImg, EmptyState } from "@/components/site/bits";
+import {itemFor,baseId} from "@/lib/domain/product-choices"
+import {choices,quoteChoices} from "@/lib/product-choices"
+import {SaleOptions} from "./product-choices"
 import { BarcodeScanner, type ScanOutcome } from "@/components/site/barcode-scanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -193,7 +196,7 @@ function PosSellSession({
         ? await staffCatalog(staff)
         : await supabase
             .from("products")
-            .select("id,name,sku,barcode,price,sale_price,stock,images")
+            .select("id,name,sku,barcode,price,sale_price,stock,images,has_choices")
             .eq("shop_id", shopId)
             .order("name");
       if (error) throw error;
@@ -351,7 +354,7 @@ function PosSellSession({
         return availablePage(async (offset, limit) => {
           if (staff) return (await staffCatalog(staff, { q: term, offset, limit })).data;
           let query = supabase.from("products")
-            .select("id,name,sku,barcode,price,sale_price,stock,images")
+            .select("id,name,sku,barcode,price,sale_price,stock,images,has_choices")
             .eq("shop_id", shopId);
           if (term) query = query.or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`);
           query = availability === "stock" ? query.gt("stock", 0) : query.lte("stock", 0);
@@ -365,7 +368,7 @@ function PosSellSession({
         ? await staffCatalog(staff, { q: term, limit: POS_SEARCH_LIMIT + 1 })
         : await supabase
             .from("products")
-            .select("id,name,sku,barcode,price,sale_price,stock,images")
+            .select("id,name,sku,barcode,price,sale_price,stock,images,has_choices")
             .eq("shop_id", shopId)
             .or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`)
             .order("name")
@@ -383,7 +386,8 @@ function PosSellSession({
     [narrowed, needle, term, search.data],
   );
 
-  type P = {
+  const [options,setOptions]=useState<{product:P,variant?:string}|null>(null)
+  type P = { has_choices?:boolean;
     id: string;
     name: string;
     price: number;
@@ -394,6 +398,7 @@ function PosSellSession({
   /** Adds one unit; returns the reason when nothing was added. */
   const add = (p: P, clearSearch = true): string | null => {
     if (lockRef.current) return t("pos.leave_blocked");
+    if(p.has_choices){setCamera(false);setOptions({product:p});return null}
     if (effectivePrice(p) <= 0) {
       const message = `${t("pos.zero_price")}: ${p.name}`;
       toast.error(message);
@@ -445,7 +450,7 @@ function PosSellSession({
       const problem = add(p, false);
       return problem
         ? { ok: false, message: problem }
-        : { ok: true, message: t("scan.added", { name: p.name }) };
+        : { ok: true, message:p.has_choices?t("choice.select"): t("scan.added", { name: p.name }) };
     };
     const run = scanQueue.current
       .then(async (): Promise<ScanOutcome> => {
@@ -454,7 +459,7 @@ function PosSellSession({
           ? await staffCatalog(staff, { barcode: code, limit: 2 })
           : await supabase
               .from("products")
-              .select("id,name,price,sale_price,stock,images")
+              .select("id,name,price,sale_price,stock,images,has_choices")
               .eq("shop_id", shopId)
               .eq("barcode", code)
               .order("id")
@@ -477,7 +482,7 @@ function PosSellSession({
           ? await staffCatalog(staff, { sku: code, limit: 2 })
           : await supabase
               .from("products")
-              .select("id,name,price,sale_price,stock,images")
+              .select("id,name,price,sale_price,stock,images,has_choices")
               .eq("shop_id", scanShop)
               .ilike("sku", code.replace(/[\\%_]/g, "\\$&"))
               .order("id")
@@ -494,7 +499,16 @@ function PosSellSession({
         if (bySku.error) return fail(t("pos.lookup_failed"));
         if (bySku.data.length > 1) return fail(t("pos.ambiguous"));
         if (bySku.data.length === 1) return added(bySku.data[0]!);
-        return fail(t("pos.not_found"));
+        const hit=await choices<{product:string,variant:string}|null>("scan",staff?staff.shop.membership:scanShop,
+          {code,...(staff?{membership:staff.shop.membership,slug:staff.shop.slug}:{})})
+        if(!hit)return fail(t("pos.not_found"))
+        const found=staff? await staffCatalog(staff,{ids:[hit.product]}):await supabase.from("products")
+         .select("id,name,price,sale_price,stock,images,has_choices").eq("shop_id",scanShop).eq("id",hit.product)
+        if(!canApplyScan({...again,mounted:mounted.current,lock:lockRef.current??posGuard.state}))return blocked
+        const product=found.data?.find(x=>x.id===hit.product)
+        if(!product)return fail(t("pos.not_found"))
+        setCamera(false);setOptions({product,variant:hit.variant})
+        return {ok:true,message:t("choice.select")}
       })
       .catch(() => fail(t("pos.lookup_failed")));
     scanQueue.current = run.then(() => undefined);
@@ -577,20 +591,22 @@ function PosSellSession({
       const draft = linesRef.current;
       if (!isRetry) {
         // Recheck even after price confirmation in case the catalog changed again.
-        const { data: fresh, error } = staff
-          ? await staffCatalog(staff, { ids: draft.map((l) => l.productId) })
+        const { data: rawProducts, error } = staff
+          ? await staffCatalog(staff, { ids: draft.map((l) => baseId(l.productId)) })
           : await supabase
               .from("products")
-              .select("id,price,sale_price,stock")
+              .select("id,price,sale_price,stock,has_choices")
               .in(
                 "id",
-                draft.map((l) => l.productId),
+                draft.map((l) => baseId(l.productId)),
               );
         if (!mounted.current) return;
         if (error) {
           toast.error(t("pos.lookup_failed"));
           return;
         }
+        const fresh=await quoteChoices<Pick<P,"id"|"price"|"sale_price"|"stock"|"has_choices">>(draft,rawProducts??[])
+        if(!mounted.current)return
         const cur = Object.fromEntries((fresh ?? []).map((p) => [p.id, effectivePrice(p)]));
         const stockNow = Object.fromEntries((fresh ?? []).map((p) => [p.id, p.stock]));
         const diff = changedPrices(draft, cur);
@@ -637,7 +653,7 @@ function PosSellSession({
           accountId,
           payload: {
             shopId,
-            items: draft.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
+            items: draft.map((l) => ({ ...itemFor(l.productId),quantity:l.quantity,...(l.productId.includes("~")?{expected_unit_price:l.unitPrice}:{}) })),
             payment: method,
             cash: received,
             expectedTotal: total,
@@ -926,6 +942,10 @@ function PosSellSession({
               </Button>
             )}
           </div>
+          <Dialog open={!!options} onOpenChange={open=>{if(!open)setOptions(null)}}><DialogContent className="max-h-[85dvh] overflow-y-auto bg-card text-foreground">
+           <DialogHeader><DialogTitle>{options?.product.name}</DialogTitle></DialogHeader>
+           {options&&<SaleOptions key={options.product.id} p={options.product} initial={options.variant} add={product=>{if(!add(product))setOptions(null)}}/>}
+           </DialogContent></Dialog>
           <BarcodeScanner
             open={camera}
             onClose={() => setCamera(false)}
@@ -1083,7 +1103,7 @@ export function SalePayment({
       <ShopTender method={method} setMethod={setMethod} setCash={setCash} locked={locked} />
       {method === "cash" && (
         <div className="space-y-2">
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-center gap-2">
             <Label htmlFor="pos-cash" className="text-sm">
               {t("pos.received")}
             </Label>

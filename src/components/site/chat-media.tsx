@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from "react";
-import { Clock3, Mic, Plus, Square, X, Image, Video } from "lucide-react";
+import { Mic, Plus, Square, X, Image, Video } from "lucide-react";
 import { useApp } from "@/lib/app-state";
 import {
   DropdownMenu,
@@ -18,6 +18,7 @@ export function useMediaComposer(
   disabled: boolean,
   refresh: () => void,
   reply?: string,
+  caption = "",
 ) {
   const { t } = useApp();
   const [item, set] = useState<{ blob: Blob; id: string }>(),
@@ -26,7 +27,9 @@ export function useMediaComposer(
     [phase, stage] = useState<"check" | "prepare" | "send">(),
     [failed, fail] = useState<MediaIssue>(),
     [menuOpen, openMenu] = useState(false),
-    [ready, allow] = useState(false);
+    [warning, warn] = useState<MediaIssue>();
+  const background = useRef<AbortController | null>(null);
+  const prepared = useRef<Blob | null>(null);
   const active = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null),
     rec = useRef<MediaRecorder | null>(null),
@@ -52,12 +55,14 @@ export function useMediaComposer(
     set(undefined);
     fail(undefined);
     stage(undefined);
-    allow(false);
+    prepared.current = null;
+    background.current?.abort();
     setProgress(undefined);
   }, [stop]);
   useEffect(() => {
     cancel();
     return () => {
+      background.current?.abort();
       active.current?.abort();
       micRequest.current = null;
       if (rec.current) rec.current.onstop = null;
@@ -104,12 +109,13 @@ export function useMediaComposer(
   };
   const probe = (signal: AbortSignal) =>
     available({ c, token, id: crypto.randomUUID(), reply }, signal);
-  const add = (file: Blob) =>
-    work("prepare", async (signal) => {
-      await probe(signal);
-      const blob = await prepare(file, signal);
-      if (!signal.aborted) set({ id: crypto.randomUUID(), blob });
-    });
+  function add(blob: Blob) {
+    if (active.current || disabled) return;
+    fail(undefined);
+    if (!blob.size || blob.size > 8388608) return fail("chat.media.size");
+    prepared.current = null;
+    set({ id: crypto.randomUUID(), blob });
+  }
   const record = async () => {
     if (active.current || disabled) return;
     if (micRequest.current || rec.current) return;
@@ -162,8 +168,27 @@ export function useMediaComposer(
 
   const send = () => {
     if (!item) return;
-    void work("send", async (signal) => {
-      await transfer({ c, token, id: item.id, reply }, item.blob, signal, setProgress);
+    void work("check", async (signal) => {
+      const address = { c, token, id: item.id, reply };
+      if (!prepared.current) {
+        await available(address, signal);
+        signal.throwIfAborted();
+        stage("prepare");
+        const bytes = await prepare(item.blob, signal);
+        signal.throwIfAborted();
+        prepared.current = bytes;
+      }
+      stage("send");
+      await transfer(
+        address,
+        prepared.current,
+        signal,
+        (v) => {
+          if (!signal.aborted) setProgress(v);
+        },
+        caption.trim(),
+      );
+      if (!signal.aborted) prepared.current = null;
       if (signal.aborted) return;
       set(undefined);
       refresh();
@@ -187,7 +212,11 @@ export function useMediaComposer(
     preview: !menuOpen && (item || recording || busy || failed) && (
       <div className="flex min-w-0 items-start gap-1 pb-2">
         <div className="min-w-0 flex-1 space-y-1">
-          {item && <Preview blob={item.blob} />}
+          {item && (
+            <div className="[&_img]:max-h-28 [&_video]:max-h-24">
+              <Preview blob={item.blob} />
+            </div>
+          )}
           {recording && (
             <span role="status" className="inline-flex min-h-10 items-center gap-2 text-sm">
               <Mic className="size-4 text-destructive" />
@@ -196,7 +225,33 @@ export function useMediaComposer(
           )}
           {busy && (
             <div role="status" className="text-xs leading-relaxed text-muted-foreground">
-              {phase === "send" && <Clock3 aria-hidden className="mr-1 inline size-4" />}
+              <svg aria-hidden viewBox="0 0 24 24" className="mr-2 inline size-6 text-primary">
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  fill="none"
+                  opacity=".2"
+                />
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  fill="none"
+                  pathLength="100"
+                  className={
+                    progress === undefined || progress === 100
+                      ? "origin-center motion-safe:animate-spin"
+                      : "-rotate-90 origin-center"
+                  }
+                  strokeDasharray={`${progress === undefined || progress === 100 ? 30 : progress} 100`}
+                />
+              </svg>
               {phase === "prepare"
                 ? t("chat.media.preparing")
                 : progress === undefined
@@ -206,7 +261,7 @@ export function useMediaComposer(
                     : t("chat.media.uploading") + " " + progress + "%"}
               <progress
                 aria-label={t("chat.media.uploading")}
-                className="block h-1.5 w-full accent-primary"
+                className="sr-only"
                 max={100}
                 value={progress === 100 ? undefined : progress}
               />
@@ -231,7 +286,14 @@ export function useMediaComposer(
           variant="ghost"
           size="icon"
           className="shrink-0"
-          onClick={cancel}
+          onClick={() => {
+            if (!item || !busy) return cancel();
+            active.current?.abort();
+            active.current = null;
+            stage(undefined);
+            setProgress(undefined);
+            fail("chat.media.cancelled");
+          }}
           aria-label={t(busy || recording || !item ? "common.cancel" : "chat.remove_attachment")}
         >
           <X />
@@ -246,46 +308,55 @@ export function useMediaComposer(
           type="file"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) void add(file);
+            if (file) add(file);
+            e.target.value = "";
           }}
         />
         <DropdownMenu
           onOpenChange={(open) => {
             openMenu(open);
-            allow(false);
-            if (open)
-              void work("check", async (signal) => {
-                await probe(signal);
-                if (!signal.aborted) allow(true);
+            background.current?.abort();
+            warn(undefined);
+            if (open) {
+              const ctrl = new AbortController();
+              background.current = ctrl;
+              void probe(ctrl.signal).catch((e) => {
+                if (!ctrl.signal.aborted) warn(issue(e));
               });
+            }
           }}
         >
           <DropdownMenuTrigger
             type="button"
-            disabled={disabled || !!item || recording || (busy && phase !== "check")}
+            disabled={disabled || !!item || recording || busy}
             className="grid size-11 shrink-0 place-items-center rounded-full text-primary"
             aria-label={t("chat.ui_attach")}
           >
             <Plus />
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="max-w-[min(19rem,86vw)]">
-            {!ready && <p className="p-2 text-sm">{t(failed ?? "chat.media.checking")}</p>}
+          <DropdownMenuContent
+            align="start"
+            side="top"
+            sideOffset={8}
+            className="min-w-40 max-w-[min(19rem,86vw)] rounded-2xl border-hairline bg-card p-1.5 shadow-md"
+          >
             <DropdownMenuItem
-              disabled={!ready}
-              className="min-h-11"
+              className="min-h-11 gap-3 rounded-xl px-3 text-sm [&_svg]:text-primary"
               onSelect={() => choose("image/jpeg,image/png,image/webp")}
             >
               <Image />
               {t("chat.ui_photo")}
             </DropdownMenuItem>
             <DropdownMenuItem
-              disabled={!ready}
-              className="min-h-11"
+              className="min-h-11 gap-3 rounded-xl px-3 text-sm [&_svg]:text-primary"
               onSelect={() => choose("video/mp4,video/webm")}
             >
               <Video />
               {t("chat.ui_video")} · 20s
             </DropdownMenuItem>
+            {warning && (
+              <p className="max-w-56 px-2 py-1 text-xs text-muted-foreground">{t(warning)}</p>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </>

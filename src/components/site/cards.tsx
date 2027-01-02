@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ShoppingIcon } from "./shopping-icon";
 import { useQuery } from "@tanstack/react-query";
@@ -19,8 +19,9 @@ export function useTownshipName() {
 }
 
 export function useAddToCart() {
-  const app = useApp();
+  const app = useApp();const navigate=useNavigate();
   const add = (p: Product, qty = 1) => {
+    if(p.has_choices){void navigate({to:"/p/$id",params:{id:p.id},search:{}});return}
     const line = {
       productId: p.id,
       shopId: p.shop_id,
@@ -54,7 +55,7 @@ export function ProductCard({
   return (
     <article
       aria-label={hideShop ? p.name : `${p.name} · ${p.shops.name}`}
-      className="product-card relative isolate flex h-full min-w-0 flex-col rounded-2xl border border-hairline bg-card p-1.5 transition-colors hover:border-primary/30 sm:p-2"
+      className="product-card @container relative isolate flex h-full min-w-0 flex-col rounded-2xl border border-hairline bg-card p-1.5 transition-colors hover:border-primary/30 sm:p-2"
     >
       {!hideShop && (
         <Link
@@ -78,8 +79,11 @@ export function ProductCard({
         {(out || off > 0) && (
           <span className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-3rem)] flex-col items-start gap-1">
             {out && (
-              <span className="max-w-full truncate rounded-full border border-hairline bg-card px-2 py-0.5 text-xs font-semibold leading-relaxed text-muted-foreground">
-                {t("product.out_of_stock")}
+              <span
+                title={t("product.out_of_stock")}
+                className="max-w-full rounded-full border border-hairline bg-card px-1.5 py-0.5 text-center text-xs font-semibold leading-6 text-muted-foreground"
+              >
+                {t("product.sold_out")}
               </span>
             )}
             {off > 0 && (
@@ -99,7 +103,7 @@ export function ProductCard({
         >
           {p.name}
         </Link>
-        <p className="flex min-w-0 mb-2 mt-1.5 flex-wrap items-baseline gap-x-1.5 wrap-anywhere leading-relaxed">
+        <p className="mb-2 mt-1.5 flex min-w-0 flex-col items-baseline gap-x-1.5 leading-relaxed wrap-anywhere @[12rem]:flex-row @[12rem]:flex-wrap">
           <span className="min-w-0 text-base font-bold tabular-nums text-price sm:text-lg">
             {price}
           </span>

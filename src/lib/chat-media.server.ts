@@ -92,7 +92,7 @@ async function bounded(req: Request) {
   }
 }
 // Only a server-configured executable, fixed demuxers and pipes. No URLs or user filenames.
-async function normalize(bytes: Buffer, mime: string, signal: AbortSignal) {
+async function normalize(bytes: Buffer, mime: string, signal: AbortSignal, poster = false) {
   const ff = process.env["CHAT_FFMPEG"];
   if (!ff || !process.getBuiltinModule) throw new Failure(503, "paused");
   if (!validInput(mime, bytes)) throw new Failure(400, "format");
@@ -100,7 +100,7 @@ async function normalize(bytes: Buffer, mime: string, signal: AbortSignal) {
   // A phone MP4 may put moov after mdat. FFmpeg’s temporary seek cache
   // is limited to the validated 8 MiB pipe; no URL or local file protocol.
   const seekable = mime.endsWith("/mp4");
-  const photo = mime.startsWith("image/"),
+  const photo = poster || mime.startsWith("image/"),
     voice = mime.startsWith("audio/");
   const kind = photo ? "image/jpeg" : voice ? "audio/mp4" : "video/mp4";
   const encode = photo
@@ -110,7 +110,9 @@ async function normalize(bytes: Buffer, mime: string, signal: AbortSignal) {
         "-frames:v",
         "1",
         "-vf",
-        "scale='min(1440,iw)':'min(1440,ih)':force_original_aspect_ratio=decrease",
+        poster
+          ? "scale='min(320,iw)':'min(320,ih)':force_original_aspect_ratio=decrease"
+          : "scale='min(1440,iw)':'min(1440,ih)':force_original_aspect_ratio=decrease",
         "-c:v",
         "mjpeg",
         "-q:v",
@@ -150,12 +152,13 @@ async function normalize(bytes: Buffer, mime: string, signal: AbortSignal) {
         "-f",
         "mp4",
       ];
+  let seconds = 0;
   const out = await new Promise<Buffer>((resolve, reject) => {
     const child = spawn(
       ff,
       [
         "-v",
-        "error",
+        poster ? "info" : "error",
         "-nostdin",
         "-progress",
         "pipe:2",
@@ -193,13 +196,20 @@ async function normalize(bytes: Buffer, mime: string, signal: AbortSignal) {
       child.kill("SIGKILL");
     };
     signal.addEventListener("abort", cancel, { once: true });
-    const timer = setTimeout(() => {
-      timeout = true;
-      cancel();
-    }, 20000);
+    const timer = setTimeout(
+      () => {
+        timeout = true;
+        cancel();
+      },
+      poster ? 3000 : 20000,
+    );
     child.stderr.on("data", (buf: Buffer) => {
       const rows = (partial + buf.toString()).split("\n");
-      partial = rows.pop()!.slice(-80);
+      partial = rows.pop()!.slice(-160);
+      if (poster) {
+        const match = /Duration: 00:00:(\d+\.\d+)/.exec(rows.join("\n"));
+        if (match) seconds = Number(match[1]);
+      }
       for (const line of rows)
         if (line.startsWith("out_time_us="))
           duration = Math.max(duration, Number(line.slice(12)) || 0);
@@ -225,7 +235,7 @@ async function normalize(bytes: Buffer, mime: string, signal: AbortSignal) {
     });
     child.stdin.end(bytes);
   });
-  return { kind, content: out };
+  return { kind, content: out, seconds };
 }
 
 const hash = async (data: Buffer) =>
@@ -280,6 +290,18 @@ async function storeMedia(
         );
         if (signal.aborted) throw Error();
         if ((await call("commit", { token })) !== true) throw Error();
+        // Reuse the already verified bytes. A derivative failure must never
+        // turn an accepted message into a failed send.
+        if (kind !== "audio/mp4" && !rendering && !busy) {
+          rendering = true;
+          try {
+            await makePoster("v1/" + token + ":" + sha, content, kind, signal);
+          } catch {
+            // A cold read can regenerate it.
+          } finally {
+            rendering = false;
+          }
+        }
       } catch (e) {
         // Never compensate a private R2 ticket through Supabase Storage.
         // Retain the reservation for safe retry or manual reconciliation.
@@ -390,6 +412,56 @@ function warnLimits(warnings: string[]) {
     console.warn("Private chat media above 80%:", label);
   }
 }
+// Process-local, immutable derivatives only. Never cache membership or URLs.
+// Even a hit requires a fresh "read" and a prepaid R2 relay allowance.
+type Poster = { jpeg: Uint8Array; seconds: number; expires: number };
+const posters = new Map<string, Poster>();
+let rendering = false;
+async function makePoster(key: string, bytes: Buffer, mime: string, signal: AbortSignal) {
+  const { content, seconds } = await normalize(bytes, mime, signal, true);
+  const jpeg = mime === "image/jpeg" && content.length >= bytes.length ? bytes : content;
+  if (jpeg.length > bytes.length || jpeg.length > 65536) throw new Failure(422, "processing");
+  const cached = { jpeg: new Uint8Array(jpeg), seconds, expires: Date.now() + 300000 };
+  if (posters.size >= 64) posters.delete(posters.keys().next().value!);
+  posters.set(key, cached);
+  const expiry = cached.expires;
+  setTimeout(() => {
+    if (posters.get(key)?.expires === expiry) posters.delete(key);
+  }, 300000).unref?.();
+  return cached;
+}
+async function preview(file: FileInfo, call: Call, signal: AbortSignal) {
+  if (!["image/jpeg", "video/mp4"].includes(file.type)) return reject(415, "format");
+  const key = file.key + ":" + file.sha;
+  let cached = posters.get(key);
+  if (cached && cached.expires > Date.now()) {
+    if (file.provider === "r2")
+      await call("fetch", {
+        token: z.string().uuid().parse(file.key.slice(3)),
+        byte_count: cached.jpeg.length,
+      });
+  } else {
+    if (rendering || busy) return reject(429, "busy");
+    rendering = true;
+    try {
+      const original = await deliver(file, null, call, signal);
+      if (!original.ok) return original;
+      const bytes = Buffer.from(await original.arrayBuffer());
+      signal.throwIfAborted();
+      cached = await makePoster(key, bytes, file.type, signal);
+    } finally {
+      rendering = false;
+    }
+  }
+  return new Response(new Uint8Array(cached.jpeg), {
+    headers: {
+      ...headers,
+      "Content-Type": "image/jpeg",
+      "X-Media-Seconds": String(cached.seconds),
+    },
+  });
+}
+
 export async function mediaRequest(req: Request) {
   const auth = req.headers.get("authorization");
   const id = z.string().uuid();
@@ -415,6 +487,7 @@ export async function mediaRequest(req: Request) {
     const writes = process.env["CHAT_MEDIA_WRITES"] ?? "supabase";
     const mixed = process.env["CHAT_R2_READS"] === "1";
     const r2 = writes === "r2";
+    let caption = "";
     async function call(
       op: string,
       extra: Record<string, unknown> = {},
@@ -424,12 +497,19 @@ export async function mediaRequest(req: Request) {
       const transfer = op === "check" || op === "commit";
       const r = (await within(
         supabaseAdmin.rpc(
-          (route ? "chat_r2_v1" : transfer ? "chat_transfer_v1" : "chat_media_v1") as never,
+          (op === "commit" && caption
+            ? "chat_caption_v1"
+            : route
+              ? "chat_r2_v1"
+              : transfer
+                ? "chat_transfer_v1"
+                : "chat_media_v1") as never,
           {
             actor_id: user!.id,
             c,
             m,
             op,
+            ...(op === "commit" && caption ? { caption, use_r2: r2 } : {}),
             ...(transfer || (route && op === "reserve") ? { target } : {}),
             ...extra,
           } as never,
@@ -471,6 +551,8 @@ export async function mediaRequest(req: Request) {
       return r.data;
     }
     const probe = req.method === "GET" && req.headers.get("x-media-check") === "1";
+    if (req.method === "GET" && !probe && req.headers.get("x-media-preview") === "1")
+      return await preview((await call("read")) as FileInfo, call, req.signal);
     if (req.method === "GET" && !probe)
       return await deliver(
         (await call("read")) as FileInfo,
@@ -501,7 +583,21 @@ export async function mediaRequest(req: Request) {
     if (attempts.has(user.id) || busy) return reject(429, "busy");
     if (probe) return new Response(null, { status: 204, headers });
     attempts.set(user.id, now + 3500);
-    const data = await bounded(req);
+    const payload = await bounded(req);
+    const prefix = Number(req.headers.get("x-caption-bytes") ?? 0);
+    if (!Number.isInteger(prefix) || prefix < 0 || prefix > 7600 || prefix >= payload.length)
+      return reject(400, "format");
+    if (prefix) {
+      try {
+        caption = new TextDecoder("utf-8", { fatal: true })
+          .decode(payload.subarray(0, prefix))
+          .trim();
+      } catch {
+        return reject(400, "format");
+      }
+      if (!caption || caption.length > 1900 || caption.includes("\0")) return reject(400, "format");
+    }
+    const data = payload.subarray(prefix);
     if (req.signal.aborted) return reject(409, "cancelled");
     if (busy) return reject(429, "busy");
     busy = true;
@@ -512,9 +608,20 @@ export async function mediaRequest(req: Request) {
       busy = false;
     }
     if (req.signal.aborted) return reject(409, "cancelled");
-    return await storeMedia(call, file, await hash(data), req.signal, r2);
+    return await storeMedia(call, file, await hash(payload), req.signal, r2);
   } catch (e) {
     if (e instanceof Failure) return reject(e.status, e.reason);
     return reject(503, "network");
+  }
+}
+
+/** Share the single encoder slot, never the chat bucket or quota. */
+export async function evidenceJpeg(input: Buffer, signal: AbortSignal) {
+  if (busy || rendering || signal.aborted) throw Error("busy");
+  busy = true;
+  try {
+    return (await normalize(input, "image/jpeg", signal)).content;
+  } finally {
+    busy = false;
   }
 }

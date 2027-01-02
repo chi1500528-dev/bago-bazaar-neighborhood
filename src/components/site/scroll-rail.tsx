@@ -8,7 +8,9 @@ export function ScrollRail({
   children,
   className,
   restorationId,
+  selectedKey,
 }: {
+  selectedKey?: string | undefined;
   restorationId?: string;
   children: ReactNode;
   className?: string;
@@ -34,6 +36,28 @@ export function ScrollRail({
       track.removeEventListener("scroll", update);
     };
   }, [children]);
+  // Only move the rail, never the document. Keep the user's own swipes until
+  // the selection or available space changes.
+  useEffect(() => {
+    const track = ref.current;
+    if (!track || !selectedKey) return;
+    const selected = track.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!selected) return;
+    const reveal = () => {
+      const rail = track.getBoundingClientRect();
+      const pill = selected.getBoundingClientRect();
+      const inset = Math.min(28, Math.max(0, (rail.width - pill.width) / 2));
+      if (pill.left < rail.left + inset) track.scrollLeft += pill.left - rail.left - inset;
+      else if (pill.right > rail.right - inset) track.scrollLeft += pill.right - rail.right + inset;
+    };
+    reveal();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(track);
+    for (const child of track.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [selectedKey]);
+
   const move = (direction: number) => {
     const track = ref.current;
     if (!track) return;
@@ -88,6 +112,8 @@ export function ScrollRail({
         aria-label={t("carousel.next")}
         className={cn(
           "storefront-scroll flex min-w-0 max-w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-ring",
+          selectedKey && edges.previous && "mask-l-from-[calc(100%-1rem)]",
+          selectedKey && edges.next && "mask-r-from-[calc(100%-1rem)]",
           className,
         )}
       >

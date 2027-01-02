@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { QtyStepper } from "@/components/site/qty-stepper";
 import { ShoppingIcon } from "@/components/site/shopping-icon";
 
+import {baseId} from "@/lib/domain/product-choices";
 export const Route = createFileRoute("/cart")({
   head: () => ({
     meta: [
@@ -137,7 +138,7 @@ function ShopCart({ shopId, cart }: { shopId: string; cart: CartLine[] }) {
           >
             <Link
               to="/p/$id"
-              params={{ id: l.productId }}
+              params={{ id: baseId(l.productId) }}
               tabIndex={-1}
               aria-hidden
               className="row-span-2 desk:row-span-1"
@@ -151,7 +152,7 @@ function ShopCart({ shopId, cart }: { shopId: string; cart: CartLine[] }) {
             <div className="col-span-2 min-w-0 desk:col-span-1">
               <Link
                 to="/p/$id"
-                params={{ id: l.productId }}
+                params={{ id: baseId(l.productId) }}
                 title={l.name}
                 className="block truncate text-sm font-medium hover:text-primary"
               >

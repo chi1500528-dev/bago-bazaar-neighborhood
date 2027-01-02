@@ -88,7 +88,12 @@ export function ProductBrowser({
   const sortSelect = (
     <Choice
       aria-label={t("filter.sort")}
-      className={cn(control, !shopView && "max-w-56")}
+      className={cn(
+        control,
+        shopView
+          ? "h-auto gap-1 px-2 py-1 text-left [&>span]:line-clamp-none [&>span]:whitespace-normal [&>span]:text-balance [&>span]:leading-5 [&>span:lang(my)]:leading-7"
+          : "max-w-56",
+      )}
       value={sort}
       onValueChange={(v) => setSort(v as CatalogSort)}
     >
@@ -140,7 +145,7 @@ export function ProductBrowser({
       <div className="min-w-0">
         {shopView ? (
           <div className="sticky-controls mb-2 space-y-2">
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,6.5rem)] gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,13rem)]">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_7.5rem] items-center gap-1.5 sm:gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,13rem)]">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -150,10 +155,10 @@ export function ProductBrowser({
               >
                 <Search
                   aria-hidden
-                  className="absolute left-3 top-3 size-5 text-muted-foreground"
+                  className="absolute left-2 top-3.5 size-4 text-muted-foreground min-[360px]:left-3 min-[360px]:top-3 min-[360px]:size-5"
                 />
                 <input
-                  className={`${control} pl-10 pr-3 md:pr-12`}
+                  className={cn(control, "pl-7 pr-1 min-[360px]:pl-10 min-[360px]:pr-3 md:pr-12")}
                   type="search"
                   aria-label={t("catalog.shop_search")}
                   placeholder={t("catalog.shop_search")}
@@ -180,11 +185,18 @@ export function ProductBrowser({
                   <Button
                     variant="outline"
                     aria-label={t("filter.title")}
-                    className="min-h-11 min-w-0 px-3"
+                    className="relative min-h-11 min-w-11 px-2 sm:px-3"
                   >
                     <SlidersHorizontal className="size-4" />
                     <span className="hidden sm:inline">{t("filter.title")}</span>
-                    {filterCount}
+                    {active.length > 0 && (
+                      <>
+                        <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-gold text-xs text-gold-foreground min-[360px]:hidden">
+                          {active.length}
+                        </span>
+                        <span className="hidden min-[360px]:inline">{filterCount}</span>
+                      </>
+                    )}
                   </Button>
                 }
               />

@@ -20,6 +20,7 @@ import {
 import { selectCategory } from "@/lib/domain/category-select";
 import { EmptyState, ErrorBox } from "@/components/site/bits";
 import { CategoryArtwork } from "@/components/site/artwork";
+import { CategoryLabel } from "@/components/site/category-label";
 import { CategoryTurn } from "@/components/site/category-turn";
 import { CatalogLoading } from "@/components/site/catalog-loading";
 import { ProductCard, useAddToCart } from "@/components/site/cards";
@@ -92,7 +93,7 @@ function useCategories() {
 }
 
 const cardClass =
-  "flex min-h-14 min-w-0 items-center gap-2 rounded-2xl border bg-card p-1.5 pr-2.5 text-left text-xs font-semibold leading-snug text-heading transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-ring sm:text-sm";
+  "flex min-h-14 min-w-0 items-center gap-1 rounded-2xl border bg-card p-1 min-[360px]:gap-2 min-[360px]:p-1.5 min-[360px]:pr-2.5 text-left text-xs font-semibold leading-snug text-heading transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-ring sm:text-sm";
 const discClass =
   "grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary-soft text-primary";
 
@@ -197,7 +198,7 @@ function Directory({ all, words }: { all: Category[]; words: string }) {
                   className={cn(cardClass, "h-full border-hairline")}
                 >
                   <CategoryImage category={c} motion={motion} />
-                  <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">{name}</span>
+                  <CategoryLabel name={name} />
                 </Link>
               </li>
             );
@@ -276,10 +277,10 @@ function Detail({
       (name) => (
         <>
           {image(category, category ? category.id === sub?.id : !sub, "size-12")}
-          <span className="block w-full truncate">{name}</span>
+          <CategoryLabel name={name} />
         </>
       ),
-      "flex w-[4.5rem] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl py-1 text-center text-xs font-semibold leading-relaxed text-heading focus-visible:outline-2 focus-visible:outline-ring data-[on=true]:text-primary desk:w-24 desk:text-xs",
+      "flex w-[5.75rem] shrink-0 snap-start flex-col items-center gap-1 rounded-xl py-1 text-center text-xs font-semibold leading-relaxed text-heading focus-visible:outline-2 focus-visible:outline-ring data-[on=true]:text-primary desk:w-24 desk:text-xs",
     );
   const card = (category?: Category) =>
     option(
@@ -287,7 +288,7 @@ function Detail({
       (name) => (
         <>
           <CategoryImage category={category ?? main} motion={motion} />
-          <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">{name}</span>
+          <CategoryLabel name={name} />
         </>
       ),
       cn(

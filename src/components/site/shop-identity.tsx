@@ -26,6 +26,7 @@ export function ShopIdentity({
   township,
   count,
   heading = false,
+  listing = false,
 }: {
   shop: { offers_delivery: boolean; offers_pickup: boolean };
   name: string;
@@ -34,14 +35,15 @@ export function ShopIdentity({
   township?: string;
   count?: number | undefined;
   heading?: boolean;
+  listing?: boolean;
 }) {
   const { t, pick } = useApp();
   const cats = useQuery(categoriesQuery);
   const c = cats.data?.find((x) => x.id === categoryId);
   const Title = heading ? "h1" : "h2";
   return (
-    <div className="min-w-0">
-      <div className="flex min-w-0 items-center gap-2.5">
+    <div className={listing ? "flex h-full min-w-0 flex-col justify-between" : "min-w-0"}>
+      <div className={`flex min-w-0 gap-2.5 ${listing ? "items-start" : "items-center"}`}>
         <ShopAvatar path={logo} large={heading} />
         <div className="min-w-0 flex-1">
           <Title

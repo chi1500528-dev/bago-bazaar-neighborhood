@@ -404,7 +404,14 @@ export function WorkspaceSwitcher({
 }
 
 /** My Shop and Admin show their own tools only: no search, wishlist or cart. */
-export function WorkspaceHeader({ workspace,staffSlug }: { workspace: "shop" | "admin" | "pending" | "staff";staffSlug?:string }) {
+export function WorkspaceHeader({ workspace, staffSlug, onStaffHome }: {
+  workspace: "shop" | "admin" | "pending" | "staff";
+  staffSlug?: string;
+  onStaffHome?: () => void;
+}) {
+  const home = workspace === "staff"
+    ? staffSlug ? { slug: staffSlug, onHome: onStaffHome } : "/staff/choose"
+    : workspace === "admin" ? "/admin" : workspace === "shop" ? "/merchant" : "/";
   return (
     <header
       className="site-header sticky top-0 z-40 border-b border-border/70 bg-surface print:hidden"
@@ -412,9 +419,7 @@ export function WorkspaceHeader({ workspace,staffSlug }: { workspace: "shop" | "
     >
       <div className="container-page flex h-16 min-w-0 items-center gap-2 sm:gap-3">
         <div className="min-w-0 flex-1 sm:flex-none sm:shrink-0">
-          <Logo
-            home={workspace === "admin" ? "/admin" : workspace === "shop" ? "/merchant" : "/"}
-          />
+          <Logo home={home} />
         </div>
         <nav className="ml-auto flex shrink-0 items-center gap-1">
           {workspace === "staff" && staffSlug ? <WorkspaceSwitcher active="staff" staffSlug={staffSlug}/> : workspace !== "pending" && workspace !== "staff" && <WorkspaceSwitcher active={workspace} />}
@@ -641,7 +646,14 @@ export function BottomNav() {
           </span>
         )}
       </span>
-      <span className="max-w-full truncate leading-relaxed">{label}</span>
+      <span className="whitespace-nowrap leading-7">
+        {icon === "categories" ? (
+          <>
+            <span className="min-[360px]:hidden">{t("nav.categories_compact")}</span>
+            <span className="hidden min-[360px]:inline">{label}</span>
+          </>
+        ) : label}
+      </span>
     </>
   );
   const current = (on: boolean) => (on ? ("page" as const) : undefined);
@@ -708,7 +720,7 @@ export function Footer() {
   const link = "hover:text-gold";
   return (
     <footer className="relative z-10 mt-5 hidden bg-forest text-forest-foreground desk:block">
-      <div className="container-page grid grid-cols-[1.4fr_1fr_1fr] items-center gap-6 py-4">
+      <div className="container-page grid grid-cols-3 items-center gap-6 py-4">
         <div className="space-y-1.5">
           <Logo onDark />
           <p className="max-w-md text-sm leading-relaxed text-forest-foreground/85">
@@ -732,7 +744,7 @@ export function Footer() {
             </Link>
           </li>
         </ul>
-        <ul className="space-y-1 text-right text-sm leading-relaxed">
+        <ul className="space-y-1 text-center text-sm leading-relaxed">
           <li>
             <Link to="/terms" className={link}>
               {t("footer.terms")}

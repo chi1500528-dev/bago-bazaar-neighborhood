@@ -26,10 +26,16 @@ export function escapeExitsFullscreen(full: boolean, nestedModalOpen: boolean) {
   return full && !nestedModalOpen;
 }
 
+import { lineKey, type Selection } from "@/lib/domain/product-choices";
 export type CheckoutPayload = {
   extras?: Extras;
   shopId: string;
-  items: { product_id: string; quantity: number }[];
+  items: {
+    product_id: string;
+    quantity: number;
+    selection?: Selection;
+    expected_unit_price?: number;
+  }[];
   payment: PayMethod;
   cash: number | null;
   expectedTotal: number;
@@ -85,7 +91,8 @@ export function decodePosRecovery(raw: string, accountId: string, shopId: string
         line.quantity <= 0 ||
         !Number.isSafeInteger(line.stock) ||
         line.stock < 0 ||
-        payload.items[i]?.product_id !== line.productId ||
+        !payload.items[i] ||
+        lineKey(payload.items[i]!.product_id, payload.items[i]!.selection) !== line.productId ||
         payload.items[i]?.quantity !== line.quantity,
     ) ||
     lines.reduce((total, line) => total + line.unitPrice * line.quantity, 0) !==

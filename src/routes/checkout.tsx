@@ -1,3 +1,4 @@
+import {MethodPicker,type Method} from "@/components/site/manual-payments"
 import { Choice } from "@/components/ui/choice";
 import { GuestCheckout, useGuestMode } from "@/components/site/guest-order";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -20,11 +21,11 @@ import {
   orderRecoveryKey,
   orderRecoveryPrefix,
   orderRejection,
-  paymentAvailable,
+
   parseOrderIntent,
   quoteCheckout,
   type OrderIntent,
-  type PaymentChoice,
+
 } from "@/lib/domain/checkout";
 import { townshipsQuery, useCartShop } from "@/lib/queries";
 import { addressesQueryKey, addressesTable, fetchAddresses, type Address } from "@/lib/addresses";
@@ -40,7 +41,7 @@ import {
   ItemsCard,
   MethodSwitch,
   PayableTotal,
-  PaymentCards,
+
   TotalsCard,
 } from "@/components/site/checkout-section";
 import { addressTypeLabel } from "@/lib/domain/address";
@@ -119,16 +120,18 @@ function sameCartItems(a: CartLine[], b: CartLine[]) {
 async function fetchQuote(cart: CartLine[], shopId: string) {
   const { data, error } = await supabase
     .from("products")
-    .select("id,shop_id,price,sale_price,stock,is_active")
+    .select("id,shop_id,price,sale_price,stock,is_active,has_choices")
     .eq("shop_id", shopId)
     .in(
       "id",
-      cart.map((item) => item.productId),
+      cart.map((item) => baseId(item.productId)),
     );
   if (error || !data) throw error ?? new Error("Missing product quote");
-  return quoteCheckout(cart, data, shopId);
+  return quoteCheckout(cart, await quoteChoices(cart,data), shopId);
 }
 
+import {baseId,itemFor} from "@/lib/domain/product-choices";
+import {quoteChoices} from "@/lib/product-choices"
 function Checkout() {
   const { session, cart } = useApp();
   const accountId = session?.user.id;
@@ -203,7 +206,7 @@ function CheckoutForAccount({
   const [revised, setRevised] = useState<CartLine[] | null>(null);
   const [saveAddr, setSaveAddr] = useState(false);
   // Shown choice only: nothing about it is sent, and anything but COD blocks placing the order.
-  const [pay, setPay] = useState<PaymentChoice>("cod");
+  const [pay, setPay] = useState<Method|null>(null);
   const [addrId, setAddrId] = useState<string | null>(null);
   const addrs = useQuery({
     queryKey: addressesQueryKey(session?.user.id),
@@ -311,7 +314,7 @@ function CheckoutForAccount({
           if (mounted.current) toast.error(t("err.generic"));
         }
       } else {
-        toast.error(t(errorKey(rejection)));
+        toast.error(t(rejection === "MEDIA_FULL" ? "checkout.transfer_full" : errorKey(rejection)));
       }
       return;
     }
@@ -391,8 +394,9 @@ function CheckoutForAccount({
           defaultAddress: addrs.isSuccess && !addrs.data?.length,
           payload: {
             p_shop_id: s.id,
-            p_items: fresh.lines.map((line) => ({
-              product_id: line.productId,
+            p_items: fresh.lines.map((line,index) => ({
+              ...(index===0&&pay?{payment:{...pay,amount:totals.total}}:{}),
+              ...itemFor(line.productId),
               quantity: line.quantity,
               expected_unit_price: line.unitPrice,
             })),
@@ -427,7 +431,7 @@ function CheckoutForAccount({
   };
 
   const submit = () => {
-    if (submitting.current || !s || recovery || !paymentAvailable(pay)) return;
+    if (submitting.current || !s || recovery) return;
     const e: { name?: string; phone?: string; address?: string; township?: string } = {};
     if (!form.name.trim()) e.name = t("checkout.required");
     if (!/^[0-9+\-\s]{6,20}$/.test(form.phone.trim())) e.phone = t("checkout.phone_invalid");
@@ -512,7 +516,7 @@ function CheckoutForAccount({
 
   const delivery = method === "delivery";
   const units = cartCounts(displayLines).units;
-  const blocked = busy || !method || !paymentAvailable(pay);
+  const blocked = busy || !method;
   const place = (className: string) => (
     <Button className={className} disabled={blocked} onClick={submit}>
       <span className="min-w-0 whitespace-normal wrap-anywhere leading-relaxed">{busy ? t("checkout.placing") : placeLabel}</span>
@@ -647,7 +651,7 @@ function CheckoutForAccount({
             )}
           </div>
         </CheckoutCard>
-        <PaymentCards value={pay} onChange={setPay} pickup={method === "pickup"} />
+        <MethodPicker shopId={s.id} method={pay} onChange={setPay} pickup={method === "pickup"} />
         <CheckoutCard title={t("checkout.note")} aside={t("common.optional")}>
           <Label htmlFor="note" className="sr-only">
             {`${t("checkout.note")} ${t("common.optional")}`}

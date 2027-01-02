@@ -106,14 +106,18 @@ it.skipIf(!ff).each([
     upload.mockResolvedValue({ error: null });
     const headers = req().headers;
     headers.set("content-type", mime);
+    const caption = Buffer.from("စာတန်း");
+    headers.set("x-caption-bytes", String(caption.length));
     const response = await mediaRequest(
       new Request("http://localhost/api/chat-media", {
         method: "POST",
         headers,
-        body: new Uint8Array(bytes),
+        body: new Uint8Array(Buffer.concat([caption, bytes])),
       }),
     );
     expect(response.status).toBe(201);
+    expect(rpc.mock.calls.at(-1)![0]).toBe("chat_caption_v1");
+    expect(rpc.mock.calls.at(-1)![1]).toMatchObject({ caption: "စာတန်း", use_r2: false });
     expect(rpc.mock.calls.at(-1)![1].op).toBe("commit");
     const payload = rpc.mock.calls.at(-2)![1];
     expect(payload.op).toBe("reserve");

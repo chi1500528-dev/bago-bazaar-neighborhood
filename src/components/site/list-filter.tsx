@@ -67,7 +67,7 @@ export function ListFilter({
           (wide ? "catalog-filter-dialog" : "rounded-t-2xl")
         }
       >
-        <SheetTitle className="px-5 pt-4">{label ?? t("filter.title")}</SheetTitle>
+        <SheetTitle className="flex min-h-14 items-center pl-5 pr-14 pt-1 leading-relaxed wrap-anywhere">{label ?? t("filter.title")}</SheetTitle>
         <div
           role="group"
           aria-label={label ?? t("filter.title")}

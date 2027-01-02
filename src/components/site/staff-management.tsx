@@ -1,3 +1,4 @@
+import {ReviewGrant} from "./manual-payments"
 import { useState, useEffect, type FormEvent } from "react";
 import { UserPlus, UserCheck, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -118,6 +119,7 @@ export function StaffManagement({ shop }: { shop: string }) {
             </span>
           </div>
           <div className="grid gap-x-6 divide-y border-y">
+            {m.active&&m.orders&&<ReviewGrant id={shop} member={m.id}/>}
             {permissionGroups.map((group) => (
               <div key={group[0]}>
                 {group.map((k, i) => (

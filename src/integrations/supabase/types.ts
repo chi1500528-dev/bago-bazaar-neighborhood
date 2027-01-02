@@ -671,6 +671,8 @@ export type Database = {
       }
       products: {
         Row: {
+          has_choices: boolean
+          has_variants: boolean
           barcode: string | null
           category_id: string | null
           created_at: string

@@ -5,6 +5,7 @@ import { translate } from "@/lib/i18n/dict";
 
 const fixture = vi.hoisted(() => ({
   checkout: vi.fn(),
+  rpc: vi.fn(),
   from: vi.fn(),
   inView: null as string | null,
 }));
@@ -20,6 +21,7 @@ vi.mock("@/lib/app-state", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: fixture.from,
+    rpc: fixture.rpc,
     auth: {
       getSession: async () => ({
         data: { session: { user: { id: "cashier-a" }, access_token: "token" } },
@@ -59,6 +61,7 @@ const product = {
 const lookups: { shop: string; barcode?: string; sku?: string }[] = [];
 
 beforeEach(() => {
+  fixture.rpc.mockReset().mockResolvedValue({data:null,error:null});
   fixture.inView = null;
   lookups.length = 0;
   Object.defineProperty(navigator, "mediaDevices", {
@@ -71,6 +74,7 @@ beforeEach(() => {
     select: () => ({
       eq: (_column: string, shop: string) => ({
         eq: (_c: string, barcode: string) => ({
+          data: _c==="id" ? [{...product,has_choices:true}]:[],error:null,
           order: () => ({
             limit: async () => {
               lookups.push({ shop, barcode });
@@ -136,6 +140,19 @@ describe("POS camera scanning", () => {
     await waitFor(() => expect(screen.getAllByText(/2 items/).length).toBeGreaterThan(0));
     expect(fixture.checkout).not.toHaveBeenCalled();
   });
+
+  it("resolves a variant barcode within the current shop before adding the configured line",async()=>{
+    fixture.inView="VSCAN"
+    fixture.rpc.mockResolvedValueOnce({data:{product:product.id,variant:"blue"},error:null})
+      .mockResolvedValueOnce({data:{revision:1,version:1,groups:[],addons:[],variants:[{id:"blue",attrs:{Color:"Blue"},stock:2,price:9500}]},error:null})
+    mount()
+    fireEvent.click(screen.getByRole("button",{name:en("scan.button")}))
+    expect(await screen.findByRole("button",{name:/Blue/})).toHaveAttribute("aria-pressed","true")
+    expect(fixture.rpc).toHaveBeenCalledWith("product_choices_v1",{op:"scan",pid:"shop-a",args:{code:"VSCAN"}})
+    fireEvent.click(screen.getByRole("button",{name:/Add to sale/}))
+    await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull())
+    expect(fixture.checkout).not.toHaveBeenCalled()
+  })
 
   it("adds nothing for an unknown barcode and keeps typed search text", async () => {
     fixture.inView = "99999";

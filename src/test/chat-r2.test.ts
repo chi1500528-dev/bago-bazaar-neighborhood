@@ -176,7 +176,7 @@ it.skipIf(!ff)(
             "x-thread": thread,
             "x-message": mid,
             "content-type": mime,
-            ...(range ? { range } : {}),
+            ...(range === "poster" ? { "x-media-preview": "1" } : range ? { range } : {}),
           },
         }),
       );
@@ -218,6 +218,25 @@ it.skipIf(!ff)(
           input: file,
           env: {},
         });
+        if (input !== audio) {
+          const preview = await run(to, "poster");
+          expect(preview.status).toBe(200);
+          expect(preview.headers.get("content-type")).toBe("image/jpeg");
+          expect(preview.headers.get("cache-control")).toContain("no-store");
+          if (input === video)
+            expect(Number(preview.headers.get("x-media-seconds"))).toBeGreaterThan(9);
+          expect((await preview.arrayBuffer()).byteLength).toBeLessThanOrEqual(65536);
+          const count = reads;
+          expect((await run(from, "poster")).status).toBe(200);
+          expect((await run("another-shop", "poster")).status).toBe(403);
+          deny = true;
+          expect((await run("staff", "poster")).status).toBe(403);
+          deny = false;
+          exhausted = true;
+          expect((await run(to, "poster")).status).toBe(507);
+          exhausted = false;
+          expect(reads).toBe(count);
+        }
         const last = puts;
         expect((await run(from, undefined, input, mime)).status).toBe(201);
         expect(puts).toBe(last);
@@ -289,6 +308,7 @@ it.skipIf(!ff)(
       } as unknown as R2File);
       download.mockResolvedValue({ data: { size: jpg.length, arrayBuffer: async () => jpg } });
       expect((await run("owner")).status).toBe(200);
+      expect((await run("staff", "poster")).status).toBe(200);
       expect(download).toHaveBeenCalledOnce();
     } finally {
       vi.restoreAllMocks();
