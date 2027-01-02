@@ -119,16 +119,18 @@ function sameCartItems(a: CartLine[], b: CartLine[]) {
 async function fetchQuote(cart: CartLine[], shopId: string) {
   const { data, error } = await supabase
     .from("products")
-    .select("id,shop_id,price,sale_price,stock,is_active")
+    .select("id,shop_id,price,sale_price,stock,is_active,has_choices")
     .eq("shop_id", shopId)
     .in(
       "id",
-      cart.map((item) => item.productId),
+      cart.map((item) => baseId(item.productId)),
     );
   if (error || !data) throw error ?? new Error("Missing product quote");
-  return quoteCheckout(cart, data, shopId);
+  return quoteCheckout(cart, await quoteChoices(cart,data), shopId);
 }
 
+import {baseId,itemFor} from "@/lib/domain/product-choices";
+import {quoteChoices} from "@/lib/product-choices"
 function Checkout() {
   const { session, cart } = useApp();
   const accountId = session?.user.id;
@@ -392,7 +394,7 @@ function CheckoutForAccount({
           payload: {
             p_shop_id: s.id,
             p_items: fresh.lines.map((line) => ({
-              product_id: line.productId,
+              ...itemFor(line.productId),
               quantity: line.quantity,
               expected_unit_price: line.unitPrice,
             })),

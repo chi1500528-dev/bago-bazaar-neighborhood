@@ -98,3 +98,14 @@ it("rejects ordinary order numbers and malformed tracking tokens before lookup",
   }
   expect(rpc).not.toHaveBeenCalled();
 });
+it("passes configured lines intact to guest checkout", async () => {
+  vi.stubEnv("GUEST_CHECKOUT_MODE", "open");
+  const selection = { version: 1, variant: shop, addons: { [shop]: 2 } };
+  const items = [{ ...order.items[0]!, selection }];
+  rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: 11 });
+  expect((await send({ ...order, items })).status).toBe(200);
+  expect(rpc).toHaveBeenLastCalledWith(
+    "place_guest_order",
+    expect.objectContaining({ p_items: items }),
+  );
+});

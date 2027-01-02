@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ShoppingIcon } from "./shopping-icon";
 import { useQuery } from "@tanstack/react-query";
@@ -19,8 +19,9 @@ export function useTownshipName() {
 }
 
 export function useAddToCart() {
-  const app = useApp();
+  const app = useApp();const navigate=useNavigate();
   const add = (p: Product, qty = 1) => {
+    if(p.has_choices){void navigate({to:"/p/$id",params:{id:p.id},search:{}});return}
     const line = {
       productId: p.id,
       shopId: p.shop_id,

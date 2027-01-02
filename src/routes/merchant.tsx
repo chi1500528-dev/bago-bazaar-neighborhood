@@ -1204,6 +1204,7 @@ function fitProductDialog(dialog: HTMLDivElement | null) {
   };
 }
 
+import {ChoiceEditor} from "@/components/site/choice-editor"
 function ProductForm({
   staff,
   shopId,
@@ -1239,7 +1240,7 @@ function ProductForm({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("products")
-        .select("stock")
+        .select("stock,has_variants")
         .eq("id", product!.id)
         .maybeSingle();
       if (error) throw error;
@@ -1473,7 +1474,7 @@ function ProductForm({
             <>
               <StockActions
                 shopId={shopId}
-                product={{ id: product.id, name: product.name, stock: liveStock ?? product.stock }}
+                product={{ id: product.id, name: product.name, stock: liveStock ?? product.stock,has_variants:live.data?.has_variants??product.has_variants }}
               />
               <p className="text-xs text-muted-foreground">{t("stk.stock_locked")}</p>
             </>
@@ -1542,6 +1543,7 @@ function ProductForm({
             <Switch checked={f.is_active} onCheckedChange={(v) => setF({ ...f, is_active: v })} />
             {f.is_active ? t("common.active") : t("merchant.hidden")}
           </label>
+          {product?<ChoiceEditor key={product.id} pid={product.id} shop={shopId} price={product.price} images={product.images}/>:<p className="text-xs text-muted-foreground">{t("choice.notice")}</p>}
           {product && <StockHistory productId={product.id} />}
         </>
       )}

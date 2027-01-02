@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type P = { id: string; name: string; stock: number };
+type P = { has_variants?:boolean; id: string; name: string; stock: number };
 const digits = (s: string) => s.replace(/\D/g, "");
 function errText(t: (k: TKey) => string, m: string) {
   const code = [
@@ -67,7 +67,7 @@ export function StockActions({
     queryFn: () => stock.cost(product.id),
   });
   const c = cost.data?.data;
-  if (staff && !staff.shop.tools.includes("stock"))
+  if (product.has_variants || (staff && !staff.shop.tools.includes("stock")))
     return onEdit ? (
       <Button variant="outline" onClick={onEdit}>
         <Pencil />

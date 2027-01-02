@@ -1,8 +1,10 @@
+import { lineKey, selectionSchema } from "@/lib/domain/product-choices";
 import { z } from "zod";
 import { effectivePrice, type CartLine } from "./rules";
 
 const quoteLine = z.object({
   product_id: z.string().min(1),
+  selection: selectionSchema.optional(),
   quantity: z.number().int().min(1).max(99),
   expected_unit_price: z.number().int().positive(),
 });
@@ -41,7 +43,7 @@ export function subtractPurchase(cart: CartLine[], intent: OrderIntent): CartLin
   const { p_shop_id, p_items } = intent.payload;
   return cart.flatMap((line) => {
     if (line.shopId !== p_shop_id) return [line];
-    const item = p_items.find((i) => i.product_id === line.productId);
+    const item = p_items.find((i) => lineKey(i.product_id, i.selection) === line.productId);
     const original = intent.cartSnapshot?.find((i) => i.productId === line.productId);
     if (!item || original?.lineId !== line.lineId) return [line];
     // Decrements during recovery already removed some of the original units.
@@ -115,7 +117,9 @@ export function matchesOrderCart(cart: CartLine[], intent: OrderIntent) {
       (line) =>
         line.shopId === intent.payload.p_shop_id &&
         intent.payload.p_items.some(
-          (item) => item.product_id === line.productId && item.quantity === line.quantity,
+          (item) =>
+            lineKey(item.product_id, item.selection) === line.productId &&
+            item.quantity === line.quantity,
         ),
     )
   );

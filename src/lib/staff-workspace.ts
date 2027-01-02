@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { staffAccess, type Assignment } from "./staff-access";
 import type { PendingPosSale } from "./domain/pos-session";
 import type { CheckoutResult, Day } from "./pos";
+import {lineKey} from "@/lib/domain/product-choices";
 export type StaffScope = { account: string; shop: Assignment; recheck: () => void };
 export const staffUnreadKey = ({ account, shop }: StaffScope) =>
   ["staff-unread", account, shop.membership, shop.slug] as const;
@@ -40,7 +41,7 @@ export async function staffCheckout(s: StaffScope, r: PendingPosSale, token: str
     ...payload,
     items: items.map((i) => ({
       ...i,
-      price: r.lines.find((l) => l.productId === i.product_id)?.unitPrice,
+      price: r.lines.find((l) => l.productId === lineKey(i.product_id,i.selection))?.unitPrice,
     })),
   }).setHeader("Authorization", "Bearer " + token);
   if (!reply.data) s.recheck();

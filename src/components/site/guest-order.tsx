@@ -13,6 +13,7 @@ import { Choice } from "@/components/ui/choice";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import {itemFor} from "@/lib/domain/product-choices";
 import { useApp } from "@/lib/app-state";
 import { useCartShop } from "@/lib/queries";
 import { formatMMK, type DeliveryMethod } from "@/lib/domain/rules";
@@ -276,7 +277,7 @@ export function GuestCheckout({ shopId }: { shopId: string }) {
           payload: {
             p_shop_id: shopId,
             p_items: lines.map((l) => ({
-              product_id: l.productId,
+              ...itemFor(l.productId),
               quantity: l.quantity,
               expected_unit_price: l.unitPrice,
             })),

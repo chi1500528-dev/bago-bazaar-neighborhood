@@ -1,3 +1,4 @@
+import {selectionSchema} from "@/lib/domain/product-choices";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { guestContactErrors, guestStatusView } from "@/lib/domain/guest-checkout";
@@ -16,7 +17,7 @@ const requestSchema = z.discriminatedUnion("action", [
     items: z
       .array(
         z.object({
-          product_id: z.string().uuid(),
+          product_id: z.string().uuid(), selection:selectionSchema.optional(),
           quantity: z.number().int().min(1).max(99),
           expected_unit_price: z.number().int().positive(),
         }),

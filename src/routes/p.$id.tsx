@@ -39,6 +39,7 @@ export const Route = createFileRoute("/p/$id")({
   component: ProductPage,
 });
 
+import {useProductChoices} from "@/components/site/product-choices"
 function ProductPage() {
   const { id } = Route.useParams();
   const { chat } = Route.useSearch();
@@ -51,20 +52,22 @@ function ProductPage() {
   const [img, setImg] = useState(0);
   const [qty, setQty] = useState(1);
   const q = useQuery(productQuery(id));
+  const {view,valid,controls}=useProductChoices(q.data??undefined)
   if (q.isLoading)
     return <p className="py-16 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   if (q.isError) return <ErrorBox onRetry={() => q.refetch()} />;
   const p = q.data;
-  if (!p)
+  if (!p||!view)
     return (
       <div className="py-10">
         <EmptyState text={t("product.not_found")} />
       </div>
     );
-  const off = discountPercent(p);
-  const out = p.stock <= 0;
+  const off = discountPercent(view);
+  const out = view.stock <= 0;
+ const units=Math.min(qty,Math.max(1,view.stock));
   const card = "rounded-2xl border border-hairline bg-card";
-  const addLabel = out ? t("product.out_of_stock") : t("product.add_to_cart");
+  const addLabel = out ? t("product.out_of_stock") : !valid?t("choice.select"):t("product.add_to_cart");
 
   return (
     <div className="product-detail mx-auto max-w-6xl pt-3 desk:pt-4">
@@ -85,7 +88,7 @@ function ProductPage() {
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-hairline bg-surface p-2">
             {/* A cached image can finish before hydration. Keep the phone photo visible even then. */}
             <MediaImg
-              path={p.images[img]}
+              path={view.images[img]??view.images[0]}
               alt={p.name}
               className="size-full bg-surface object-contain max-md:opacity-100"
               eager
@@ -97,9 +100,9 @@ function ProductPage() {
             )}
             <HeartButton plain productId={p.id} className="absolute right-1.5 top-1.5 size-11" />
           </div>
-          {p.images.length > 1 && (
+          {view.images.length > 1 && (
             <div className="storefront-scroll flex gap-2 overflow-x-auto pb-1">
-              {p.images.map((im, i) => (
+              {view.images.map((im, i) => (
                 <Button
                   variant="outline"
                   key={im}
@@ -123,7 +126,7 @@ function ProductPage() {
           </h1>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 desk:order-3">
             <span className="text-xl font-bold tabular-nums text-price desk:text-2xl">
-              {formatMMK(effectivePrice(p), lang)}
+              {formatMMK(effectivePrice(view), lang)}
             </span>
             {off > 0 && (
               <span className="text-sm tabular-nums text-muted-foreground line-through">
@@ -141,8 +144,9 @@ function ProductPage() {
               aria-hidden
               className={cn("size-1.5 rounded-full", out ? "bg-muted-foreground" : "bg-success")}
             />
-            {out ? t("product.out_of_stock") : t("product.in_stock")}
+            {out ? t("product.out_of_stock") : t("product.in_stock")}{p.has_choices&&valid?" · "+view.stock:""}
           </p>
+          {controls&&<div className="desk:order-4" onClick={()=>{setImg(0);setQty(1)}}>{controls}</div>}
           <Link
             to="/shops/$slug"
             params={{ slug: p.shops.slug }}
@@ -178,7 +182,7 @@ function ProductPage() {
                   {t("product.quantity")}
                 </span>
                 <span role="group" aria-labelledby="product-quantity" className="ml-auto desk:ml-0">
-                  <QtyStepper value={qty} max={p.stock} onChange={setQty} />
+                  <QtyStepper value={units} max={view.stock} onChange={setQty} />
                 </span>
               </>
             )}
@@ -193,8 +197,8 @@ function ProductPage() {
               />
               <Button
                 className="h-10 rounded-full px-5 text-sm font-bold"
-                disabled={out}
-                onClick={() => add(p, qty)}
+                disabled={out||!valid}
+                onClick={() => add(view, units)}
               >
                 {addLabel}
               </Button>
@@ -214,7 +218,7 @@ function ProductPage() {
       </div>
       <StickyActionBar>
         <span className="min-w-0 flex-1 wrap-anywhere text-base font-bold tabular-nums text-price sm:text-lg">
-          {formatMMK(effectivePrice(p) * (out ? 1 : qty), lang)}
+          {formatMMK(effectivePrice(view) * (out ? 1 : units), lang)}
         </span>
         <ChatWithShop
           iconOnly
@@ -225,8 +229,8 @@ function ProductPage() {
         />
         <Button
           className="h-11 min-w-0 max-w-[50%] shrink rounded-full px-3 text-sm font-bold"
-          disabled={out}
-          onClick={() => add(p, qty)}
+          disabled={out||!valid}
+          onClick={() => add(view, units)}
         >
           <span className="truncate">{addLabel}</span>
         </Button>
